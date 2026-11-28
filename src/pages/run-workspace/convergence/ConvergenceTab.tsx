@@ -4,6 +4,7 @@ import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import { compactNumber, fitness, numberFormat } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import LineChart from '@/pages/run-workspace/charts/LineChart.tsx';
 import { historyByIsland } from '@/pages/run-workspace/history.ts';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
@@ -166,19 +167,33 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
             </span>
           </div>
           <div className="chart-pickers">
-            <Segmented
-              label="Scale"
-              value={log ? 'log' : 'linear'}
-              options={[
-                { key: 'linear', label: 'Linear' },
-                {
-                  key: 'log',
-                  label: 'Log',
-                  disabled: canLog ? undefined : `${metricLabel} has values at or below zero, which a log scale cannot show.`,
-                },
-              ]}
-              onChange={(value) => setLog(value === 'log')}
-            />
+            <div className="analysis-actions">
+              {progress.length > 0 && (
+                <AnalysisInfo title="Estimated convergence">
+                  <p>
+                    The marker is the first logged point where the run reached 99% or 99.9% of its gain, from the best starting value to the run best.
+                  </p>
+                  <p>
+                    It counts only if the run had slowed right down by then: gain left (%) ≤ 0.1 × work left (%). Work left is the share of all
+                    islands’ evaluations or generations, on the selected X axis, still to come after that point.
+                  </p>
+                  <p>When minimising and every best-so-far value is positive, gain is measured on a log₁₀ scale.</p>
+                </AnalysisInfo>
+              )}
+              <Segmented
+                label="Scale"
+                value={log ? 'log' : 'linear'}
+                options={[
+                  { key: 'linear', label: 'Linear' },
+                  {
+                    key: 'log',
+                    label: 'Log',
+                    disabled: canLog ? undefined : `${metricLabel} has values at or below zero, which a log scale cannot show.`,
+                  },
+                ]}
+                onChange={(value) => setLog(value === 'log')}
+              />
+            </div>
             <Segmented
               label="X axis"
               value={axis}
@@ -235,15 +250,12 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
               className="chart-key"
               title={
                 result.convergence?.scale === 'log'
-                  ? 'Improvement counted in orders of magnitude, from the best starting value to the run best'
-                  : 'Improvement counted in fitness, from the best starting value to the run best'
+                  ? 'Counted in orders of magnitude, from the best starting value to the run best'
+                  : 'Counted in fitness, from the best starting value to the run best'
               }
             >
               <span className="chart-key-ring" aria-hidden="true" />
-              <span>
-                Estimated convergence: where the run had made {converged.map((point) => point.words).join(' and ')} of its improvement
-                {result.convergence?.scale === 'log' ? ', counted in orders of magnitude' : ''}
-              </span>
+              <span>Estimated convergence: {converged.map((point) => point.words).join(' and ')} of the run’s improvement</span>
             </span>
           )}
           {showStagnationMarkers && series.some((line) => line.endCross) && (

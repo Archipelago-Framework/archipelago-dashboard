@@ -4,6 +4,7 @@ import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import { fitness, numberFormat } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Player, Run, ShapleyAttribution, ShapleyGame } from '@/types.ts';
 
@@ -111,11 +112,21 @@ function Credit({ game, view, wide = false }: { game: ShapleyGame; view: View; w
     <section className="card">
       <div className="card-header card-heading">
         <h3>{view === 'islands' ? 'Credit per island' : 'Credit per route'}</h3>
-        <span className="muted">
-          {wide
-            ? `Shapley value, as a share of the shared improvement · sampled from ${numberFormat.format(game.sampled_orders ?? 0)} orders, so coalitions were not computed`
-            : 'Shapley value, as a share of the shared improvement'}
-        </span>
+        <span className="muted">Shapley value, as a share of the shared improvement</span>
+        <AnalysisInfo title="Shapley credit" className="card-header-end">
+          <p>
+            Shapley credit splits the improvement fairly between players (islands or routes): each player gets the extra improvement it unlocks when
+            it joins, averaged over every joining order.
+          </p>
+          <p>
+            A group’s gain is its best gain over the best initial fitness, using only fully traced solutions whose ancestry stays inside its islands
+            or routes. v(S) is that gain minus the empty group’s.
+          </p>
+          <p>
+            Credit for player i is the mean of {'v(S ∪ {i}) − v(S)'} over joining orders, where S holds the players before i. Bars show credit as a
+            share of v(all). Large games average random orders.
+          </p>
+        </AnalysisInfo>
       </div>
       <div
         className={`credit-bars${wide ? ' credit-bars-wide' : ''}`}
@@ -223,6 +234,13 @@ function Coalitions({ game }: { game: ShapleyGame }) {
       <div className="card-header card-heading">
         <h3>Coalitions</h3>
         <span className="muted">Improvement a subset reaches on its own</span>
+        <AnalysisInfo title="Coalitions" className="card-header-end">
+          <p>
+            v(S): the best gain from fully traced solutions whose ancestry stays inside the group, minus the empty group’s gain, as a share of v(all).
+            Members’ credit adds up their Shapley values on the same scale.
+          </p>
+          <p>Each chip shows how v(S) changes if a member is added or removed.</p>
+        </AnalysisInfo>
       </div>
       <div className="group-chips" role="group" aria-label="Coalition">
         {players.map(({ player }) => {
@@ -254,8 +272,6 @@ function Coalitions({ game }: { game: ShapleyGame }) {
   );
 }
 
-const factorial = (n: number): number => (n <= 1 ? 1 : n * factorial(n - 1));
-
 // One example order of players joining, as a waterfall: each bar is what that player adds when it joins.
 function Orders({ game }: { game: ShapleyGame }) {
   const [index, setIndex] = useState(0);
@@ -275,7 +291,19 @@ function Orders({ game }: { game: ShapleyGame }) {
   return (
     <section className="card attribution-orders">
       <div className="card-header">
-        <h3>Marginal contributions</h3>
+        <div className="analysis-label">
+          <h3>Marginal contributions</h3>
+          <AnalysisInfo title="Marginal contributions">
+            <p>
+              Each π is one joining order. A bar is the extra improvement a player unlocks when it joins, {'v(S ∪ {i}) − v(S)'}, in fitness units.
+              Consecutive zero-gain steps share one mark.
+            </p>
+            <p>
+              The waterfall starts at the empty group’s gain: zero for islands, and for routes the best gain with no migration in the ancestry. These
+              orders are examples; credit averages all orders, or a random sample in large games.
+            </p>
+          </AnalysisInfo>
+        </div>
         {game.orders.length > 1 && (
           <Segmented
             className="card-header-end"
@@ -286,13 +314,6 @@ function Orders({ game }: { game: ShapleyGame }) {
           />
         )}
       </div>
-      <p className="section-subtitle">
-        Each bar shows a player&apos;s marginal contribution given earlier players in π{index + 1}. Its Shapley value is the mean over{' '}
-        {game.sampled_orders
-          ? `${numberFormat.format(game.sampled_orders)} sampled orders`
-          : `all ${numberFormat.format(factorial(game.players.length))} orders`}
-        .
-      </p>
       <svg viewBox={`0 0 ${width} ${height}`} className="waterfall" role="img" aria-label={`Order ${index + 1}, step by step`}>
         <line className="waterfall-base" x1={0} x2={width} y1={sy(lo)} y2={sy(lo)} />
         {slots.map((entry, i) => {

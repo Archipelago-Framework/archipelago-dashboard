@@ -48,6 +48,17 @@ const SHORTCUTS: [string, string][] = [
 function HelpPanel() {
   return (
     <>
+      <div className="network-panel-title">Search network</div>
+      <p className="network-panel-hint">
+        Each node is a cluster of similar genomes from one island; its size grows logarithmically with its evaluation count. Positions come from
+        projected genome features, so nearby nodes hold similar genomes. Lines aggregate logged parent-to-child steps within an island, and cyan arcs
+        show migration.
+      </p>
+      <p className="network-panel-hint">
+        Where islands overlap, their colours blend. Group by island moves each island onto its own patch. Replay starts with one cluster per island,
+        then shows the rest in order of their first evaluation index.
+      </p>
+      <hr />
       <div className="network-panel-title">Moving around</div>
       <dl className="network-shortcuts">
         {SHORTCUTS.map(([keys, action]) => (
@@ -57,11 +68,6 @@ function HelpPanel() {
           </div>
         ))}
       </dl>
-      <hr />
-      <p className="network-panel-hint">
-        Each dot is a cluster of similar genomes, sized by how often the search evaluated it. Lines are search steps within an island; cyan arcs are
-        migrants. Where islands overlap, their colours mix.
-      </p>
     </>
   );
 }
@@ -108,7 +114,6 @@ export default function Toolbar({
         className={`network-glass network-chip-button${settings.group ? ' network-chip-button-on' : ''}`}
         aria-pressed={settings.group}
         aria-label="Group by island"
-        title="Lay each island out on its own patch, with migrations arching between them"
         onClick={() => change({ group: !settings.group })}
       >
         <Icon name="islands" size={16} />
@@ -137,7 +142,7 @@ export default function Toolbar({
           open={menu === 'help'}
           onOpen={() => setMenu('help')}
           onClose={() => setMenu(null)}
-          label="How to move around"
+          label="About search network and controls"
           className="network-help"
           align="end"
           button={<Icon name="help" size={16} />}

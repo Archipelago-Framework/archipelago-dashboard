@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { heatColor, heatInk, islandColor } from '@/colors.ts';
 import Link from '@/components/Link.tsx';
 import { fitness, numberFormat, TOPOLOGIES } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, routeKey, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { runHref } from '@/route.ts';
 import type { Run, RunResult } from '@/types.ts';
@@ -357,8 +358,14 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
           </span>
         </div>
         {routesGame && routesGame.full_value > 0 && (
-          <div title="The share of the run's improvement the islands could not reach without migrants">
-            <span className="muted">Improvement that needed migrants</span>
+          <div>
+            <span className="muted analysis-actions migration-stat-label">
+              Improvement that needed migrants
+              <AnalysisInfo title="Improvement that needed migrants">
+                Compares two gains over the best initial fitness: one from all fully traced solutions, and one only from fully traced solutions with
+                no migration anywhere in their ancestry. The gap, as a share of all-solutions gain, is the improvement that needed migrants.
+              </AnalysisInfo>
+            </span>
             <strong>{percent(Math.max(0, routesGame.full_value - routesGame.empty_value) / routesGame.full_value)}</strong>
             <span className="stat-note">the rest each island evolved on its own</span>
           </div>

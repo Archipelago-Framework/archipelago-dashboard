@@ -1,6 +1,7 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 
 import { numberFormat } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { arrivalsOf } from '@/pages/run-workspace/migration/migration.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 
@@ -67,7 +68,7 @@ export default function Migration({ data }: { data: OverviewData }) {
         <>
           <p className="overview-headline">
             <b>{percent(totals.lift / all)}</b> of migrants came from better regions and could help their new island.{' '}
-            <b>{percent(totals.behind / all)}</b> landed where the search was already ahead.*
+            <b>{percent(totals.behind / all)}</b> landed where the search was already ahead.
           </p>
           <div className="arrivals">
             <div className="arrivals-waffle" role="img" aria-label="Where migrants landed, compared with where they left">
@@ -111,17 +112,23 @@ export default function Migration({ data }: { data: OverviewData }) {
                 })}
             </div>
           </div>
-          <div className="overview-legend">
-            {KINDS.map(({ kind, label }) => (
-              <span key={kind}>
-                <i className={`overview-key arrivals-${kind}`} />
-                {label}
-              </span>
-            ))}
-          </div>
-          <p className="hint arrivals-note">* Compares cluster bests only</p>
         </>
       )}
+      <div className="overview-legend arrivals-legend">
+        {all > 0 &&
+          KINDS.map(({ kind, label }) => (
+            <span key={kind}>
+              <i className={`overview-key arrivals-${kind}`} />
+              {label}
+            </span>
+          ))}
+        <AnalysisInfo title="Migration">
+          <p>
+            Each migration link compares the best fitness of the cluster migrants left with the one they arrived in, accounting for whether the run
+            maximises or minimises. Same covers tied bests and links where either best is missing.
+          </p>
+        </AnalysisInfo>
+      </div>
     </OverviewCard>
   );
 }

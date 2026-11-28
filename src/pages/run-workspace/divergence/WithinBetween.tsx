@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { islandColor } from '@/colors.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 
 const significant = new Intl.NumberFormat('en', { maximumSignificantDigits: 2 });
@@ -106,7 +107,13 @@ export default function WithinBetween({
   const axisY = HEIGHT - MARGIN.bottom;
   return (
     <div className="within-between">
-      <div className="within-between-title">Own diversity against distance from the others</div>
+      <div className="within-between-title">
+        <span>Within and between-island diversity</span>
+        <AnalysisInfo title="Within and between-island diversity">
+          Each dot is one island. Across is its mean MMD² to the other islands: how separate it is. Up is its reported diversity averaged over logged
+          generations: how varied it is inside. Both use the selected period and skip missing values.
+        </AnalysisInfo>
+      </div>
       <div ref={box}>
         <svg
           className="within-plot"

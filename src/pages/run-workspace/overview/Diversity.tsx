@@ -149,7 +149,18 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
 export default function Diversity({ data }: { data: OverviewData }) {
   const diversity = useDiversity(data);
   return (
-    <OverviewCard title="Diversity" runId={data.run.run_id} tab="divergence">
+    <OverviewCard
+      title="Diversity"
+      info={
+        <p>
+          Within islands is the runner’s diversity measure, averaged over the islands that reported it at each generation. Between islands is MMD²,
+          how far apart two islands’ genomes are, averaged over pairs with data in each window. Each line is scaled to its own peak, so compare
+          shapes, not heights. A pair shows a clear difference when its whole-run generation-swap permutation test gives p &lt; 0.05.
+        </p>
+      }
+      runId={data.run.run_id}
+      tab="divergence"
+    >
       <Headline {...diversity} />
       <Trends {...diversity} metric={describeDiversity(data.result.generation_history)} />
     </OverviewCard>

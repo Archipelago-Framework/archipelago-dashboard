@@ -97,6 +97,9 @@
   width: auto;
   margin-bottom: 16px;
 }
+.migration-stat-label {
+  justify-content: space-between;
+}
 
 .table td.arrivals-empty {
   padding: 24px;

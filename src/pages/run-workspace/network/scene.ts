@@ -7,7 +7,7 @@ export const HEIGHTS = {
   mean: { label: 'Mean fitness', detail: 'The average evaluation in the cluster', top: 'Worse', bottom: 'Better' },
   time: { label: 'Search progress', detail: 'How far into its island’s budget', top: 'Later', bottom: 'Earlier' },
   // The genome layout's third axis, so the network is a true 3D map of how alike the genomes are.
-  genome: { label: 'Genome depth', detail: 'Similar genomes sit at similar heights', top: null, bottom: null },
+  genome: { label: 'Genome depth', detail: 'Third axis of the genome projection', top: null, bottom: null },
   flat: { label: 'Flat', detail: 'Every cluster on one plane', top: null, bottom: null },
 } as const;
 

@@ -310,7 +310,7 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
           <svg width="14" height="14" aria-hidden="true">
             <path d="M3,4V10M7,1V13M11,5V9" />
           </svg>
-          An island improved its best; taller ticks gained more
+          An island improved its best
         </span>
         <span className="run-timeline-key">
           <svg width="18" height="14" aria-hidden="true">
@@ -347,7 +347,18 @@ export default function RunTimeline({ data }: { data: OverviewData }) {
   return (
     <OverviewCard
       title="Run timeline"
-      subtitle="Improvement made by the run, and where each island improved"
+      info={
+        <>
+          <p>
+            The band shows how much of its gain a run had made by each point: 0% is the best starting value and 100% is the run best. At each X it
+            uses the best value any island had reached by its own X.
+          </p>
+          <p>
+            When minimising and every best-so-far value is positive, gain is measured on a log₁₀ scale. On the island lanes, taller ticks mean bigger
+            gains.
+          </p>
+        </>
+      }
       runId={data.run.run_id}
       tab="convergence"
     >

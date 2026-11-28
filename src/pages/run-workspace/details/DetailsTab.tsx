@@ -13,6 +13,7 @@ import {
   TOPOLOGIES,
   type ClusteringStage,
 } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { Sparkline } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Run, RunResult, StageDiagnostic } from '@/types.ts';
@@ -275,8 +276,20 @@ function Quality({ result }: { result: RunResult }) {
       <div className="quality-grid">
         <section className="card">
           <div className="card-header">
-            <h3>Layout</h3>
-            <span className="tag">{layout.method.toUpperCase()}</span>
+            <div className="analysis-label">
+              <h3>Layout</h3>
+              <AnalysisInfo title="Network layout">
+                <p>
+                  Genomes are projected onto a few axes, with PCA or landmark MDS depending on the genome encoding. Landmark MDS fits a sample of
+                  genomes and projects the rest onto the same axes.
+                </p>
+                <p>
+                  2D and 3D are the variance explained by the first two or three axes. Each cluster sits at the mean of its members’ positions.
+                  Projection and axis scaling make distances on the map approximate.
+                </p>
+              </AnalysisInfo>
+            </div>
+            <span className="tag card-header-end">{layout.method.toUpperCase()}</span>
           </div>
           {(
             [
@@ -294,7 +307,6 @@ function Quality({ result }: { result: RunResult }) {
               </div>
             </div>
           ))}
-          <p className="hint">Note that distances in the network are approximate.</p>
         </section>
         <section className="card">
           <div className="card-header">

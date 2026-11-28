@@ -87,7 +87,7 @@ describe('AttributionTab', () => {
     expect(marks).toEqual({ '0 → 1': '−75%', '1 → 2': '−25%', '1 → 0': '±0' });
   });
 
-  it('shows sampled credit across the whole width with whiskers for positive standard errors, saying why there are no coalitions', async () => {
+  it('shows sampled credit with whiskers and explains sampling on demand', async () => {
     const result = makeResult();
     const shapley = shapleyOf(result);
     await renderWorkspace('attribution', {
@@ -108,12 +108,18 @@ describe('AttributionTab', () => {
     });
 
     expect(document.querySelector('.credit-row small')!.textContent).toBe('22 ± 1.5');
-    expect(screen.getByText(/sampled from 1,024 orders, so coalitions were not computed/)).toBeTruthy();
+    expect(screen.getByText('Estimated from 1,024 sampled orders')).toBeTruthy();
     expect(document.querySelector('.attribution-wide .credit-bars-wide')).toBeTruthy();
     expect(screen.queryByText('Coalitions')).toBeNull();
     expect(document.querySelectorAll('.credit-error-bar')).toHaveLength(2);
     expect(screen.getByText(/ ± 0$/).closest('.credit-row')?.querySelector('.credit-error-bar')).toBeNull();
     expect(screen.getByText('Whiskers show a ±1 standard error.').querySelector('.credit-error-symbol')).toBeTruthy();
+    const help = button('About Shapley credit');
+    fireEvent.click(help);
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/Large games average random orders/)).toBeTruthy();
+    fireEvent.keyDown(help, { key: 'Escape' });
+    expect(help.getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(button('Migration route attribution'));
     expect(screen.getByText('Coalitions')).toBeTruthy();

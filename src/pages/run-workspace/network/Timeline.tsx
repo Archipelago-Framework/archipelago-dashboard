@@ -128,12 +128,7 @@ export default function Timeline({
   };
   return (
     <div key="replay" className="network-timeline">
-      <button
-        className="network-play"
-        aria-label={playing ? 'Pause the replay' : 'Replay the run'}
-        title={playing ? 'Pause' : 'Replay the run: clusters appear in the order the search found them'}
-        onClick={toggle}
-      >
+      <button className="network-play" aria-label={playing ? 'Pause the replay' : 'Replay the run'} onClick={toggle}>
         <MorphIcon from={PLAY} to={PAUSE} on={playing} />
       </button>
       <span className="network-timeline-caption">{playing ? 'Replaying' : progress < 1 ? 'Paused' : 'Replay'}</span>

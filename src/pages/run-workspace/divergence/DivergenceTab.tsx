@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { heatColor, heatGradient, heatInk, pairColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import LineChart, { type Guide } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Run, RunResult } from '@/types.ts';
@@ -274,12 +275,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
           </span>
         </div>
         {meanStat && (
-          <div
-            title={
-              'Migration rounds after which the mean of all pairs moved by at least a quarter of its range over the run, comparing ' +
-              'the window before each round with the one after. Rounds between the same two windows are judged together.'
-            }
-          >
+          <div title="Counts rounds where mean divergence shifts by at least 25% of its full-run range. Rounds sharing the same before and after windows are grouped.">
             <span className="muted">Mean after migration</span>
             <strong>
               {rounds(meanMigrations)}
@@ -303,11 +299,21 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
 
       <div className="divergence-grid">
         <section className="card chart-column">
-          <div className="card-header card-heading">
+          <div className="card-header">
             <h3>Over the run</h3>
             <span className="muted">
               {starts.length > 1 ? `Per window of ${starts[1]! - starts[0]!} generations, each on its own scale` : 'Per window of generations'}
             </span>
+            <AnalysisInfo title="Divergence over the run" className="card-header-end">
+              <p>
+                MMD² for each pair, window by window. Each window sets its own Gaussian kernel bandwidth from the median non-zero squared distance
+                between its genome feature vectors, so values show separation relative to that window’s search spread.
+              </p>
+              <p>
+                Arrows mark migration rounds where a line shifted by at least 25% of its full-run range (max − min) between the windows before and
+                after. Rounds sharing the same two windows share one arrow.
+              </p>
+            </AnalysisInfo>
           </div>
           <div className="pair-picker" role="group" aria-label="Pairs on the chart">
             {pairs.map((p) => (
@@ -365,7 +371,19 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
         </section>
         <section className="card">
           <div className="card-header">
-            <h3>Island by island</h3>
+            <div className="analysis-label">
+              <h3>Island by island</h3>
+              <AnalysisInfo title="Pairwise divergence">
+                <p>
+                  MMD² measures how different two islands’ genome distributions are: 0 means alike, larger means further apart. It is the squared
+                  distance between the islands’ mean random Fourier feature vectors.
+                </p>
+                <p>
+                  Real difference marks p &lt; 0.05 in a whole-run permutation test that swaps matching generations between the two islands as blocks
+                  and counts how often the shuffled gap is at least the observed one.
+                </p>
+              </AnalysisInfo>
+            </div>
             <Segmented
               className="card-header-end"
               label="Period"
