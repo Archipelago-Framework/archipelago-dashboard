@@ -4,6 +4,7 @@ import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import { fitness, numberFormat } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Player, Run, ShapleyAttribution, ShapleyGame } from '@/types.ts';
 
@@ -94,7 +95,8 @@ function Shared({ shapley, game, view, maximising }: { shapley: ShapleyAttributi
 }
 
 // Ranked credit per player, as bars from a zero line, so negative credit reads as pulling the other way.
-function Credit({ game, view }: { game: ShapleyGame; view: View }) {
+// wide lays the bars out in two columns, for a sampled game that has no coalitions to show beside it.
+function Credit({ game, view, wide = false }: { game: ShapleyGame; view: View; wide?: boolean }) {
   const shared = game.full_value - game.empty_value;
   const players = game.players
     .map((player) => ({ ...player, errorMargin: Math.max(0, player.standard_error ?? 0) }))
@@ -106,25 +108,30 @@ function Credit({ game, view }: { game: ShapleyGame; view: View }) {
   // Whiskers under 0.5% of the track would read as stray ticks; the ± text still shows them.
   const showsWhisker = (errorMargin: number) => (2 * errorMargin) / span >= 0.005;
   const hasWhiskers = players.some(({ errorMargin }) => showsWhisker(errorMargin));
-  const [first, second] = players;
   return (
     <section className="card">
       <div className="card-header card-heading">
         <h3>{view === 'islands' ? 'Credit per island' : 'Credit per route'}</h3>
         <span className="muted">Shapley value, as a share of the shared improvement</span>
+        <AnalysisInfo title="Shapley credit" className="card-header-end">
+          <p>
+            Shapley credit splits the improvement fairly between players (islands or routes): each player gets the extra improvement it unlocks when
+            it joins, averaged over every joining order.
+          </p>
+          <p>
+            A group’s gain is its best gain over the best initial fitness, using only fully traced solutions whose ancestry stays inside its islands
+            or routes. v(S) is that gain minus the empty group’s.
+          </p>
+          <p>
+            Credit for player i is the mean of {'v(S ∪ {i}) − v(S)'} over joining orders, where S holds the players before i. Bars show credit as a
+            share of v(all). Large games average random orders.
+          </p>
+        </AnalysisInfo>
       </div>
-      {first && (
-        <p className="credit-headline">
-          <b>{playerName(first.player)}</b> holds the largest share, <b>{percent(first.value / shared || 0)}</b>
-          {second && (
-            <>
-              , followed by <b>{playerName(second.player)}</b> at {percent(second.value / shared || 0)}
-            </>
-          )}
-          .
-        </p>
-      )}
-      <div className="credit-bars">
+      <div
+        className={`credit-bars${wide ? ' credit-bars-wide' : ''}`}
+        style={wide ? { gridTemplateRows: `repeat(${Math.ceil(players.length / 2)}, auto)` } : undefined}
+      >
         {players.map(({ player, value, standard_error: error, errorMargin }) => (
           <div key={playerKey(player)} className="credit-row">
             <span className="credit-name">
@@ -166,36 +173,53 @@ function Credit({ game, view }: { game: ShapleyGame; view: View }) {
           Whiskers show a ±1 standard error.
         </p>
       )}
-      <p className="hint">
-        {view === 'islands'
-          ? 'An improvement counts for a coalition only if every island in its ancestry is a member.'
-          : 'An improvement counts for a coalition only if every route its ancestry crossed is a member.'}{' '}
-        Island and route values come from separate games, so they do not add.
-      </p>
     </section>
   );
 }
 
 const coalitionKey = (keys: Iterable<string>) => [...keys].sort().join('|');
 
+// What the coalition reaches on its own (reached) against its members' Shapley values added up
+function MemberCredit({ reached, credit, value }: { reached: number; credit: number | null; value: string }) {
+  const gap = credit === null ? 0 : reached - credit;
+  return (
+    <>
+      <div className="group-result">
+        <strong>{percent(reached)}</strong>
+        <span className="muted">{value}</span>
+        {credit !== null && (
+          <span className={`member-gap${gap > 1e-9 ? ' member-gap-up' : gap < -1e-9 ? ' member-gap-down' : ''}`}>
+            {Math.abs(gap) <= 1e-9 ? (
+              <>
+                matches members&apos; credit <b className="member-gap-credit">{percent(credit)}</b>
+              </>
+            ) : (
+              <>
+                <b>
+                  {gap > 0 ? '▲' : '▼'} {percent(Math.abs(gap))}
+                </b>{' '}
+                {gap > 0 ? 'beyond' : 'short of'} members&apos; credit <b className="member-gap-credit">{percent(credit)}</b>
+              </>
+            )}
+          </span>
+        )}
+      </div>
+      <div className="coalition-meter">
+        <i style={{ width: `${clampShare(reached)}%` }} />
+      </div>
+    </>
+  );
+}
+
+const clampShare = (share: number) => Math.max(0, Math.min(1, share || 0)) * 100;
+
 // The improvement a chosen subset of players reaches on its own. Each chip shows that player's marginal contribution to
 // the current coalition: what adding it (or removing it) changes. Route coalitions often move only when routes combine.
-function Coalitions({ game, view }: { game: ShapleyGame; view: View }) {
+function Coalitions({ game }: { game: ShapleyGame }) {
   const players = [...game.players].sort((a, b) => b.value - a.value);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(players.slice(0, 2).map((p) => playerKey(p.player))));
   const values = useMemo(() => new Map(game.coalitions.map((c) => [coalitionKey(c.players.map(playerKey)), c.value])), [game]);
   const shared = game.full_value - game.empty_value;
-  if (!game.coalitions.length)
-    return (
-      <section className="card">
-        <div className="card-header">
-          <h3>Coalitions</h3>
-        </div>
-        <p className="hint">
-          Sampled game ({numberFormat.format(game.sampled_orders ?? 0)} orders over {players.length} players), so coalition values were not computed.
-        </p>
-      </section>
-    );
   const valueOf = (keys: ReadonlySet<string>) => (values.get(coalitionKey(keys)) ?? game.empty_value) - game.empty_value;
   const reached = valueOf(picked);
   const shapleySum = players.filter((p) => picked.has(playerKey(p.player))).reduce((sum, p) => sum + p.value, 0);
@@ -210,6 +234,13 @@ function Coalitions({ game, view }: { game: ShapleyGame; view: View }) {
       <div className="card-header card-heading">
         <h3>Coalitions</h3>
         <span className="muted">Improvement a subset reaches on its own</span>
+        <AnalysisInfo title="Coalitions" className="card-header-end">
+          <p>
+            v(S): the best gain from fully traced solutions whose ancestry stays inside the group, minus the empty group’s gain, as a share of v(all).
+            Members’ credit adds up their Shapley values on the same scale.
+          </p>
+          <p>Each chip shows how v(S) changes if a member is added or removed.</p>
+        </AnalysisInfo>
       </div>
       <div className="group-chips" role="group" aria-label="Coalition">
         {players.map(({ player }) => {
@@ -232,34 +263,14 @@ function Coalitions({ game, view }: { game: ShapleyGame; view: View }) {
           );
         })}
       </div>
-      <div className="group-result">
-        <strong>{percent(reached / shared || 0)}</strong>
-        <span className="muted">
-          v(S) = {fitness(reached)} of {fitness(shared)}
-        </span>
-      </div>
-      <div className="coalition-meter">
-        <i style={{ width: `${Math.max(0, Math.min(1, reached / shared || 0)) * 100}%` }} />
-      </div>
-      <p className="hint">
-        {picked.size === 0
-          ? view === 'islands'
-            ? 'The empty coalition reaches no improvement.'
-            : `With no routes, only the ${fitness(game.empty_value)} reached without migration counts.`
-          : `Sum of the members' Shapley values: ${percent(shapleySum / shared || 0)}. ${
-              reached > shapleySum + 1e-9
-                ? 'The coalition reaches more, so its members complement each other.'
-                : reached < shapleySum - 1e-9
-                  ? 'The coalition reaches less, so part of their credit depends on players outside it.'
-                  : 'The coalition reaches exactly that.'
-            }`}{' '}
-        Each chip shows the change from adding or removing that player.
-      </p>
+      <MemberCredit
+        reached={reached / shared || 0}
+        credit={picked.size > 0 ? shapleySum / shared || 0 : null}
+        value={`v(S) = ${fitness(reached)} of ${fitness(shared)}`}
+      />
     </section>
   );
 }
-
-const factorial = (n: number): number => (n <= 1 ? 1 : n * factorial(n - 1));
 
 // One example order of players joining, as a waterfall: each bar is what that player adds when it joins.
 function Orders({ game }: { game: ShapleyGame }) {
@@ -280,7 +291,19 @@ function Orders({ game }: { game: ShapleyGame }) {
   return (
     <section className="card attribution-orders">
       <div className="card-header">
-        <h3>Marginal contributions</h3>
+        <div className="analysis-label">
+          <h3>Marginal contributions</h3>
+          <AnalysisInfo title="Marginal contributions">
+            <p>
+              Each π is one joining order. A bar is the extra improvement a player unlocks when it joins, {'v(S ∪ {i}) − v(S)'}, in fitness units.
+              Consecutive zero-gain steps share one mark.
+            </p>
+            <p>
+              The waterfall starts at the empty group’s gain: zero for islands, and for routes the best gain with no migration in the ancestry. These
+              orders are examples; credit averages all orders, or a random sample in large games.
+            </p>
+          </AnalysisInfo>
+        </div>
         {game.orders.length > 1 && (
           <Segmented
             className="card-header-end"
@@ -291,13 +314,6 @@ function Orders({ game }: { game: ShapleyGame }) {
           />
         )}
       </div>
-      <p className="section-subtitle">
-        Each bar shows a player&apos;s marginal contribution given earlier players in π{index + 1}. Its Shapley value is the mean over{' '}
-        {game.sampled_orders
-          ? `${numberFormat.format(game.sampled_orders)} sampled orders`
-          : `all ${numberFormat.format(factorial(game.players.length))} orders`}
-        .
-      </p>
       <svg viewBox={`0 0 ${width} ${height}`} className="waterfall" role="img" aria-label={`Order ${index + 1}, step by step`}>
         <line className="waterfall-base" x1={0} x2={width} y1={sy(lo)} y2={sy(lo)} />
         {slots.map((entry, i) => {
@@ -365,6 +381,7 @@ function Attribution({ shapley, maximising, migrationEnabled }: { shapley: Shapl
   const calculationLabel = game.sampled_orders
     ? `Estimated from ${numberFormat.format(game.sampled_orders)} sampled orders`
     : `Exact, from all ${numberFormat.format(game.coalitions.length)} groups`;
+  const wide = !game.coalitions.length;
   const change = (next: View) => {
     setView(next);
     window.history.replaceState(null, '', `${window.location.pathname}${next === 'routes' ? '?view=routes' : ''}`);
@@ -388,10 +405,16 @@ function Attribution({ shapley, maximising, migrationEnabled }: { shapley: Shapl
       ) : (
         <>
           <Shared shapley={shapley} game={game} view={view} maximising={maximising} />
-          <div className="attribution-grid">
-            <Credit key={`credit-${view}`} game={game} view={view} />
-            <Coalitions key={`coalitions-${view}`} game={game} view={view} />
-          </div>
+          {wide ? (
+            <div className="attribution-wide">
+              <Credit key={`credit-${view}`} game={game} view={view} wide />
+            </div>
+          ) : (
+            <div className="attribution-grid">
+              <Credit key={`credit-${view}`} game={game} view={view} />
+              <Coalitions key={`coalitions-${view}`} game={game} />
+            </div>
+          )}
           <Orders key={`orders-${view}`} game={game} />
         </>
       )}

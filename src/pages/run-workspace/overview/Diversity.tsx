@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { maxOf } from '@/math.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { describeDiversity } from '@/pages/run-workspace/convergence/convergence.ts';
 import { meanOf, REAL_DIFFERENCE, wholeRunPairs, windowValues } from '@/pages/run-workspace/divergence/divergence.ts';
@@ -55,11 +56,11 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
   ]
     .filter((line) => line.points.length > 1)
     .map((line) => {
-      const peak = Math.max(...line.points.map((point) => point.value)) || 1;
+      const peak = maxOf(line.points.map((point) => point.value)) || 1;
       return { ...line, relative: line.points.map((point) => ({ x: point.generation, y: point.value / peak })) };
     });
   if (!lines.length) return <p className="hint">This run logged no diversity.</p>;
-  const x1 = Math.max(...lines.flatMap((line) => line.relative.map((point) => point.x))) || 1;
+  const x1 = maxOf(lines.flatMap((line) => line.relative.map((point) => point.x))) || 1;
   const plotWidth = size.width - pad.left - pad.right;
   const sx = (x: number) => pad.left + (x / x1) * plotWidth;
   const sy = (y: number) => pad.top + (1 - y) * (height - pad.top - pad.bottom);
@@ -148,7 +149,18 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
 export default function Diversity({ data }: { data: OverviewData }) {
   const diversity = useDiversity(data);
   return (
-    <OverviewCard title="Diversity" runId={data.run.run_id} tab="divergence">
+    <OverviewCard
+      title="Diversity"
+      info={
+        <p>
+          Within islands is the runner’s diversity measure, averaged over the islands that reported it at each generation. Between islands is MMD²,
+          how far apart two islands’ genomes are, averaged over pairs with data in each window. Each line is scaled to its own peak, so compare
+          shapes, not heights. A pair shows a clear difference when its whole-run generation-swap permutation test gives p &lt; 0.05.
+        </p>
+      }
+      runId={data.run.run_id}
+      tab="divergence"
+    >
       <Headline {...diversity} />
       <Trends {...diversity} metric={describeDiversity(data.result.generation_history)} />
     </OverviewCard>

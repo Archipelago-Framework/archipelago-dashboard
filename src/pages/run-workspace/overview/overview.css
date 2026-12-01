@@ -33,6 +33,7 @@
 .overview-legend {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px 12px;
   margin-top: 12px;
   color: var(--ink-2);
@@ -42,11 +43,6 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-}
-.overview-legend b {
-  color: var(--ink);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
 }
 .overview-key {
   width: 10px;

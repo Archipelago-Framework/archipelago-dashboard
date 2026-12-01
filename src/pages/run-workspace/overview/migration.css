@@ -34,6 +34,14 @@
   color: var(--muted);
   font-size: 11.5px;
 }
+.overview-legend.arrivals-legend {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.arrivals-legend > .analysis-info-trigger {
+  margin-left: auto;
+}
+
 .arrivals-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) 36px;
@@ -73,8 +81,18 @@
   }
 }
 
-.arrivals-note {
-  margin-top: auto;
-  padding-top: 12px;
-  text-align: right;
+.arrivals-row {
+  transition: opacity 0.15s;
+}
+.arrivals-row.arrivals-dim {
+  opacity: 0.35;
+}
+.arrivals-islands-head {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.arrivals-islands-head b {
+  color: var(--ink);
+  font-weight: 600;
 }

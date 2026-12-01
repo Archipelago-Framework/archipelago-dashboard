@@ -114,10 +114,17 @@ function CellLabel({ cell, layout }: { cell: Cell; layout: Layout }) {
 
 function Treemap({ shares }: { shares: Share[] }) {
   const [box, size] = useSize();
-  const positive = shares.filter((s) => s.share > 0);
+  // Blocks under 1% would be slivers, so those islands are named below the treemap instead.
+  const blocks = shares.filter((s) => s.share >= 0.01);
   // Fills the card's height, so a card stretched beside the network has no empty space.
-  const cells = size.width && size.height ? fittedTreemap(positive, size.width, size.height) : [];
-  const negative = shares.filter((s) => s.share <= 0);
+  const cells = size.width && size.height ? fittedTreemap(blocks, size.width, size.height) : [];
+  const names = (group: Share[]) => listed(group.map((s) => `Island ${s.island}`));
+  const small = shares.filter((s) => s.share > 0 && s.share < 0.01);
+  const uncredited = shares.filter((s) => s.share <= 0);
+  const notes = [
+    small.length > 0 && `${names(small)} ${small.length > 1 ? 'each earned' : 'earned'} under 1% of the credit.`,
+    uncredited.length > 0 && `${names(uncredited)} earned no credit.`,
+  ].filter(Boolean);
   return (
     <>
       <div ref={box} className="treemap">
@@ -142,10 +149,7 @@ function Treemap({ shares }: { shares: Share[] }) {
           );
         })}
       </div>
-      <p className="hint">
-        Each block is an island&apos;s Shapley share of the improvement.
-        {negative.length > 0 && ` ${listed(negative.map((s) => `Island ${s.island}`))} earned none.`}
-      </p>
+      {notes.length > 0 && <p className="hint">{notes.join(' ')}</p>}
     </>
   );
 }
@@ -154,7 +158,17 @@ export default function Contributions({ data }: { data: OverviewData }) {
   const shapley = data.shapley;
   const shares = shapley ? sharesOf(shapley.islands) : [];
   return (
-    <OverviewCard title="Island contributions" runId={data.run.run_id} tab="attribution">
+    <OverviewCard
+      title="Island contributions"
+      info={
+        <p>
+          Each block is an island’s Shapley credit as a share of the improvement split between islands: its extra gain when it joins, averaged over
+          every joining order.
+        </p>
+      }
+      runId={data.run.run_id}
+      tab="attribution"
+    >
       {!shapley ? (
         <p className="overview-headline muted">
           {data.result.explainability.shapley.status === 'unavailable' ? data.result.explainability.shapley.detail : 'No attribution for this run.'}

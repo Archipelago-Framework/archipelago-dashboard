@@ -3,12 +3,24 @@ import { useMemo, useState } from 'react';
 import { heatColor, heatGradient, heatInk, pairColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import LineChart, { type Guide } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Run, RunResult } from '@/types.ts';
 
-import { describeTrend, meanOf, notableMigrations, pairKey, REAL_DIFFERENCE, wholeRunPairs, windowValues, type Pair } from './divergence.ts';
+import {
+  describeTrend,
+  meanOf,
+  migrationGroups,
+  notableMigrations,
+  pairKey,
+  REAL_DIFFERENCE,
+  wholeRunPairs,
+  windowValues,
+  type Pair,
+} from './divergence.ts';
 
+import WithinBetween from './WithinBetween.tsx';
 import './divergence.css';
 
 const significant = new Intl.NumberFormat('en', { maximumSignificantDigits: 2 });
@@ -22,50 +34,57 @@ const MIGRATION_DIRECTIONS = [
   { key: 'apart', label: 'Moved apart' },
 ] as const;
 type MigrationSeries = { key: number; label: string; shortLabel: string; color: string };
-type MigrationChange = Record<(typeof MIGRATION_DIRECTIONS)[number]['key'], MigrationSeries[]>;
+// What moved after a group of migration rounds that share one measurement, and the rounds' generations.
+type MigrationChange = Record<(typeof MIGRATION_DIRECTIONS)[number]['key'], MigrationSeries[]> & { generations: number[] };
 
-function MigrationHover({ migrations }: { migrations: [number, MigrationChange][] }) {
+// What moved after the migration rounds just before a window, with how many migrations those rounds sent.
+function MigrationHover({ change, count, gap }: { change: MigrationChange; count: number; gap: [number, number] }) {
   return (
     <div className="divergence-hover-migrations">
-      {migrations.map(([generation, change]) => (
-        <div key={generation} className="divergence-hover-event">
-          <div className="divergence-hover-generation">After migration at generation {generation}</div>
-          {MIGRATION_DIRECTIONS.map(({ key, label }) => {
-            const affected = change[key];
-            if (!affected.length) return null;
-            return (
-              <div key={key} className="divergence-hover-direction">
-                <div className="divergence-hover-direction-label">
-                  <i className="divergence-migration-arrow" data-direction={key} aria-hidden="true" />
-                  {label}
-                </div>
-                <ul className="divergence-hover-tags-list" role="list">
-                  {affected.map((series) => (
-                    <li key={series.key} aria-label={series.label}>
-                      <i className="swatch" style={{ background: series.color }} aria-hidden="true" />
-                      {series.shortLabel}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+      <div className="divergence-hover-event">
+        <div className="divergence-hover-generation">
+          {count === 1 ? 'After 1 migration' : `After ${count.toLocaleString('en')} migrations`}
+          <span className="muted"> · {gap[0] === gap[1] ? `gen ${gap[0]}` : `gen ${gap[0]}–${gap[1]}`}</span>
         </div>
-      ))}
+        {MIGRATION_DIRECTIONS.map(({ key, label }) => {
+          const affected = change[key];
+          if (!affected.length) return null;
+          return (
+            <div key={key} className="divergence-hover-direction">
+              <div className="divergence-hover-direction-label">
+                <i className="divergence-migration-arrow" data-direction={key} aria-hidden="true" />
+                {label}
+              </div>
+              <ul className="divergence-hover-tags-list" role="list">
+                {affected.map((series) => (
+                  <li key={series.key} aria-label={series.label}>
+                    <i className="swatch" style={{ background: series.color }} aria-hidden="true" />
+                    {series.shortLabel}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
+// Pairs on the chart are highlighted, and clicking a cell puts its pair on the chart or takes it off.
+// Over the whole run, a pair the swap test finds really different gets a mark in its corner.
 function Matrix({
   islands,
   values,
-  selected,
-  onSelect,
+  picked,
+  tests,
+  onToggle,
 }: {
   islands: number[];
   values: Map<string, number>;
-  selected: string;
-  onSelect: (key: string) => void;
+  picked: ReadonlySet<string>;
+  tests: Map<string, number> | null;
+  onToggle: (key: string) => void;
 }) {
   const most = Math.max(...values.values(), 1e-12);
   return (
@@ -91,14 +110,17 @@ function Matrix({
                 </span>
               );
             const shade = v / most;
+            const p = tests?.get(key);
+            const real = p !== undefined && p < REAL_DIFFERENCE;
             return (
               <button
                 key={b}
-                className={`heat-cell${key === selected ? ' heat-cell-selected' : ''}`}
+                className={`heat-cell${picked.has(key) ? ' heat-cell-selected' : ''}${real ? ' heat-cell-real' : ''}`}
                 style={{ background: heatColor(shade), color: heatInk(shade) }}
-                aria-pressed={key === selected}
+                aria-pressed={picked.has(key)}
                 aria-label={`Islands ${pairName(a, b)}: ${value(v)}`}
-                onClick={() => onSelect(key)}
+                title={p === undefined ? undefined : `${real ? 'Real difference' : 'Could be chance'} · swap test p = ${pValueFormat.format(p)}`}
+                onClick={() => onToggle(key)}
               >
                 {value(v)}
               </button>
@@ -119,14 +141,11 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
   const byValue = [...pairs].sort((x, y) => y.value - x.value);
   const most = byValue[0]!;
   const least = byValue.at(-1)!;
-  const pairShortcuts = most.key === least.key ? [most] : [most, least];
 
-  const [selected, setSelected] = useState(most.key);
   const [view, setView] = useState<'whole' | 'window'>('whole');
   const [windowIndex, setWindowIndex] = useState(starts.length - 1);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set([most.key, least.key]));
 
-  const pair = pairs.find((p) => p.key === selected) ?? most;
   const means = useMemo(() => windows.map(meanOf), [windows]);
   const firstMean = means.find((m) => m !== null) ?? null;
   const lastMean = [...means].reverse().find((m) => m !== null) ?? null;
@@ -145,21 +164,29 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
       xs: starts,
       ys: windows.map((window) => window.get(p.key) ?? null),
     }));
-  const settings = run.run_settings;
-  const migrationEnabled = settings['migration.enabled'];
+  const migrationEnabled = run.run_settings['migration.enabled'];
   const changesByGeneration = new Map<number, MigrationChange>();
-  const lastGeneration = result.generation_history.reduce((last, row) => Math.max(last, row.generation), starts.at(-1) ?? 0);
-  // The migrations after which the mean of all pairs jumped, marked on the chart with the pairs' and counted above it.
-  const meanMigrations = migrationEnabled ? notableMigrations(settings['migration.interval'], lastGeneration, starts, means) : [];
-  const migrationCount = Math.floor(lastGeneration / settings['migration.interval']);
-  const closerAfterMigration = meanMigrations.filter((migration) => migration.mark === 'down').length;
-  const apartAfterMigration = meanMigrations.length - closerAfterMigration;
+  // The migration rounds that happened, named by the generation the migrants were sent at.
+  const groups = useMemo(
+    () =>
+      migrationGroups(
+        result.migration_arrivals.map((arrival) => arrival.source_generation),
+        starts
+      ),
+    [result, starts]
+  );
+  // The rounds after which the mean of all pairs jumped, marked on the chart with the pairs' and counted above it.
+  const meanChanges = migrationEnabled ? notableMigrations(groups, means) : { measured: 0, notable: [] };
+  const meanMigrations = meanChanges.notable;
+  const rounds = (changes: { generations: number[] }[]) => changes.reduce((sum, change) => sum + change.generations.length, 0);
+  const closerAfterMigration = rounds(meanMigrations.filter((migration) => migration.mark === 'down'));
+  const apartAfterMigration = rounds(meanMigrations) - closerAfterMigration;
   // With the extra stat, the strip packs its columns to their content and shortens the notes so each stays on one line.
-  const meanStat = migrationEnabled && migrationCount > 0;
+  const meanStat = meanChanges.measured > 0;
   if (migrationEnabled && (pairSeries.length || meanMigrations.length)) {
     for (const series of [mean, ...pairSeries]) {
-      for (const { x, mark } of notableMigrations(settings['migration.interval'], lastGeneration, starts, series.ys)) {
-        const change = changesByGeneration.get(x) ?? { closer: [], apart: [] };
+      for (const { x, generations, mark } of notableMigrations(groups, series.ys).notable) {
+        const change = changesByGeneration.get(x) ?? { closer: [], apart: [], generations };
         change[mark === 'down' ? 'closer' : 'apart'].push(series);
         changesByGeneration.set(x, change);
       }
@@ -170,11 +197,6 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
     x,
     mark: closer.length && apart.length ? 'both' : closer.length ? 'down' : 'up',
   }));
-  // Selecting a pair in the matrix also puts it on the chart.
-  const select = (key: string) => {
-    setSelected(key);
-    setPicked((prev) => new Set(prev).add(key));
-  };
   const togglePicked = (key: string) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -183,16 +205,41 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
       return next;
     });
 
+  const shownValues = view === 'whole' ? new Map(pairs.map((p) => [p.key, p.value])) : windows[windowIndex]!;
+  // Each island's own mean diversity over the shown period (the whole run, or the window's generations).
+  const diversity = new Map<number, number>();
+  for (const island of islands) {
+    const own = result.generation_history.filter(
+      (row) =>
+        row.island_id === island &&
+        row.diversity !== null &&
+        (view === 'whole' ||
+          (row.generation >= starts[windowIndex]! && (windowIndex === starts.length - 1 || row.generation < starts[windowIndex + 1]!)))
+    );
+    if (own.length) diversity.set(island, own.reduce((sum, row) => sum + row.diversity!, 0) / own.length);
+  }
+  const shortWindowLabel = (index: number) =>
+    index < starts.length - 1 ? `Gen ${starts[index]}–${starts[index + 1]! - 1}` : `Gen ${starts[index]}+`;
   const windowLabel = (index: number) =>
     index < starts.length - 1 ? `Generations ${starts[index]} to ${starts[index + 1]! - 1}` : `From generation ${starts[index]}`;
   // The window just after a marked migration says what the migration was followed by.
   const hoverTitle = (x: number) => {
     const index = starts.indexOf(x);
-    const migrations = migrationChanges.filter(([generation]) => generation > (starts[index - 1] ?? -Infinity) && generation <= x);
+    // The window is the first measured after the migrations that arrived since the previous window began.
+    const previous = starts[index - 1];
+    const migrations = migrationChanges.filter(([generation]) => generation > (previous ?? -Infinity) && generation <= x);
+    const merged: MigrationChange = { closer: [], apart: [], generations: [] };
+    for (const [, change] of migrations) {
+      for (const direction of ['closer', 'apart'] as const)
+        for (const series of change[direction]) if (!merged[direction].some((other) => other.key === series.key)) merged[direction].push(series);
+      merged.generations.push(...change.generations);
+    }
+    const shownRounds = new Set(merged.generations);
+    const count = result.migration_arrivals.filter((arrival) => shownRounds.has(arrival.source_generation)).length;
     return (
       <>
         <span className="divergence-hover-window">{windowLabel(index)}</span>
-        {migrations.length > 0 && <MigrationHover migrations={migrations} />}
+        {count > 0 && previous !== undefined && <MigrationHover change={merged} count={count} gap={[previous + 1, x]} />}
       </>
     );
   };
@@ -228,11 +275,11 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
           </span>
         </div>
         {meanStat && (
-          <div title="Migrations after which the mean of all pairs moved by at least a quarter of its range over the run">
+          <div title="Counts rounds where mean divergence shifts by at least 25% of its full-run range. Rounds sharing the same before and after windows are grouped.">
             <span className="muted">Mean after migration</span>
             <strong>
-              {meanMigrations.length}
-              <small>of {migrationCount} migrations</small>
+              {rounds(meanMigrations)}
+              <small>of {meanChanges.measured} migration rounds</small>
             </strong>
             <span className="stat-note">
               {meanMigrations.length ? `${closerAfterMigration} drew closer · ${apartAfterMigration} moved apart` : 'None moved it much'}
@@ -252,9 +299,21 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
 
       <div className="divergence-grid">
         <section className="card chart-column">
-          <div className="card-header card-heading">
+          <div className="card-header">
             <h3>Over the run</h3>
-            <span className="muted">Per window of generations</span>
+            <span className="muted">
+              {starts.length > 1 ? `Per window of ${starts[1]! - starts[0]!} generations, each on its own scale` : 'Per window of generations'}
+            </span>
+            <AnalysisInfo title="Divergence over the run" className="card-header-end">
+              <p>
+                MMD² for each pair, window by window. Each window sets its own Gaussian kernel bandwidth from the median non-zero squared distance
+                between its genome feature vectors, so values show separation relative to that window’s search spread.
+              </p>
+              <p>
+                Arrows mark migration rounds where a line shifted by at least 25% of its full-run range (max − min) between the windows before and
+                after. Rounds sharing the same two windows share one arrow.
+              </p>
+            </AnalysisInfo>
           </div>
           <div className="pair-picker" role="group" aria-label="Pairs on the chart">
             {pairs.map((p) => (
@@ -287,6 +346,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
             marker={null}
             replayKey="divergence"
             onHoverX={(x) => setWindowIndex(starts.indexOf(x))}
+            pinnedX={view === 'window' ? starts[windowIndex] : null}
             guides={guides}
           />
           <div className="chart-legend">
@@ -308,14 +368,22 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
               </span>
             )}
           </div>
-          <p className="hint">
-            Each window{starts.length > 1 && ` (${starts[1]! - starts[0]!} generations)`} is measured against how spread out the population was at
-            that time, so this shows the trend. The numbers are not on the whole-run scale.
-          </p>
         </section>
         <section className="card">
           <div className="card-header">
-            <h3>Between islands</h3>
+            <div className="analysis-label">
+              <h3>Island by island</h3>
+              <AnalysisInfo title="Pairwise divergence">
+                <p>
+                  MMD² measures how different two islands’ genome distributions are: 0 means alike, larger means further apart. It is the squared
+                  distance between the islands’ mean random Fourier feature vectors.
+                </p>
+                <p>
+                  Real difference marks p &lt; 0.05 in a whole-run permutation test that swaps matching generations between the two islands as blocks
+                  and counts how often the shuffled gap is at least the observed one.
+                </p>
+              </AnalysisInfo>
+            </div>
             <Segmented
               className="card-header-end"
               label="Period"
@@ -329,47 +397,38 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
           </div>
           <Matrix
             islands={islands}
-            values={view === 'whole' ? new Map(pairs.map((p) => [p.key, p.value])) : windows[windowIndex]!}
-            selected={pair.key}
-            onSelect={select}
+            values={shownValues}
+            picked={picked}
+            tests={view === 'whole' ? new Map(pairs.map((p) => [p.key, p.p])) : null}
+            onToggle={togglePicked}
           />
-          <div className="heat-scale">
+          <div className={`heat-scale${view === 'window' ? ' heat-scale-compact' : ''}`}>
             <span>Alike</span>
             <i style={{ background: heatGradient() }} />
             <span>Different</span>
-            <span className="heat-scale-note">{view === 'whole' ? 'Whole run' : `${windowLabel(windowIndex)} · point at the chart to move`}</span>
+            {view === 'whole' ? (
+              <>
+                <span className="heat-real-key" title="The swap test finds the gap unlikely to be chance (p below 0.05)">
+                  <span className="heat-real-mark" aria-hidden="true" />
+                  Real difference
+                </span>
+                <span className="heat-scale-note">Whole run</span>
+              </>
+            ) : (
+              <label className="window-slider">
+                <input
+                  type="range"
+                  min={0}
+                  max={starts.length - 1}
+                  value={windowIndex}
+                  aria-label="Window"
+                  onChange={(event) => setWindowIndex(Number(event.target.value))}
+                />
+                <span>{shortWindowLabel(windowIndex)}</span>
+              </label>
+            )}
           </div>
-          <dl className="key-value-list pair-facts">
-            <div className="pair-selection">
-              <dt>Selected pair</dt>
-              <dd>
-                <div className="pair-shortcuts" role="group" aria-label="Pair shortcuts">
-                  {pairShortcuts.map((shortcut) => (
-                    <button
-                      key={shortcut.key}
-                      className="pair-chip"
-                      aria-pressed={pair.key === shortcut.key}
-                      title={shortcut.key === most.key ? 'Most different' : 'Most alike'}
-                      onClick={() => select(shortcut.key)}
-                    >
-                      Islands {pairName(shortcut.a, shortcut.b)}
-                    </button>
-                  ))}
-                </div>
-                {pair.key !== most.key && pair.key !== least.key && <span>Islands {pairName(pair.a, pair.b)}</span>}
-              </dd>
-            </div>
-            <div>
-              <dt>Whole run</dt>
-              <dd>{value(pair.value)}</dd>
-            </div>
-            <div title="How often shuffling whole generations between the two islands gave a gap at least this big">
-              <dt>Swap test</dt>
-              <dd>
-                {verdict(pair)} <span className="muted">· p = {pValueFormat.format(pair.p)}</span>
-              </dd>
-            </div>
-          </dl>
+          <WithinBetween islands={islands} values={shownValues} diversity={diversity} />
         </section>
       </div>
     </>
