@@ -9,14 +9,11 @@ import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
 import { scopeOf } from './plot.ts';
+import { ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED } from './status.ts';
 
 import '../network/network.css';
 import '../network/inspector.css';
 import './attractors.css';
-
-// The unavailable result uses the same status for legacy data, disabled analysis and analysis failures.
-const NOT_RECORDED = 'Attractor analysis was not recorded for this result';
-const DISABLED = 'Attractor analysis is disabled';
 
 function Settings({ settings }: { settings?: AttractorSettings }) {
   if (!settings) return null;
@@ -159,11 +156,11 @@ export default function AttractorsTab({ run, result }: { run: Run; result: Resul
   if (!result.data) return <NoResult run={run} result={result} waitingMessage="Available when the run finishes." />;
 
   const { attractors } = result.data.explainability;
-  if (!attractors || (attractors.status === 'unavailable' && attractors.detail === NOT_RECORDED)) {
+  if (!attractors || (attractors.status === 'unavailable' && attractors.detail === ATTRACTORS_NOT_RECORDED)) {
     return <EmptyState icon="islands" title="Attractor analysis was not recorded" />;
   }
   if (attractors.status === 'unavailable') {
-    if (attractors.detail === DISABLED) return <EmptyState icon="islands" title={DISABLED} />;
+    if (attractors.detail === ATTRACTORS_DISABLED) return <EmptyState icon="islands" title={ATTRACTORS_DISABLED} />;
     return (
       <EmptyState icon="alert" title="No attractor analysis for this run">
         <p>{attractors.detail}</p>
