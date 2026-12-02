@@ -83,7 +83,7 @@ export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; h
     key: 'min_stall_evaluations',
     label: 'Minimum stall evaluations',
     rule: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
-    hint: 'The smallest evaluation gap that qualifies as a stall on an island.',
+    hint: 'Counts objective evaluations on each island. A generation can contain many evaluations.',
   },
   {
     key: 'coordinate_epsilon',

@@ -223,7 +223,7 @@ type AttractorSummary = {
   max_observed_gap: number | null;
 };
 
-type AttractorAnalysis = {
+export type AttractorAnalysis = {
   status: 'ready';
   scope: 'per-island';
   settings: AttractorSettings;

@@ -81,6 +81,12 @@ const PATHS = {
       <path d="M3 3v5h5" />
     </>
   ),
+  resetDisplay: (
+    <>
+      <path d="M3.5 12a8.5 8.5 0 1 1 3.3 6.7M3.5 7.5V12H8" />
+      <path d="M9.5 9h7m-7 5h7m-5-6.5v3m3 2v3" />
+    </>
+  ),
   download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   expand: <path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7" />,
   shrink: <path d="M4 14h6v6M10 14l-7 7M20 10h-6V4M14 10l7-7" />,

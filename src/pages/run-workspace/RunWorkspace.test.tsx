@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '@/test/app.tsx';
 import { bodyOf } from '@/test/backend.ts';
 import { makeResult, makeRun } from '@/test/fixtures.ts';
+import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
 import { button, link } from '@/test/workspace.tsx';
 
 type FetchMock = Awaited<ReturnType<typeof openApp>>;
@@ -28,6 +29,7 @@ describe('RunWorkspace loading', () => {
     expect(window.location.pathname).toBe('/runs/run-1');
     expect(requests(fetchMock, 'GET', '/runs/run-1')).toBe(0);
     expect(document.querySelector('h1')!.textContent).toBe('name-run-1');
+    expect(link('Network').nextElementSibling).toBe(link('Attractors'));
 
     fireEvent.click(link('Details'));
     await settle();
@@ -41,6 +43,49 @@ describe('RunWorkspace loading', () => {
     expect(link('Attractors').getAttribute('aria-current')).toBe('page');
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
     expect(screen.getByText('Attractor analysis was not recorded')).toBeTruthy();
+  });
+
+  it('prepares Attractors offscreen and keeps the same plot when switching tabs', async () => {
+    let finishResult!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishResult = resolve;
+    });
+    const fetchMock = await openFromList(
+      await openApp('/runs', {
+        'GET /runs/run-1/result': async () => {
+          await pending;
+          return { body: makeResult({ explainability: ATTRACTOR_EXPLAINABILITY.ready }) };
+        },
+      })
+    );
+    fireEvent.click(link('Attractors'));
+    expect(screen.getByLabelText('Loading the result').querySelector('.page-spinner')).toBeTruthy();
+    fireEvent.click(link('Overview'));
+    await act(async () => finishResult());
+    await settle();
+
+    const marks = document.querySelector<SVGSVGElement>('.attractor-marks')!;
+    expect(marks).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Attractor analysis' })).toBeNull();
+
+    fireEvent.click(link('Attractors'));
+    expect(screen.getByRole('region', { name: 'Attractor analysis' }).contains(marks)).toBe(true);
+    expect(screen.queryByLabelText('Loading the result')).toBeNull();
+    fireEvent.click(button('Zoom in'));
+    const transitions = screen.getByRole('button', { name: 'Transitions' });
+    fireEvent.click(transitions);
+    const zoom = marks.style.transform;
+    expect(zoom).toContain('scale(1.3)');
+
+    fireEvent.click(link('Overview'));
+    expect(screen.queryByRole('region', { name: 'Attractor analysis' })).toBeNull();
+    fireEvent.click(link('Attractors'));
+
+    expect(screen.getByRole('region', { name: 'Attractor analysis' }).contains(marks)).toBe(true);
+    expect(marks.style.transform).toBe(zoom);
+    expect(screen.getByRole('button', { name: 'Transitions' })).toBe(transitions);
+    expect(transitions.getAttribute('aria-pressed')).toBe('false');
+    expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
   });
 
   it('asks again for a run the list showed as unfinished, since it may have finished since', async () => {

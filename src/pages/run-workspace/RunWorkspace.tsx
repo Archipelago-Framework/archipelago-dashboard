@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Activity, useRef, useState } from 'react';
 
 import { isNotFound } from '@/api/client.ts';
 import { useRun, useRunResult } from '@/api/queries.ts';
@@ -48,6 +48,8 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
     );
 
   const data = run.data;
+  const attractors = result.data?.explainability.attractors;
+  const showAttractors = tab === 'attractors';
   return (
     <>
       <Header run={data} tab={tab} />
@@ -71,11 +73,15 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
             onToggleStagnationMarkers={() => setShowStagnationMarkers((show) => !show)}
           />
         )}
-        {tab === 'attractors' && <AttractorsTab run={data} result={result} />}
         {tab === 'migration' && <MigrationTab run={data} result={result} />}
         {tab === 'divergence' && <DivergenceTab run={data} result={result} />}
         {tab === 'attribution' && <AttributionTab run={data} result={result} />}
         {tab === 'details' && <DetailsTab run={data} result={result} />}
+        {(showAttractors || (attractors?.status === 'ready' && attractors.nodes.length > 0)) && (
+          <Activity mode={showAttractors ? 'visible' : 'hidden'}>
+            <AttractorsTab run={data} result={result} />
+          </Activity>
+        )}
       </div>
     </>
   );

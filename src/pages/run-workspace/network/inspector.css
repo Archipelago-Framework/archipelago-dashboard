@@ -34,7 +34,7 @@
     background 0.15s,
     opacity 0.2s;
 }
-.network-best:hover {
+button.network-best:hover {
   background: var(--hover);
 }
 .network-best.network-best-run {
