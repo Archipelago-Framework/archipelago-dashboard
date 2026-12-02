@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { makeResult, makeRun } from '@/test/fixtures.ts';
@@ -25,6 +25,20 @@ describe('AttractorsTab', () => {
     await renderWorkspace('attractors', { result: makeResult({ explainability: ATTRACTOR_EXPLAINABILITY[example] }) });
 
     expect(screen.getByText(message)).toBeTruthy();
+  });
+
+  it.each(['ready', 'empty'] as const)('shows the applied settings from the %s result', async (example) => {
+    const base = makeRun('run-1');
+    const run = { ...base, clustering: { ...base.clustering, attractors: { enabled: true, min_stall_evaluations: 80, coordinate_epsilon: 0.03 } } };
+    const analysis = ATTRACTOR_EXPLAINABILITY[example];
+    const settings = { enabled: true, min_stall_evaluations: 175, coordinate_epsilon: 2e-8 };
+    const result = makeResult({ explainability: { ...analysis, attractors: { ...analysis.attractors, settings } } });
+
+    await renderWorkspace('attractors', { run, result });
+
+    const applied = within(screen.getByLabelText('Attractor settings'));
+    expect(applied.getByText('175')).toBeTruthy();
+    expect(applied.getByText('2e-8')).toBeTruthy();
   });
 
   it.each([

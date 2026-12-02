@@ -160,6 +160,7 @@ describe('RunWorkspace re-run', () => {
   it('opens an editable form with the saved settings and sends them when Start Run is clicked', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const original = makeRun('run-1');
+    const attractors = { enabled: false, min_stall_evaluations: 35, coordinate_epsilon: 0.003 };
     const run = makeRun('run-1', {
       status: 'failed',
       stream: false,
@@ -171,7 +172,7 @@ describe('RunWorkspace re-run', () => {
         'migration.topology': 'star',
         seed: 42,
       },
-      clustering: { ...original.clustering, lsh: false, detail: 1.5, denstream_epsilon: 0.25, seed: 9 },
+      clustering: { ...original.clustering, lsh: false, detail: 1.5, denstream_epsilon: 0.25, seed: 9, attractors },
     });
     const fetchMock = await openApp('/runs/run-1', {
       'GET /runs/run-1': () => ({ body: run }),
@@ -184,6 +185,10 @@ describe('RunWorkspace re-run', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New Run');
     expect(screen.getByText('TSP Berlin52').closest('button')?.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByText('Attractor Analysis Settings'));
+    expect(screen.getByRole('switch', { name: 'Enable attractor analysis' }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByLabelText<HTMLInputElement>('Minimum stall evaluations').value).toBe('35');
+    expect(screen.getByLabelText<HTMLInputElement>('Coordinate precision (ε)').value).toBe('0.003');
     expect(requests(fetchMock, 'POST', '/runs')).toBe(0);
     const name = document.querySelector<HTMLInputElement>('#run-name')!;
     expect(name.value).not.toBe(run.run_name);
@@ -198,7 +203,7 @@ describe('RunWorkspace re-run', () => {
       preset: run.preset,
       stream: run.stream,
       run_settings: run.run_settings,
-      clustering: { lsh: false, birch: true, denstream: true, detail: 1.5, denstream_epsilon: 0.25, birch_threshold: null, seed: 9 },
+      clustering: { lsh: false, birch: true, denstream: true, detail: 1.5, denstream_epsilon: 0.25, birch_threshold: null, seed: 9, attractors },
     });
 
     fireEvent.click(link('New Run'));

@@ -2,7 +2,7 @@ import { adjectives, animals, colors, uniqueNamesGenerator } from 'unique-names-
 
 import { NAME_MAX } from '@/api/runs.ts';
 import { CLUSTERING_STAGES, numberFormat, type ClusteringStage } from '@/format.ts';
-import type { Clustering, NewRun, OverrideSpec, Preset, Presets, RunSettings } from '@/types.ts';
+import type { AttractorSettings, Clustering, NewRun, OverrideSpec, Preset, Presets, RunSettings } from '@/types.ts';
 
 const STAGE_TEXT: Record<ClusteringStage, string> = {
   lsh: 'Hashes genomes into buckets of near-duplicates. Fast first pass.',
@@ -16,8 +16,13 @@ export type SettingKey =
   'evaluation_budget' | 'target_generations' | 'termination.stagnation_generations' | 'migration.interval' | 'migration.num_migrants' | 'seed';
 export type ScheduleKey = 'migration.interval' | 'migration.num_migrants';
 export type AdvancedKey = 'lsh_hashes' | 'birch_threshold' | 'denstream_epsilon' | 'denstream_half_life' | 'denstream_mu' | 'denstream_beta' | 'seed';
+type AttractorKey = Exclude<keyof AttractorSettings, 'enabled'>;
 
-export type ClusterForm = Record<ClusteringStage, boolean> & { detail: number; text: Record<AdvancedKey, string> };
+export type ClusterForm = Record<ClusteringStage, boolean> & {
+  detail: number;
+  text: Record<AdvancedKey, string>;
+  attractors: { enabled: boolean } & Record<AttractorKey, string>;
+};
 
 export type Form = {
   preset: Preset;
@@ -73,12 +78,38 @@ export const ADVANCED: { key: AdvancedKey; label: string; stage: ClusteringStage
   { key: 'seed', label: 'Clustering seed', stage: null, rule: { int: true, min: 0, max: 2 ** 32 - 1 }, hint: 'Same seed, same result' },
 ];
 
+export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; hint: string }[] = [
+  {
+    key: 'min_stall_evaluations',
+    label: 'Minimum stall evaluations',
+    rule: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
+    hint: 'The smallest evaluation gap that qualifies as a stall on an island.',
+  },
+  {
+    key: 'coordinate_epsilon',
+    label: 'Coordinate precision (ε)',
+    rule: { above: 0 },
+    hint: 'Used to match continuous positions in their original units.',
+  },
+];
+
+const DEFAULT_ATTRACTORS: AttractorSettings = { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
+
+function attractorForm(settings = DEFAULT_ATTRACTORS): ClusterForm['attractors'] {
+  return {
+    enabled: settings.enabled,
+    min_stall_evaluations: String(settings.min_stall_evaluations),
+    coordinate_epsilon: String(settings.coordinate_epsilon),
+  };
+}
+
 // archipelago's clustering Config defaults, with every stage on.
 export const DEFAULT_CLUSTERING: ClusterForm = {
   lsh: true,
   birch: true,
   denstream: true,
   detail: 1,
+  attractors: attractorForm(),
   text: {
     lsh_hashes: '6',
     birch_threshold: '',
@@ -144,13 +175,13 @@ export function presetSettings(
   };
 }
 
-export function clusteringSettings({ lsh, birch, denstream, detail, ...settings }: Clustering): ClusterForm {
+export function clusteringSettings({ lsh, birch, denstream, detail, attractors, ...settings }: Clustering): ClusterForm {
   const text = { ...DEFAULT_CLUSTERING.text };
   for (const { key } of ADVANCED) {
     const value = settings[key];
     if (value !== undefined) text[key] = value === null ? '' : String(value);
   }
-  return { lsh, birch, denstream, detail, text };
+  return { lsh, birch, denstream, detail, text, attractors: attractorForm(attractors) };
 }
 
 export function validate(form: Form, overrides: Presets['overrides']): Record<string, string> {
@@ -186,6 +217,8 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   if (!STAGES.some((stage) => clustering[stage.key])) flag('stages', 'Enable at least one stage.');
   for (const field of ADVANCED)
     if (!field.stage || clustering[field.stage]) flag(`clustering.${field.key}`, numberError(clustering.text[field.key], field.rule));
+  if (clustering.attractors.enabled)
+    for (const { key, rule } of ATTRACTOR_FIELDS) flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
 
   return errors;
 }
@@ -215,12 +248,25 @@ export function toNewRun(form: Form): NewRun {
       return [field.key, text ? Number(text) : null];
     })
   );
+  const attractors = { ...DEFAULT_ATTRACTORS, enabled: clustering.attractors.enabled };
+  for (const { key, rule } of ATTRACTOR_FIELDS) {
+    const text = clustering.attractors[key];
+    // Disabled analysis keeps valid settings for a rerun and discards invalid drafts.
+    if (attractors.enabled || !numberError(text, rule)) attractors[key] = Number(text);
+  }
 
   return {
     run_name: form.name.trim(),
     preset: form.preset.preset,
     run_settings,
     stream: form.stream,
-    clustering: { lsh: clustering.lsh, birch: clustering.birch, denstream: clustering.denstream, detail: clustering.detail, ...stageSettings },
+    clustering: {
+      lsh: clustering.lsh,
+      birch: clustering.birch,
+      denstream: clustering.denstream,
+      detail: clustering.detail,
+      ...stageSettings,
+      attractors,
+    },
   };
 }

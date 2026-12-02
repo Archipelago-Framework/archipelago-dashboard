@@ -12,7 +12,7 @@ export type RunSettings = {
   seed?: number;
 };
 
-type AttractorSettings = {
+export type AttractorSettings = {
   enabled: boolean;
   min_stall_evaluations: number;
   coordinate_epsilon: number;

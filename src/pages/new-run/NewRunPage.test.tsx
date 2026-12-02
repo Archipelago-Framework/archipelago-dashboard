@@ -56,7 +56,13 @@ describe('NewRunPage start', () => {
     expect(requests).toHaveLength(1);
     const body = bodyOf(requests[0]!) as Record<string, unknown>;
     expect(body).toMatchObject({ preset: 'DE_Rastrigin', stream: true, run_settings: PRESETS.presets[0]!.defaults });
-    expect(body.clustering).toMatchObject({ lsh: true, birch: true, denstream: true, detail: 1 });
+    expect(body.clustering).toMatchObject({
+      lsh: true,
+      birch: true,
+      denstream: true,
+      detail: 1,
+      attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
+    });
     expect(body.run_name).toEqual(expect.any(String));
 
     expect(start.textContent).toBe('Run started');
@@ -132,6 +138,9 @@ describe('NewRunPage request', () => {
     fireEvent.click(button('Tracks density over time and fades stale regions.'));
     fireEvent.change(control('LSH hashes'), { target: { value: '8' } });
     fireEvent.change(control('Detail'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByText('Attractor Analysis Settings'));
+    fireEvent.change(control('Minimum stall evaluations'), { target: { value: '250' } });
+    fireEvent.change(control('Coordinate precision (ε)'), { target: { value: '2e-6' } });
     fireEvent.click(button('Final result only'));
     fireEvent.change(control('Run name'), { target: { value: 'my-run' } });
 
@@ -153,9 +162,37 @@ describe('NewRunPage request', () => {
         'migration.interval': 15,
         'migration.num_migrants': 3,
       },
-      clustering: { lsh: true, birch: true, denstream: false, detail: 1.5, lsh_hashes: 8 },
+      clustering: {
+        lsh: true,
+        birch: true,
+        denstream: false,
+        detail: 1.5,
+        lsh_hashes: 8,
+        attractors: { enabled: true, min_stall_evaluations: 250, coordinate_epsilon: 0.000002 },
+      },
     });
     expect(body.clustering).not.toHaveProperty('denstream_mu');
+  });
+
+  it('validates the attractor inputs and allows launch when analysis is turned off', async () => {
+    const fetchMock = await renderPage();
+    const start = findStart();
+    fireEvent.click(screen.getByText('Attractor Analysis Settings'));
+    const precision = control('Coordinate precision (ε)');
+    fireEvent.change(precision, { target: { value: '0' } });
+
+    expect(start.disabled).toBe(true);
+    expect(precision.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.click(button('Enable attractor analysis'));
+    expect(precision.disabled).toBe(true);
+    expect(start.disabled).toBe(false);
+
+    fireEvent.click(start);
+    await wait(400);
+    expect(bodyOf(runRequests(fetchMock)[0]!)).toMatchObject({
+      clustering: { attractors: { enabled: false, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 } },
+    });
   });
 });
 

@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import Icon from '@/components/Icon.tsx';
 import { seeded, type Point } from '@/drawing.ts';
 import type { ClusteringStage } from '@/format.ts';
-import { ADVANCED, DETAIL_MAX, DETAIL_MIN, STAGES, type AdvancedKey, type ClusterForm } from '@/pages/new-run/form.ts';
+import { ADVANCED, ATTRACTOR_FIELDS, DETAIL_MAX, DETAIL_MIN, STAGES, type AdvancedKey, type ClusterForm } from '@/pages/new-run/form.ts';
 import { vars } from '@/style.ts';
 
 import { NumberField, Switch } from './fields.tsx';
@@ -172,6 +172,52 @@ function AdvancedPanel({ clustering, errors, patchCluster, setClusterText }: Clu
   );
 }
 
+function AttractorPanel({ clustering, errors, patchCluster }: Pick<ClusteringProps, 'clustering' | 'errors' | 'patchCluster'>) {
+  const { attractors } = clustering;
+  const { enabled } = attractors;
+
+  return (
+    <details className="clustering-advanced">
+      <summary>
+        <Icon name="chevR" size={14} />
+        <span className="advanced-settings-title">Attractor Analysis Settings</span>
+        <span className="advanced-settings-summary">{enabled ? 'On' : 'Off'}</span>
+      </summary>
+      <div className="advanced-settings-body">
+        <button
+          className={`clustering-stage${enabled ? ' clustering-stage-on' : ''}`}
+          role="switch"
+          aria-checked={enabled}
+          aria-labelledby="attractor-toggle-label"
+          aria-describedby="attractor-toggle-description"
+          onClick={() => patchCluster({ attractors: { ...attractors, enabled: !enabled } })}
+        >
+          <span className="clustering-stage-title">
+            <strong id="attractor-toggle-label">Enable attractor analysis</strong>
+            <Switch on={enabled} />
+          </span>
+          <p id="attractor-toggle-description">Find stalls in each island’s best-so-far fitness after the run finishes.</p>
+        </button>
+        <div className="advanced-settings-groups">
+          {ATTRACTOR_FIELDS.map(({ key, label, rule, hint }) => (
+            <NumberField
+              key={key}
+              id={`f-attractors-${key}`}
+              label={label}
+              value={attractors[key]}
+              onChange={(value) => patchCluster({ attractors: { ...attractors, [key]: value } })}
+              error={errors[`clustering.attractors.${key}`]}
+              hint={hint}
+              decimal={!rule.int}
+              disabled={!enabled}
+            />
+          ))}
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export default function ClusteringSection(props: ClusteringProps) {
   const { clustering, errors, patchCluster } = props;
 
@@ -204,6 +250,7 @@ export default function ClusteringSection(props: ClusteringProps) {
       </div>
       {errors.stages && <p className="field-error field-error-block">{errors.stages}</p>}
       <AdvancedPanel {...props} />
+      <AttractorPanel {...props} />
     </section>
   );
 }

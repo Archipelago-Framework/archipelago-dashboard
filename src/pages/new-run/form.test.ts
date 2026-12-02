@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { PRESETS } from '@/test/fixtures.ts';
+import { makeRun, PRESETS } from '@/test/fixtures.ts';
 
-import { DEFAULT_CLUSTERING, populationOf, presetSettings, toNewRun, validate, type Form } from './form.ts';
+import { DEFAULT_CLUSTERING, clusteringSettings, populationOf, presetSettings, toNewRun, validate, type Form } from './form.ts';
 
 const formFor = (presetIndex = 0, change: Partial<Form> = {}): Form => ({
   ...presetSettings(PRESETS.presets[presetIndex]!),
@@ -13,6 +13,9 @@ const formFor = (presetIndex = 0, change: Partial<Form> = {}): Form => ({
 });
 
 const withText = (form: Form, text: Partial<Form['text']>): Form => ({ ...form, text: { ...form.text, ...text } });
+
+const withAttractors = (change: Partial<Form['clustering']['attractors']>): Form =>
+  formFor(0, { clustering: { ...DEFAULT_CLUSTERING, attractors: { ...DEFAULT_CLUSTERING.attractors, ...change } } });
 
 describe('toNewRun', () => {
   it("sends the preset's defaults as numbers, unchanged", () => {
@@ -59,6 +62,35 @@ describe('toNewRun', () => {
     expect(clustering).not.toHaveProperty('denstream_mu');
     expect(clustering).not.toHaveProperty('denstream_epsilon');
     expect(clustering).toHaveProperty('birch_threshold');
+  });
+});
+
+describe('attractor settings', () => {
+  it('uses the package defaults for a new run and a rerun with older saved settings', () => {
+    const defaults = { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
+    const legacy = makeRun('legacy').clustering;
+
+    expect(toNewRun(formFor()).clustering.attractors).toEqual(defaults);
+    expect(toNewRun(formFor(0, { clustering: clusteringSettings(legacy) })).clustering.attractors).toEqual(defaults);
+  });
+
+  it.each([
+    ['0', '0'],
+    ['1.5', '-0.01'],
+    ['', ''],
+    ['9007199254740992', 'Infinity'],
+  ])('rejects an invalid threshold %s and precision %s', (min_stall_evaluations, coordinate_epsilon) => {
+    const errors = validate(withAttractors({ min_stall_evaluations, coordinate_epsilon }), PRESETS.overrides);
+
+    expect(errors['clustering.attractors.min_stall_evaluations']).toBeTruthy();
+    expect(errors['clustering.attractors.coordinate_epsilon']).toBeTruthy();
+  });
+
+  it('keeps valid disabled settings and uses defaults for invalid disabled values', () => {
+    const form = withAttractors({ enabled: false, min_stall_evaluations: '', coordinate_epsilon: '2e-6' });
+
+    expect(validate(form, PRESETS.overrides)).toEqual({});
+    expect(toNewRun(form).clustering.attractors).toEqual({ enabled: false, min_stall_evaluations: 100, coordinate_epsilon: 0.000002 });
   });
 });
 

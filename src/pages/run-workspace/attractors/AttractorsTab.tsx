@@ -1,11 +1,27 @@
 import { numberFormat } from '@/format.ts';
-import type { Run } from '@/types.ts';
+import type { AttractorSettings, Run } from '@/types.ts';
 
 import { EmptyState, NoResult, type ResultQuery } from '../shared.tsx';
 
 // The unavailable result uses the same status for legacy data, disabled analysis and analysis failures.
 const NOT_RECORDED = 'Attractor analysis was not recorded for this result';
 const DISABLED = 'Attractor analysis is disabled';
+
+function Settings({ settings }: { settings?: AttractorSettings }) {
+  if (!settings) return null;
+  return (
+    <dl className="key-value-list" aria-label="Attractor settings">
+      <div>
+        <dt>Minimum stall evaluations</dt>
+        <dd>{numberFormat.format(settings.min_stall_evaluations)}</dd>
+      </div>
+      <div>
+        <dt>Coordinate precision (ε)</dt>
+        <dd>{settings.coordinate_epsilon}</dd>
+      </div>
+    </dl>
+  );
+}
 
 export default function AttractorsTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} waitingMessage="Available when the run finishes." />;
@@ -15,16 +31,23 @@ export default function AttractorsTab({ run, result }: { run: Run; result: Resul
     return <EmptyState icon="islands" title="Attractor analysis was not recorded" />;
   }
   if (attractors.status === 'unavailable') {
-    if (attractors.detail === DISABLED) return <EmptyState icon="islands" title={DISABLED} />;
+    const disabled = attractors.detail === DISABLED;
     return (
-      <EmptyState icon="alert" title="No attractor analysis for this run">
-        <p>{attractors.detail}</p>
+      <EmptyState icon={disabled ? 'islands' : 'alert'} title={disabled ? DISABLED : 'No attractor analysis for this run'}>
+        {!disabled && <p>{attractors.detail}</p>}
+        <Settings settings={run.clustering.attractors} />
       </EmptyState>
     );
   }
 
   const count = attractors.summary.episode_count;
-  if (count === 0) return <EmptyState icon="islands" title="No stalls met the selected threshold" />;
+  const settings = <Settings settings={attractors.settings} />;
+  if (count === 0)
+    return (
+      <EmptyState icon="islands" title="No stalls met the selected threshold">
+        {settings}
+      </EmptyState>
+    );
 
   return (
     <section className="card">
@@ -34,6 +57,7 @@ export default function AttractorsTab({ run, result }: { run: Run; result: Resul
           {numberFormat.format(count)} qualifying {count === 1 ? 'stall' : 'stalls'}
         </span>
       </div>
+      {settings}
     </section>
   );
 }
