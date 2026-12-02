@@ -5,11 +5,11 @@ import type { Point } from '@/drawing.ts';
 import { ATTRACTOR_FIELDS, type ClusterForm } from '@/pages/new-run/form.ts';
 import { vars } from '@/style.ts';
 
-import { OnOffToggle, type FieldProps } from './fields.tsx';
+import type { FieldProps } from './fields.tsx';
 
 import './attractor-setup.css';
 
-function EditableValue({ id, label, value, onChange, error, hint, decimal, disabled }: FieldProps) {
+function EditableValue({ id, label, value, onChange, error, hint, decimal }: FieldProps) {
   const [editing, setEditing] = useState(false);
   const beforeEdit = useRef(value);
   const returnFocus = useRef(false);
@@ -26,7 +26,7 @@ function EditableValue({ id, label, value, onChange, error, hint, decimal, disab
   return (
     <div className="new-run-field">
       <label htmlFor={id}>{label}</label>
-      {editing && !disabled ? (
+      {editing ? (
         <input
           id={id}
           autoFocus
@@ -53,7 +53,6 @@ function EditableValue({ id, label, value, onChange, error, hint, decimal, disab
           id={id}
           type="button"
           className="attractor-setup-value numeric"
-          disabled={disabled}
           aria-label={`Edit ${label.toLowerCase()}`}
           aria-describedby={`${id}-value ${help}`}
           aria-invalid={Boolean(error)}
@@ -81,7 +80,7 @@ const SAMPLE_TRACE = SAMPLE_EVALUATIONS.slice(1).map((end, index) => {
 });
 const TRACE_PATH = `M${SAMPLE_TRACE.map(({ from, to, y }) => `${from},${y}H${to}`).join('L')}`;
 
-function GapPreview({ minimum, disabled, onChange }: { minimum: number | null; disabled: boolean; onChange: (value: string) => void }) {
+function GapPreview({ minimum, onChange }: { minimum: number | null; onChange: (value: string) => void }) {
   const qualifying = minimum === null ? 0 : SAMPLE_TRACE.filter(({ gap }) => gap >= minimum).length;
   return (
     <figure className="attractor-setup-preview">
@@ -91,17 +90,13 @@ function GapPreview({ minimum, disabled, onChange }: { minimum: number | null; d
           const qualifies = minimum !== null && gap >= minimum;
           const middle = (from + to) / 2;
           const hitWidth = Math.max(28, to - from);
-          const choose = () => {
-            if (!disabled) onChange(String(gap));
-          };
           return (
             <g
               key={gap}
               className="attractor-setup-interval"
               data-qualifies={qualifies}
               data-selected={minimum === gap}
-              data-disabled={disabled}
-              onClick={choose}
+              onClick={() => onChange(String(gap))}
             >
               <rect className="attractor-setup-interval-hit" x={middle - hitWidth / 2} y={y - 17} width={hitWidth} height={24} rx={4} />
               <line x1={from} x2={to} y1={y} y2={y} />
@@ -116,7 +111,6 @@ function GapPreview({ minimum, disabled, onChange }: { minimum: number | null; d
             type="button"
             aria-label={`Set minimum stall evaluations to ${gap}`}
             aria-pressed={minimum === gap}
-            disabled={disabled}
             onClick={() => onChange(String(gap))}
           >
             {gap}
@@ -170,7 +164,7 @@ const PRECISION_MIN_EXPONENT = -6;
 const PRECISION_STEPS_PER_DECADE = 100;
 const PRECISION_MAX_STEP = PRECISION_STEPS_PER_DECADE * 2;
 
-function PrecisionPreview({ precision, disabled, onChange }: { precision: number | null; disabled: boolean; onChange: (value: string) => void }) {
+function PrecisionPreview({ precision, onChange }: { precision: number | null; onChange: (value: string) => void }) {
   const groups = sampleLocations(precision ?? 0);
   const clusters = groups.filter((points) => points.length > 1);
   const byRepresentative = new Map(clusters.map((points) => [points[0], points]));
@@ -215,7 +209,6 @@ function PrecisionPreview({ precision, disabled, onChange }: { precision: number
           value={step}
           aria-label="Adjust coordinate precision"
           aria-valuetext={precision === null ? 'Choose a coordinate precision' : String(precision)}
-          disabled={disabled}
           style={vars({ '--fill': `${(step / PRECISION_MAX_STEP) * 100}%` })}
           onChange={(event) => {
             const next = 10 ** (PRECISION_MIN_EXPONENT + Number(event.target.value) / PRECISION_STEPS_PER_DECADE);
@@ -243,19 +236,14 @@ type Props = {
 };
 
 export default function AttractorsSection({ attractors, errors, onChange }: Props) {
-  const { enabled } = attractors;
-
   return (
     <section className="new-run-step" aria-labelledby="attractor-setup-heading">
-      <div className="attractor-setup-heading">
-        <h2 id="attractor-setup-heading">Attractors</h2>
-        <OnOffToggle label="Attractor analysis" value={enabled} onChange={(enabled) => onChange((current) => ({ ...current, enabled }))} />
-      </div>
+      <h2 id="attractor-setup-heading">Attractors</h2>
       <p className="new-run-step-description">Find stalls in each island’s best fitness after the run finishes.</p>
-      <div className="attractor-setup-grid" data-disabled={!enabled}>
+      <div className="attractor-setup-grid">
         {ATTRACTOR_FIELDS.map(({ key, label, rule, hint }) => {
           const error = errors[`clustering.attractors.${key}`];
-          const value = enabled && !error ? Number(attractors[key]) : null;
+          const value = error ? null : Number(attractors[key]);
           const setValue = (text: string) => onChange((current) => ({ ...current, [key]: text }));
           return (
             <div className="attractor-setup-tile" key={key}>
@@ -267,12 +255,11 @@ export default function AttractorsSection({ attractors, errors, onChange }: Prop
                 error={error}
                 hint={hint}
                 decimal={!rule.int}
-                disabled={!enabled}
               />
               {key === 'min_stall_evaluations' ? (
-                <GapPreview minimum={value} disabled={!enabled} onChange={setValue} />
+                <GapPreview minimum={value} onChange={setValue} />
               ) : (
-                <PrecisionPreview precision={value} disabled={!enabled} onChange={setValue} />
+                <PrecisionPreview precision={value} onChange={setValue} />
               )}
             </div>
           );

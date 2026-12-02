@@ -14,7 +14,6 @@ import {
   type ClusteringStage,
 } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
-import { ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED } from '@/pages/run-workspace/attractors/status.ts';
 import { Sparkline } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Run, RunResult, StageDiagnostic } from '@/types.ts';
@@ -98,18 +97,15 @@ function searchRows(run: Run, result: RunResult | undefined): Row[] {
   return rows;
 }
 
-function attractorRows(run: Run, result: RunResult): Row[] {
+function attractorRows(result: RunResult): Row[] {
   const analysis = result.explainability.attractors;
-  const unavailable = analysis?.status === 'unavailable' ? analysis.detail : undefined;
-  // A finished run's metadata can contain defaults even when its stored result predates attractor analysis.
-  if (!analysis || unavailable === ATTRACTORS_NOT_RECORDED) return [];
-  if (unavailable === ATTRACTORS_DISABLED) return [{ label: 'Attractors', value: 'Off' }];
+  if (analysis?.status !== 'ready') return [];
 
-  const settings = analysis.status === 'ready' ? analysis.settings : run.clustering.attractors;
-  if (!settings) return [];
-  if (!settings.enabled) return [{ label: 'Attractors', value: 'Off' }];
+  const { settings, summary } = analysis;
   return [
-    { label: 'Attractors', value: 'On' },
+    { label: 'Total stalls', value: numberFormat.format(summary.episode_count) },
+    { label: 'Locations', value: numberFormat.format(summary.location_count) },
+    { label: 'Final stalls', value: numberFormat.format(summary.censored_count) },
     { label: 'Minimum stall gap', value: count(settings.min_stall_evaluations, 'evaluation') },
     { label: 'Coordinate precision', value: settings.coordinate_epsilon },
   ];
@@ -283,10 +279,10 @@ function Pipeline({ result }: { result: RunResult }) {
   );
 }
 
-function Quality({ run, result }: { run: Run; result: RunResult }) {
+function Quality({ result }: { result: RunResult }) {
   const { layout, graph, clustering, malformed_rows: malformed, warnings } = result;
   const shapley = result.explainability.shapley;
-  const attractors = attractorRows(run, result);
+  const attractors = attractorRows(result);
   const clean = malformed === 0 && warnings.length === 0;
   const issues = warnings.length + (malformed ? 1 : 0);
   return (
@@ -397,7 +393,7 @@ function Quality({ run, result }: { run: Run; result: RunResult }) {
         {attractors.length > 0 && (
           <section className="card">
             <div className="card-header">
-              <h3>Attractor settings</h3>
+              <h3>Attractors</h3>
             </div>
             <dl className="key-value-list">
               {attractors.map(({ label, value }) => (
@@ -428,7 +424,7 @@ export default function DetailsTab({ run, result }: { run: Run; result: ResultQu
       {result.data ? (
         <>
           <Pipeline result={result.data} />
-          <Quality run={run} result={result.data} />
+          <Quality result={result.data} />
         </>
       ) : (
         // Settings stand on their own; only a done run's result is worth waiting for here.

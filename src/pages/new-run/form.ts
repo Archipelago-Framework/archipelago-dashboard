@@ -21,7 +21,7 @@ type AttractorKey = Exclude<keyof AttractorSettings, 'enabled'>;
 export type ClusterForm = Record<ClusteringStage, boolean> & {
   detail: number;
   text: Record<AdvancedKey, string>;
-  attractors: { enabled: boolean } & Record<AttractorKey, string>;
+  attractors: Record<AttractorKey, string>;
 };
 
 export type Form = {
@@ -93,11 +93,10 @@ export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; h
   },
 ];
 
-const DEFAULT_ATTRACTORS: AttractorSettings = { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
+const DEFAULT_ATTRACTORS = { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
 
 function attractorForm(settings = DEFAULT_ATTRACTORS): ClusterForm['attractors'] {
   return {
-    enabled: settings.enabled,
     min_stall_evaluations: String(settings.min_stall_evaluations),
     coordinate_epsilon: String(settings.coordinate_epsilon),
   };
@@ -217,8 +216,7 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   if (!STAGES.some((stage) => clustering[stage.key])) flag('stages', 'Enable at least one stage.');
   for (const field of ADVANCED)
     if (!field.stage || clustering[field.stage]) flag(`clustering.${field.key}`, numberError(clustering.text[field.key], field.rule));
-  if (clustering.attractors.enabled)
-    for (const { key, rule } of ATTRACTOR_FIELDS) flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
+  for (const { key, rule } of ATTRACTOR_FIELDS) flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
 
   return errors;
 }
@@ -248,13 +246,6 @@ export function toNewRun(form: Form): NewRun {
       return [field.key, text ? Number(text) : null];
     })
   );
-  const attractors = { ...DEFAULT_ATTRACTORS, enabled: clustering.attractors.enabled };
-  for (const { key, rule } of ATTRACTOR_FIELDS) {
-    const text = clustering.attractors[key];
-    // Disabled analysis keeps valid settings for a rerun and discards invalid drafts.
-    if (attractors.enabled || !numberError(text, rule)) attractors[key] = Number(text);
-  }
-
   return {
     run_name: form.name.trim(),
     preset: form.preset.preset,
@@ -266,7 +257,11 @@ export function toNewRun(form: Form): NewRun {
       denstream: clustering.denstream,
       detail: clustering.detail,
       ...stageSettings,
-      attractors,
+      attractors: {
+        enabled: true,
+        min_stall_evaluations: Number(clustering.attractors.min_stall_evaluations),
+        coordinate_epsilon: Number(clustering.attractors.coordinate_epsilon),
+      },
     },
   };
 }

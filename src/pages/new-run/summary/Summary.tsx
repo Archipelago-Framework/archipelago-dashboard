@@ -97,25 +97,17 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
           <dd>{stages.join(' → ') || '—'}</dd>
         </div>
         <div>
-          <dt>Attractors</dt>
-          <dd>{attractors.enabled ? 'On' : '—'}</dd>
+          <dt>Minimum stall gap</dt>
+          <dd>
+            {errors['clustering.attractors.min_stall_evaluations']
+              ? '—'
+              : `${numberFormat.format(Number(attractors.min_stall_evaluations))} evaluations`}
+          </dd>
         </div>
-        {attractors.enabled && (
-          <>
-            <div>
-              <dt>Minimum stall gap</dt>
-              <dd>
-                {errors['clustering.attractors.min_stall_evaluations']
-                  ? '—'
-                  : `${numberFormat.format(Number(attractors.min_stall_evaluations))} evaluations`}
-              </dd>
-            </div>
-            <div>
-              <dt>Coordinate precision</dt>
-              <dd>{errors['clustering.attractors.coordinate_epsilon'] ? '—' : Number(attractors.coordinate_epsilon)}</dd>
-            </div>
-          </>
-        )}
+        <div>
+          <dt>Coordinate precision</dt>
+          <dd>{errors['clustering.attractors.coordinate_epsilon'] ? '—' : Number(attractors.coordinate_epsilon)}</dd>
+        </div>
         <div>
           <dt>Mode</dt>
           <dd>{form.stream ? 'Live' : 'Final only'}</dd>

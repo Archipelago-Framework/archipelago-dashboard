@@ -35,27 +35,27 @@ describe('DetailsTab', () => {
     expect(screen.queryByText('DenStream', { selector: 'h4' })).toBeNull();
   });
 
-  it('shows the applied attractor settings from a finished run', async () => {
+  it.each([
+    ['ready', ['3', '2', '2']],
+    ['empty', ['0', '0', '0']],
+  ] as const)('shows %s attractor counts and applied settings from a finished run', async (example, counts) => {
     const base = makeRun('run-1');
     const run = { ...base, clustering: { ...base.clustering, attractors: { enabled: true, min_stall_evaluations: 80, coordinate_epsilon: 0.03 } } };
-    const empty = ATTRACTOR_EXPLAINABILITY.empty;
+    const explainability = ATTRACTOR_EXPLAINABILITY[example];
     const settings = { enabled: true, min_stall_evaluations: 175, coordinate_epsilon: 2e-8 };
-    const result = makeResult({ explainability: { ...empty, attractors: { ...empty.attractors, settings } } });
+    const result = makeResult({ explainability: { ...explainability, attractors: { ...explainability.attractors, settings } } });
 
     await renderWorkspace('details', { run, result });
 
-    const card = settingsCard('Attractor settings');
-    expect(card.getByText('Attractors', { selector: 'dt' }).nextElementSibling?.textContent).toBe('On');
+    const card = settingsCard('Attractors');
+    expect(['Total stalls', 'Locations', 'Final stalls'].map((label) => card.getByText(label).nextElementSibling?.textContent)).toEqual(counts);
     expect(card.getByText('Minimum stall gap').nextElementSibling?.textContent).toBe('175 evaluations');
     expect(card.getByText('Coordinate precision').nextElementSibling?.textContent).toBe('2e-8');
     const quality = within(screen.getByRole('group', { name: 'Layout and data quality' }));
-    expect(quality.getByRole('heading', { name: 'Attractor settings' })).toBeTruthy();
+    expect(quality.getByRole('heading', { name: 'Attractors' })).toBeTruthy();
   });
 
-  it.each([
-    [ATTRACTORS_DISABLED, 'Off'],
-    [ATTRACTORS_NOT_RECORDED, undefined],
-  ])('omits unused attractor values when the result says %s', async (detail, status) => {
+  it.each([ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED])('omits the attractor card when the result says %s', async (detail) => {
     const base = makeRun('run-1');
     const run = {
       ...base,
@@ -65,14 +65,7 @@ describe('DetailsTab', () => {
 
     await renderWorkspace('details', { run, result: makeResult({ explainability }) });
 
-    if (status === undefined) {
-      expect(screen.queryByRole('heading', { name: 'Attractor settings' })).toBeNull();
-    } else {
-      const card = settingsCard('Attractor settings');
-      expect(card.getByText('Attractors', { selector: 'dt' }).nextElementSibling?.textContent).toBe(status);
-      expect(card.queryByText('Minimum stall gap')).toBeNull();
-      expect(card.queryByText('Coordinate precision')).toBeNull();
-    }
+    expect(screen.queryByRole('heading', { name: 'Attractors' })).toBeNull();
   });
 
   it("shows the stagnation limit once, falling back to the runner's for runs from before the setting", async () => {

@@ -86,11 +86,13 @@ describe('attractor settings', () => {
     expect(errors['clustering.attractors.coordinate_epsilon']).toBeTruthy();
   });
 
-  it('keeps valid disabled settings and uses defaults for invalid disabled values', () => {
-    const form = withAttractors({ enabled: false, min_stall_evaluations: '', coordinate_epsilon: '2e-6' });
+  it('preserves both settings when rerunning a previously disabled analysis', () => {
+    const attractors = { enabled: false, min_stall_evaluations: 35, coordinate_epsilon: 0.003 };
+    const saved = { ...makeRun('disabled').clustering, attractors };
+    const form = formFor(0, { clustering: clusteringSettings(saved) });
 
     expect(validate(form, PRESETS.overrides)).toEqual({});
-    expect(toNewRun(form).clustering.attractors).toEqual({ enabled: false, min_stall_evaluations: 100, coordinate_epsilon: 0.000002 });
+    expect(toNewRun(form).clustering.attractors).toEqual({ ...attractors, enabled: true });
   });
 });
 

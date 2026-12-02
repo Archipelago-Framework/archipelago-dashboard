@@ -36,7 +36,6 @@ function control(label: string) {
   return element as HTMLInputElement;
 }
 const migrationToggle = (value: 'On' | 'Off') => within(control('Migration')).getByText(value);
-const attractorToggle = (value: 'On' | 'Off') => within(control('Attractor analysis')).getByText(value);
 // Looked up once per test, since the same button carries every phase.
 const findStart = () => button('Start Run');
 
@@ -178,7 +177,7 @@ describe('NewRunPage request', () => {
     expect(body.clustering).not.toHaveProperty('denstream_mu');
   });
 
-  it('validates the attractor inputs and allows launch when analysis is turned off', async () => {
+  it('requires valid attractor inputs before launching', async () => {
     const fetchMock = await renderPage();
     const start = findStart();
     fireEvent.click(screen.getByRole('button', { name: 'Edit coordinate precision' }));
@@ -189,17 +188,16 @@ describe('NewRunPage request', () => {
     expect(precision.getAttribute('aria-invalid')).toBe('true');
     expect(summary('Coordinate precision')).toBe('—');
 
-    fireEvent.click(attractorToggle('Off'));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit coordinate precision' }).disabled).toBe(true);
+    expect(screen.queryByRole('radiogroup', { name: 'Attractor analysis' })).toBeNull();
+    fireEvent.change(precision, { target: { value: '2e-6' } });
     expect(start.disabled).toBe(false);
-    expect(summary('Attractors')).toBe('—');
-    expect(summary('Minimum stall gap')).toBeUndefined();
-    expect(summary('Coordinate precision')).toBeUndefined();
+    expect(summary('Minimum stall gap')).toBe('100 evaluations');
+    expect(summary('Coordinate precision')).toBe('0.000002');
 
     fireEvent.click(start);
     await wait(400);
     expect(bodyOf(runRequests(fetchMock)[0]!)).toMatchObject({
-      clustering: { attractors: { enabled: false, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 } },
+      clustering: { attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.000002 } },
     });
   });
 
@@ -251,12 +249,6 @@ describe('NewRunPage request', () => {
     fireEvent.keyDown(draft, { key: 'Escape' });
     expect(section.getByRole('button', { name: 'Edit minimum stall evaluations' }).textContent).toBe('95');
 
-    fireEvent.click(attractorToggle('Off'));
-    expect(plateau.disabled).toBe(true);
-    expect(slider.disabled).toBe(true);
-    expect(section.queryByText('3 locations')).toBeNull();
-
-    fireEvent.click(attractorToggle('On'));
     expect(section.getByText('3 locations')).toBeTruthy();
     expect(summary('Minimum stall gap')).toBe('95 evaluations');
   });
@@ -301,7 +293,7 @@ describe('NewRunPage form', () => {
       'LSH → BIRCH → DenStream',
       'Live',
     ]);
-    expect([summary('Attractors'), summary('Minimum stall gap'), summary('Coordinate precision')]).toEqual(['On', '100 evaluations', '0.00001']);
+    expect([summary('Minimum stall gap'), summary('Coordinate precision')]).toEqual(['100 evaluations', '0.00001']);
 
     fireEvent.change(control('Evaluation budget'), { target: { value: 'lots' } });
     expect(summary('Budget')).toBe('—');
