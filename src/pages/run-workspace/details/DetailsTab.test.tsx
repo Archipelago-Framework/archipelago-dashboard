@@ -52,7 +52,12 @@ describe('DetailsTab', () => {
     expect(card.getByText('Minimum stall gap').nextElementSibling?.textContent).toBe('175 evaluations');
     expect(card.getByText('Coordinate precision').nextElementSibling?.textContent).toBe('2e-8');
     const quality = within(screen.getByRole('group', { name: 'Layout and data quality' }));
-    expect(quality.getByRole('heading', { name: 'Attractors' })).toBeTruthy();
+    expect(quality.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      'Layout',
+      'Graph',
+      'Attractors',
+      'Data quality',
+    ]);
   });
 
   it.each([ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED])('omits the attractor card when the result says %s', async (detail) => {
