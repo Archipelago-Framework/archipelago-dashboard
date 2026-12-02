@@ -5,7 +5,7 @@ import type { Point } from '@/drawing.ts';
 import { ATTRACTOR_FIELDS, type ClusterForm } from '@/pages/new-run/form.ts';
 import { vars } from '@/style.ts';
 
-import { Switch, type FieldProps } from './fields.tsx';
+import { OnOffToggle, type FieldProps } from './fields.tsx';
 
 import './attractor-setup.css';
 
@@ -249,16 +249,7 @@ export default function AttractorsSection({ attractors, errors, onChange }: Prop
     <section className="new-run-step" aria-labelledby="attractor-setup-heading">
       <div className="attractor-setup-heading">
         <h2 id="attractor-setup-heading">Attractors</h2>
-        <button
-          type="button"
-          className="attractor-setup-switch"
-          role="switch"
-          aria-checked={enabled}
-          onClick={() => onChange((current) => ({ ...current, enabled: !current.enabled }))}
-        >
-          <span>Enable attractor analysis</span>
-          <Switch on={enabled} />
-        </button>
+        <OnOffToggle label="Attractor analysis" value={enabled} onChange={(enabled) => onChange((current) => ({ ...current, enabled }))} />
       </div>
       <p className="new-run-step-description">Find stalls in each island’s best fitness after the run finishes.</p>
       <div className="attractor-setup-grid" data-disabled={!enabled}>

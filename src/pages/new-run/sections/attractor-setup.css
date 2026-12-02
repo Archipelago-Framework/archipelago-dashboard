@@ -6,19 +6,6 @@
   gap: 6px 16px;
 }
 
-.attractor-setup-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding-block: 4px;
-  color: var(--ink-2);
-  font-size: 12.5px;
-}
-
-.attractor-setup-switch:hover {
-  color: var(--ink);
-}
-
 .attractor-setup-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 242px), 1fr));

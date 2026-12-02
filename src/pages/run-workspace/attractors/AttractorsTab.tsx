@@ -163,10 +163,10 @@ export default function AttractorsTab({ run, result }: { run: Run; result: Resul
     return <EmptyState icon="islands" title="Attractor analysis was not recorded" />;
   }
   if (attractors.status === 'unavailable') {
-    const disabled = attractors.detail === DISABLED;
+    if (attractors.detail === DISABLED) return <EmptyState icon="islands" title={DISABLED} />;
     return (
-      <EmptyState icon={disabled ? 'islands' : 'alert'} title={disabled ? DISABLED : 'No attractor analysis for this run'}>
-        {!disabled && <p>{attractors.detail}</p>}
+      <EmptyState icon="alert" title="No attractor analysis for this run">
+        <p>{attractors.detail}</p>
         <Settings settings={run.clustering.attractors} />
       </EmptyState>
     );

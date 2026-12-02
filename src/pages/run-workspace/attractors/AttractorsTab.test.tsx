@@ -426,9 +426,17 @@ describe('AttractorsTab', () => {
     ['Objective direction was not recorded', 'No attractor analysis for this run'],
   ])('shows the correct state for unavailable analysis with detail %s', async (detail, message) => {
     const explainability = { ...ATTRACTOR_EXPLAINABILITY.legacy, attractors: { status: 'unavailable' as const, detail } };
-    await renderWorkspace('attractors', { result: makeResult({ explainability }) });
+    const base = makeRun('run-1');
+    const attractors = { enabled: detail !== 'Attractor analysis is disabled', min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
+    const run = { ...base, clustering: { ...base.clustering, attractors } };
+    await renderWorkspace('attractors', { run, result: makeResult({ explainability }) });
 
     expect(screen.getByText(message)).toBeTruthy();
-    if (message === 'No attractor analysis for this run') expect(screen.getByText(detail)).toBeTruthy();
+    if (message === 'No attractor analysis for this run') {
+      expect(screen.getByText(detail)).toBeTruthy();
+      expect(screen.getByLabelText('Attractor settings')).toBeTruthy();
+    } else {
+      expect(screen.queryByLabelText('Attractor settings')).toBeNull();
+    }
   });
 });

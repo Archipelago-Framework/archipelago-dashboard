@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { openApp } from '@/test/app.tsx';
@@ -230,7 +230,8 @@ describe('RunWorkspace re-run', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New Run');
     expect(screen.getByText('TSP Berlin52').closest('button')?.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('switch', { name: 'Enable attractor analysis' }).getAttribute('aria-checked')).toBe('false');
+    const attractorToggle = within(screen.getByRole('radiogroup', { name: 'Attractor analysis' }));
+    expect(attractorToggle.getByRole('radio', { name: 'Off' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('button', { name: 'Edit minimum stall evaluations' }).textContent).toBe('35');
     expect(screen.getByRole('button', { name: 'Edit coordinate precision' }).textContent).toBe('0.003');
     expect(requests(fetchMock, 'POST', '/runs')).toBe(0);

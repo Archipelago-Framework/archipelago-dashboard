@@ -36,6 +36,7 @@ function control(label: string) {
   return element as HTMLInputElement;
 }
 const migrationToggle = (value: 'On' | 'Off') => within(control('Migration')).getByText(value);
+const attractorToggle = (value: 'On' | 'Off') => within(control('Attractor analysis')).getByText(value);
 // Looked up once per test, since the same button carries every phase.
 const findStart = () => button('Start Run');
 
@@ -144,6 +145,9 @@ describe('NewRunPage request', () => {
     fireEvent.click(button('Final result only'));
     fireEvent.change(control('Run name'), { target: { value: 'my-run' } });
 
+    expect(summary('Minimum stall gap')).toBe('270 evaluations');
+    expect(summary('Coordinate precision')).toBe('0.000002');
+
     fireEvent.click(start);
     await wait(400);
 
@@ -183,10 +187,14 @@ describe('NewRunPage request', () => {
 
     expect(start.disabled).toBe(true);
     expect(precision.getAttribute('aria-invalid')).toBe('true');
+    expect(summary('Coordinate precision')).toBe('—');
 
-    fireEvent.click(button('Enable attractor analysis'));
+    fireEvent.click(attractorToggle('Off'));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit coordinate precision' }).disabled).toBe(true);
     expect(start.disabled).toBe(false);
+    expect(summary('Attractors')).toBe('—');
+    expect(summary('Minimum stall gap')).toBeUndefined();
+    expect(summary('Coordinate precision')).toBeUndefined();
 
     fireEvent.click(start);
     await wait(400);
@@ -243,10 +251,14 @@ describe('NewRunPage request', () => {
     fireEvent.keyDown(draft, { key: 'Escape' });
     expect(section.getByRole('button', { name: 'Edit minimum stall evaluations' }).textContent).toBe('95');
 
-    fireEvent.click(section.getByRole('switch', { name: 'Enable attractor analysis' }));
+    fireEvent.click(attractorToggle('Off'));
     expect(plateau.disabled).toBe(true);
     expect(slider.disabled).toBe(true);
     expect(section.queryByText('3 locations')).toBeNull();
+
+    fireEvent.click(attractorToggle('On'));
+    expect(section.getByText('3 locations')).toBeTruthy();
+    expect(summary('Minimum stall gap')).toBe('95 evaluations');
   });
 });
 
@@ -289,6 +301,7 @@ describe('NewRunPage form', () => {
       'LSH → BIRCH → DenStream',
       'Live',
     ]);
+    expect([summary('Attractors'), summary('Minimum stall gap'), summary('Coordinate precision')]).toEqual(['On', '100 evaluations', '0.00001']);
 
     fireEvent.change(control('Evaluation budget'), { target: { value: 'lots' } });
     expect(summary('Budget')).toBe('—');
