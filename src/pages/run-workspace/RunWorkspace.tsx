@@ -50,6 +50,7 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
   const data = run.data;
   const attractors = result.data?.explainability.attractors;
   const showAttractors = tab === 'attractors';
+  const requestedLocation = showAttractors ? new URLSearchParams(window.location.search).get('location') : null;
   return (
     <>
       <Header run={data} tab={tab} />
@@ -79,7 +80,7 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
         {tab === 'details' && <DetailsTab run={data} result={result} />}
         {(showAttractors || (attractors?.status === 'ready' && attractors.nodes.length > 0)) && (
           <Activity mode={showAttractors ? 'visible' : 'hidden'}>
-            <AttractorsTab run={data} result={result} />
+            <AttractorsTab run={data} result={result} requestedLocation={requestedLocation} />
           </Activity>
         )}
       </div>

@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { numberFormat } from '@/format.ts';
-import type { AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
+import type { AttractorAnalysis, Run } from '@/types.ts';
 
 import TourControls from '../network/TourControls.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
+import AttractorEmptyState, { AttractorSettingsList } from './AttractorEmptyState.tsx';
 import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
@@ -14,22 +15,6 @@ import { ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED } from './status.ts';
 import '../network/network.css';
 import '../network/inspector.css';
 import './attractors.css';
-
-function Settings({ settings }: { settings?: AttractorSettings }) {
-  if (!settings) return null;
-  return (
-    <dl className="key-value-list" aria-label="Attractor settings">
-      <div title="The minimum evaluation gap from an island’s new best to its next improvement or last logged evaluation for a stall to count.">
-        <dt>Minimum stall gap</dt>
-        <dd>{numberFormat.format(settings.min_stall_evaluations)} evaluations</dd>
-      </div>
-      <div title="A continuous location matches a node if every original coordinate differs by less than this value.">
-        <dt>Coordinate precision</dt>
-        <dd>{settings.coordinate_epsilon}</dd>
-      </div>
-    </dl>
-  );
-}
 
 function StallOverview({
   analysis,
@@ -89,18 +74,31 @@ function StallOverview({
         onPause={onPause}
       />
       <div className="attractor-settings">
-        <Settings settings={settings} />
+        <AttractorSettingsList settings={settings} />
       </div>
     </section>
   );
 }
 
-function Attractors({ analysis }: { analysis: AttractorAnalysis }) {
+function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalysis; requestedLocation: string | null }) {
   const [islands, setIslands] = useState(() => new Set(analysis.coverage.included_islands));
   const [selected, setSelected] = useState<string | null>(null);
   const [playback, setPlayback] = useState<TourPlayback | null>(null);
+  const [previousLocation, setPreviousLocation] = useState<string | null>(null);
   const tourSession = useRef(0);
   const stopTour = useCallback(() => setPlayback(null), []);
+
+  // The plot stays mounted behind Overview, so a preview link can select a different location.
+  if (requestedLocation !== previousLocation) {
+    setPreviousLocation(requestedLocation);
+    if (requestedLocation && analysis.nodes.some((node) => node.id === requestedLocation)) {
+      const contributing = analysis.node_usage.filter(({ node_id }) => node_id === requestedLocation).map(({ island_id }) => island_id);
+      if (!contributing.some((island) => islands.has(island))) setIslands(new Set([...islands, ...contributing]));
+      setSelected(requestedLocation);
+      setPlayback(null);
+    }
+  }
+
   const scope = useMemo(() => scopeOf(analysis, islands), [analysis, islands]);
   const stops = useMemo(() => finalStallStops(analysis, scope, islands), [analysis, scope, islands]);
   const tour = playback && stops.length ? { ...playback, stop: stops[playback.step] ?? null, total: stops.length } : null;
@@ -152,7 +150,7 @@ function Attractors({ analysis }: { analysis: AttractorAnalysis }) {
   );
 }
 
-export default function AttractorsTab({ run, result }: { run: Run; result: ResultQuery }) {
+export default function AttractorsTab({ run, result, requestedLocation }: { run: Run; result: ResultQuery; requestedLocation: string | null }) {
   if (!result.data) return <NoResult run={run} result={result} waitingMessage="Available when the run finishes." />;
 
   const { attractors } = result.data.explainability;
@@ -164,17 +162,12 @@ export default function AttractorsTab({ run, result }: { run: Run; result: Resul
     return (
       <EmptyState icon="alert" title="No attractor analysis for this run">
         <p>{attractors.detail}</p>
-        <Settings settings={run.clustering.attractors} />
+        <AttractorSettingsList settings={run.clustering.attractors} />
       </EmptyState>
     );
   }
 
-  if (attractors.summary.episode_count === 0)
-    return (
-      <EmptyState icon="islands" title="No stalls met the selected threshold">
-        <Settings settings={attractors.settings} />
-      </EmptyState>
-    );
+  if (attractors.summary.episode_count === 0) return <AttractorEmptyState settings={attractors.settings} />;
 
-  return <Attractors analysis={attractors} />;
+  return <Attractors analysis={attractors} requestedLocation={requestedLocation} />;
 }
