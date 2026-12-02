@@ -5,9 +5,9 @@ import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import type { Graph } from '@/types.ts';
 
-import MorphIcon, { PAUSE, PLAY } from './MorphIcon.tsx';
 import type { TourState } from './renderer.ts';
 import type { Scene } from './scene.ts';
+import TourControls from './TourControls.tsx';
 
 import './inspector.css';
 
@@ -88,27 +88,7 @@ function BestList({
           );
         })}
       </div>
-      <div className="network-tour-controls">
-        <button
-          className={`button network-tour${tour ? ' network-tour-on' : ''}`}
-          onClick={tour ? onPauseTour : onTour}
-          title={tour ? (tour.paused ? 'Continue the tour' : 'Pause the tour') : 'Visit each best in turn'}
-        >
-          {/* Fills across the button as the tour moves from stop to stop. */}
-          <span className="network-tour-progress" style={{ transform: `scaleX(${tour?.progress ?? 0})` }} />
-          <MorphIcon from={PLAY} to={PAUSE} on={!!tour && !tour.paused} />
-          <span key={tour ? (tour.paused ? 'resume' : 'pause') : 'tour'} className="network-tour-label">
-            {tour ? (tour.paused ? 'Resume tour' : 'Pause tour') : 'Tour the best solutions'}
-          </span>
-        </button>
-        {tour && (
-          <button className="button network-tour-stop" onClick={onTour} aria-label="Stop tour" title="Stop tour">
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-              <rect x="4" y="4" width="6" height="6" fill="currentColor" />
-            </svg>
-          </button>
-        )}
-      </div>
+      <TourControls tour={tour} startLabel="Tour the best solutions" startTitle="Visit each best in turn" onToggle={onTour} onPause={onPauseTour} />
     </section>
   );
 }

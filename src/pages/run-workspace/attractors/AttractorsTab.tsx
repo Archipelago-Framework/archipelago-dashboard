@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { numberFormat } from '@/format.ts';
 import type { AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
 
+import TourControls from '../network/TourControls.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
 import AttractorPlot from './AttractorPlot.tsx';
+import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
 import { scopeOf } from './plot.ts';
 
@@ -32,7 +34,19 @@ function Settings({ settings }: { settings?: AttractorSettings }) {
   );
 }
 
-function StallOverview({ analysis }: { analysis: AttractorAnalysis }) {
+function StallOverview({
+  analysis,
+  tour,
+  canTour,
+  onTour,
+  onPause,
+}: {
+  analysis: AttractorAnalysis;
+  tour: StallTour | null;
+  canTour: boolean;
+  onTour: () => void;
+  onPause: () => void;
+}) {
   const { summary, island_summaries: islands, settings } = analysis;
   return (
     <section className="network-inspector-section">
@@ -56,7 +70,7 @@ function StallOverview({ analysis }: { analysis: AttractorAnalysis }) {
       <ul className="network-best-list attractor-island-list" role="list" aria-label="Island stall counts">
         {islands.map(({ island_id, episode_count, completed_count, censored_count }) =>
           island_id === null ? null : (
-            <li className="network-best" key={island_id}>
+            <li className={`network-best${tour?.stop?.island_id === island_id ? ' network-best-touring' : ''}`} key={island_id}>
               <IslandSwatch island={island_id} />
               <span className="network-best-text">
                 Island {island_id}
@@ -69,6 +83,14 @@ function StallOverview({ analysis }: { analysis: AttractorAnalysis }) {
           )
         )}
       </ul>
+      <TourControls
+        tour={tour && { paused: tour.paused, progress: tour.step / tour.total }}
+        startLabel="Tour final stalls"
+        startTitle={canTour ? 'Visit each visible island’s final stall' : 'No final stall locations on the visible islands'}
+        disabled={!canTour}
+        onToggle={onTour}
+        onPause={onPause}
+      />
       <div className="attractor-settings">
         <Settings settings={settings} />
       </div>
@@ -79,11 +101,24 @@ function StallOverview({ analysis }: { analysis: AttractorAnalysis }) {
 function Attractors({ analysis }: { analysis: AttractorAnalysis }) {
   const [islands, setIslands] = useState(() => new Set(analysis.coverage.included_islands));
   const [selected, setSelected] = useState<string | null>(null);
+  const [playback, setPlayback] = useState<TourPlayback | null>(null);
+  const tourSession = useRef(0);
+  const stopTour = useCallback(() => setPlayback(null), []);
   const scope = useMemo(() => scopeOf(analysis, islands), [analysis, islands]);
+  const stops = useMemo(() => finalStallStops(analysis, scope, islands), [analysis, scope, islands]);
+  const tour = playback && stops.length ? { ...playback, stop: stops[playback.step] ?? null, total: stops.length } : null;
   const location = scope.nodes.find(({ node }) => node.id === selected);
+  const selectLocation = useCallback(
+    (id: string | null) => {
+      stopTour();
+      setSelected(id);
+    },
+    [stopTour]
+  );
   const chooseIsland = (island: number | null) => {
     const next = new Set(island === null ? analysis.coverage.included_islands : islands);
     if (island !== null && !next.delete(island)) next.add(island);
+    stopTour();
     setIslands(next);
     if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && next.has(usage.island_id))) setSelected(null);
   };
@@ -95,13 +130,25 @@ function Attractors({ analysis }: { analysis: AttractorAnalysis }) {
         islands={islands}
         onIslandChange={chooseIsland}
         selected={location?.node.id ?? null}
-        onSelect={setSelected}
+        onSelect={selectLocation}
+        tour={tour}
+        onTourStop={stopTour}
+        onTourAdvance={() => setPlayback((current) => (current && current.step < stops.length ? { ...current, step: current.step + 1 } : null))}
       />
       <aside className="network-inspector" aria-label="Attractor inspector">
         {location ? (
           <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
         ) : (
-          <StallOverview analysis={analysis} />
+          <StallOverview
+            analysis={analysis}
+            tour={tour}
+            canTour={stops.length > 0}
+            onTour={() => {
+              if (tour) stopTour();
+              else if (stops.length) setPlayback({ session: ++tourSession.current, step: 0, paused: false });
+            }}
+            onPause={() => setPlayback((current) => current && { ...current, paused: !current.paused })}
+          />
         )}
       </aside>
     </section>

@@ -7,6 +7,7 @@ import type { AttractorAnalysis } from '@/types.ts';
 import { niceTicks, useSize } from '../charts/LineChart.tsx';
 import NodeSize from '../network/NodeSize.tsx';
 import { FitnessScaleControl, PlotLayers, type Appearance } from './DisplayOptions.tsx';
+import { FinalStallAnnotation, useStallTourCamera, type StallTour } from './FinalStallTour.tsx';
 import {
   arrowPath,
   DEFAULT_NODE_SIZE,
@@ -29,6 +30,7 @@ const HOME = { scale: 1, x: 0, y: 0 };
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 8;
 const ZOOM_STEP = 1.3;
+const TOUR_ZOOM = 2.25;
 const DEFAULT_APPEARANCE: Appearance = {
   nodeSize: DEFAULT_NODE_SIZE,
   showTransitions: true,
@@ -122,6 +124,7 @@ const Marks = memo(function Marks({
   lanes,
   id,
   selected,
+  toured,
   hoveredIsland,
   onSelect,
   showTransitions,
@@ -133,6 +136,7 @@ const Marks = memo(function Marks({
   lanes: Map<string, number>;
   id: string;
   selected: string | null;
+  toured: string | null;
   hoveredIsland: number | null;
   onSelect: (id: string) => void;
   showTransitions: boolean;
@@ -175,6 +179,7 @@ const Marks = memo(function Marks({
               data-edge-id={edge.id}
               data-island={edge.island_id}
               data-dimmed={hoveredIsland !== null && edge.island_id !== hoveredIsland ? true : undefined}
+              data-tour-muted={toured !== null && edge.source_node_id !== toured && edge.target_node_id !== toured ? true : undefined}
               data-short={Math.hypot(source.x - target.x, source.y - target.y) < 16}
               data-related={selected === null ? undefined : related}
               d={arrowPath(source, target, lanes.get(edge.id) ?? 0)}
@@ -202,6 +207,8 @@ const Marks = memo(function Marks({
             data-location={node.id}
             data-dimmed={hoveredIsland !== null && !islands.includes(hoveredIsland) ? true : undefined}
             data-neighbour={neighbours.has(node.id) || undefined}
+            data-toured={toured === node.id || undefined}
+            data-tour-muted={toured !== null && toured !== node.id ? true : undefined}
             onClick={() => onSelect(node.id)}
             onKeyDown={(event) => onNodeKey(event, node.id)}
           >
@@ -255,6 +262,9 @@ export default function AttractorPlot({
   onIslandChange,
   selected,
   onSelect,
+  tour,
+  onTourStop,
+  onTourAdvance,
 }: {
   analysis: AttractorAnalysis;
   scope: PlotScope;
@@ -262,6 +272,9 @@ export default function AttractorPlot({
   onIslandChange: (island: number | null) => void;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  tour: StallTour | null;
+  onTourStop: () => void;
+  onTourAdvance: () => void;
 }) {
   const [camera, setCamera] = useState(HOME);
   const [hoveredIsland, setHoveredIsland] = useState<number | null>(null);
@@ -286,12 +299,24 @@ export default function AttractorPlot({
   const scale = useMemo(() => fitnessScale(bounds, logarithmic), [bounds, logarithmic]);
   const lanes = useMemo(() => edgeLanes(analysis.edges), [analysis.edges]);
   const hasLocations = scope.nodes.length > 0;
+  const stopId = tour?.stop?.node_id;
+  const toured = useMemo(() => (stopId ? scope.nodes.find(({ node }) => node.id === stopId) : undefined), [scope.nodes, stopId]);
+  const plotWidth = width + margin.left + margin.right;
+  const beside = width >= 460;
+  const tourDestination = useMemo(() => {
+    if (!toured) return null;
+    const x = beside ? cx - 100 : plotWidth / 2;
+    const y = beside ? cy : Math.max(48, cy - 82);
+    return { scale: TOUR_ZOOM, x: x - cx - layout.x(toured.node.x) * TOUR_ZOOM, y: y - cy - layout.y(toured.node.y) * TOUR_ZOOM };
+  }, [beside, toured, cx, cy, plotWidth, layout]);
+  const arrived = useStallTourCamera({ tour, destination: tourDestination, camera, setCamera, onAdvance: onTourAdvance });
 
   useEffect(() => {
     const plot = viewport.current;
     if (!plot) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      onTourStop();
       const rect = plot.getBoundingClientRect();
       const distance = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1);
       const factor = Math.exp(-distance * 0.002);
@@ -299,7 +324,7 @@ export default function AttractorPlot({
     };
     plot.addEventListener('wheel', onWheel, { passive: false });
     return () => plot.removeEventListener('wheel', onWheel);
-  }, [hasLocations, cx, cy, height]);
+  }, [hasLocations, cx, cy, height, onTourStop]);
 
   const startPan = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || drag.current) return;
@@ -315,12 +340,20 @@ export default function AttractorPlot({
       event.currentTarget.setPointerCapture(event.pointerId);
     }
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    onTourStop();
     setCamera((view) => ({ ...view, x: view.x + dx, y: view.y + dy }));
   };
   const stopPan = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerId === drag.current?.id) drag.current = null;
   };
-  const zoomBy = (factor: number) => setCamera((view) => zoom(view, factor));
+  const zoomBy = (factor: number) => {
+    onTourStop();
+    setCamera((view) => zoom(view, factor));
+  };
+  const resetView = () => {
+    onTourStop();
+    setCamera(HOME);
+  };
   const changeAppearance = (next: Partial<Appearance>) => setAppearance((current) => ({ ...current, ...next }));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -328,11 +361,12 @@ export default function AttractorPlot({
     const step = event.shiftKey ? 80 : 24;
     if (key === '+' || key === '=') zoomBy(ZOOM_STEP);
     else if (key === '-') zoomBy(1 / ZOOM_STEP);
-    else if (key === 'r') setCamera(HOME);
+    else if (key === 'r') resetView();
     else if (key === 'escape') onSelect(null);
     else if (key === 'arrowleft' || key === 'arrowright') setCamera((view) => ({ ...view, x: view.x + (key === 'arrowleft' ? step : -step) }));
     else if (key === 'arrowup' || key === 'arrowdown') setCamera((view) => ({ ...view, y: view.y + (key === 'arrowup' ? step : -step) }));
     else return;
+    onTourStop();
     event.preventDefault();
   };
 
@@ -360,7 +394,7 @@ export default function AttractorPlot({
           >
             <Icon name="plus" size={16} />
           </button>
-          <button className="network-tool" aria-label="Reset view" title="Reset view (R)" disabled={!hasLocations} onClick={() => setCamera(HOME)}>
+          <button className="network-tool" aria-label="Reset view" title="Reset view (R)" disabled={!hasLocations} onClick={resetView}>
             <Icon name="reset" size={16} />
           </button>
         </div>
@@ -417,13 +451,26 @@ export default function AttractorPlot({
                     lanes={lanes}
                     id={id}
                     selected={selected}
-                    hoveredIsland={hoveredIsland}
+                    toured={toured?.node.id ?? null}
+                    hoveredIsland={tour ? null : hoveredIsland}
                     onSelect={onSelect}
                     showTransitions={appearance.showTransitions}
                     showFinalStalls={appearance.showFinalStalls}
                   />
                 </svg>
               </div>
+              {arrived && tour?.stop && toured && (
+                <FinalStallAnnotation
+                  key={tour.step}
+                  stop={tour.stop}
+                  step={tour.step}
+                  total={tour.total}
+                  beside={beside}
+                  x={cx + camera.x + layout.x(toured.node.x) * camera.scale}
+                  y={cy + camera.y + layout.y(toured.node.y) * camera.scale}
+                  gap={radiusFor(toured.count) * camera.scale + 20}
+                />
+              )}
             </div>
           ) : (
             <p className="attractor-plot-empty">

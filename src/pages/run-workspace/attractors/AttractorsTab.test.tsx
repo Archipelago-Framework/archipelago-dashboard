@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { makeResult, makeRun } from '@/test/fixtures.ts';
 import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
@@ -151,7 +151,9 @@ describe('AttractorsTab', () => {
     ]);
 
     const settings = screen.getByLabelText('Attractor settings');
-    expect(screen.getByRole('list', { name: 'Island stall counts' }).nextElementSibling?.contains(settings)).toBe(true);
+    const controls = screen.getByRole('list', { name: 'Island stall counts' }).nextElementSibling;
+    expect(controls?.contains(screen.getByRole('button', { name: 'Tour final stalls' }))).toBe(true);
+    expect(controls?.nextElementSibling?.contains(settings)).toBe(true);
     expect(within(settings).getByText('Coordinate precision')).toBeTruthy();
   });
 
@@ -282,6 +284,55 @@ describe('AttractorsTab', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(outline(shared)).toBeTruthy();
     expect(outline(onlyZero)).toBeTruthy();
+  });
+
+  it('tours final stalls with their own fitness and duration, pauses, and returns to the original camera', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    await renderWorkspace('attractors', { result: readyResult() });
+    const tick = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    const marks = document.querySelector<SVGSVGElement>('.attractor-marks')!;
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    const initialCamera = marks.style.transform;
+    const annotation = () => within(screen.getByRole('status', { name: 'Final stall tour stop' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tour final stalls' }));
+    await tick(32);
+    expect(annotation().getByText('Island 0 final stall')).toBeTruthy();
+    expect(annotation().getByText('1 of 2')).toBeTruthy();
+    expect(annotation().getByText('150')).toBeTruthy();
+    expect(annotation().getByText('101–251')).toBeTruthy();
+    expect(node('attractor-node-1')?.parentElement?.getAttribute('data-toured')).toBe('true');
+    expect(marks.style.transform).not.toBe(initialCamera);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause tour' }));
+    await tick(5000);
+    expect(annotation().getByText('Island 0 final stall')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume tour' }));
+    await tick(3000);
+    await tick(32);
+    expect(annotation().getByText('Island 1 final stall')).toBeTruthy();
+    expect(annotation().getByText('6')).toBeTruthy();
+    expect(annotation().getByText('2 of 2')).toBeTruthy();
+
+    await tick(3000);
+    await tick(32);
+    expect(screen.queryByRole('status', { name: 'Final stall tour stop' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tour final stalls' })).toBeTruthy();
+    expect(marks.style.transform).toBe(initialCamera);
+  });
+
+  it('scopes the tour to visible islands and cancels it when filters change', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    await renderWorkspace('attractors', { result: readyResult() });
+    fireEvent.click(islandButton(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Tour final stalls' }));
+    await act(async () => vi.advanceTimersByTimeAsync(32));
+    const stop = within(screen.getByRole('status', { name: 'Final stall tour stop' }));
+    expect(stop.getByText('Island 1 final stall')).toBeTruthy();
+    expect(stop.getByText('1 of 1')).toBeTruthy();
+    fireEvent.click(islandButton(1));
+    expect(screen.queryByRole('status', { name: 'Final stall tour stop' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Tour final stalls' }).disabled).toBe(true);
   });
 
   it('opens the inspector for a clicked or keyboard-selected location and keeps its episodes scoped by island', async () => {
