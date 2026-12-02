@@ -83,13 +83,13 @@ export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; h
     key: 'min_stall_evaluations',
     label: 'Minimum stall evaluations',
     rule: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
-    hint: 'Counts objective evaluations on each island. A generation can contain many evaluations.',
+    hint: 'The evaluation gap that makes a stall count on an island.',
   },
   {
     key: 'coordinate_epsilon',
-    label: 'Coordinate precision (ε)',
+    label: 'Coordinate precision',
     rule: { above: 0 },
-    hint: 'Used to match continuous positions in their original units.',
+    hint: 'Matching tolerance per continuous coordinate.',
   },
 ];
 
