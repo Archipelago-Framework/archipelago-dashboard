@@ -429,12 +429,13 @@ export default function AttractorPlot({
                   style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}
                 >
                   <defs>
+                    {/* End the shaft inside the head so it cannot protrude past the tip at high zoom. */}
                     <marker
                       id={`${id}-arrow`}
                       viewBox="0 0 8 8"
                       markerWidth={5}
                       markerHeight={5}
-                      refX={8}
+                      refX={4}
                       refY={4}
                       markerUnits="userSpaceOnUse"
                       orient="auto"

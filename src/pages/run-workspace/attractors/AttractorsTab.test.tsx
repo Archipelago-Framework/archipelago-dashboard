@@ -88,7 +88,9 @@ describe('AttractorsTab', () => {
     expect(totals()).toEqual(['4 total', '1 improved', '3 final', '3 locations']);
     expect(arrows()).toEqual(['0']);
     expect(document.querySelector('[data-edge-id]')?.hasAttribute('stroke')).toBe(false);
-    expect(shared.closest('svg')?.querySelectorAll('marker')).toHaveLength(1);
+    const markers = shared.closest('svg')?.querySelectorAll('marker');
+    expect(markers).toHaveLength(1);
+    expect(markers?.[0]?.getAttribute('refX')).toBe('4');
     expect(screen.queryByRole('button', { name: 'All islands' })).toBeNull();
     expect(islandButton(0).getAttribute('aria-pressed')).toBe('true');
     expect(islandButton(1).getAttribute('aria-pressed')).toBe('true');

@@ -136,6 +136,7 @@ export function edgeLanes(edges: Edge[]) {
 }
 
 type Circle = { x: number; y: number; radius: number };
+const ARROW_END_PADDING = 3;
 
 export function arrowPath(source: Circle, target: Circle, lane: number) {
   const dx = target.x - source.x;
@@ -146,7 +147,8 @@ export function arrowPath(source: Circle, target: Circle, lane: number) {
     const side = lane < 0 ? -1 : 1;
     const core = Math.max(source.radius, target.radius);
     const reach = core + 7 + 2 * Math.abs(lane);
-    return `M${source.x + side * core},${source.y} C${source.x + side * reach},${source.y - reach} ${target.x - side * reach},${target.y - reach} ${target.x},${target.y - core}`;
+    const endY = target.y - core - ARROW_END_PADDING;
+    return `M${source.x + side * core},${source.y} C${source.x + side * reach},${source.y - reach} ${target.x - side * reach},${target.y - reach} ${target.x},${endY}`;
   }
   const bend = Math.min(18, distance / 5) * lane;
   const qx = (source.x + target.x) / 2 - (dy / distance) * bend;
@@ -155,5 +157,5 @@ export function arrowPath(source: Circle, target: Circle, lane: number) {
     const portion = Math.min(0.8, (radius + padding) / Math.hypot(qx - x, qy - y));
     return `${x + portion * (qx - x)},${y + portion * (qy - y)}`;
   };
-  return `M${toward(source, 1)} Q${qx},${qy} ${toward(target, 3)}`;
+  return `M${toward(source, 1)} Q${qx},${qy} ${toward(target, ARROW_END_PADDING)}`;
 }
