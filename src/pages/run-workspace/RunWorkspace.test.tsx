@@ -33,9 +33,14 @@ describe('RunWorkspace loading', () => {
     await settle();
     fireEvent.click(link('Convergence'));
     await settle();
-
-    expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
     expect(screen.getByText('Run best')).toBeTruthy();
+    fireEvent.click(link('Attractors'));
+    await settle();
+
+    expect(window.location.pathname).toBe('/runs/run-1/attractors');
+    expect(link('Attractors').getAttribute('aria-current')).toBe('page');
+    expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
+    expect(screen.getByText('Attractor analysis was not recorded')).toBeTruthy();
   });
 
   it('asks again for a run the list showed as unfinished, since it may have finished since', async () => {

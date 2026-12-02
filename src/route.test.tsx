@@ -13,8 +13,8 @@ describe('routing', () => {
 
   it('round-trips run ids that need escaping, with and without a tab', () => {
     const id = 'run 1/a?b#c';
-    window.history.replaceState(null, '', runHref(id, 'details'));
-    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'details' });
+    window.history.replaceState(null, '', runHref(id, 'attractors'));
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'attractors' });
 
     window.history.replaceState(null, '', runHref(id));
     expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: RUN_TABS[0] });
