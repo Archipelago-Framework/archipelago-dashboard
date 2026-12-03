@@ -22,6 +22,7 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
 
   const errorCount = Object.keys(errors).length;
   const stages = STAGES.filter((stage) => form.clustering[stage.key]).map((stage) => stage.label);
+  const attractors = form.clustering.attractors;
   const stagnationLimit = form.text['termination.stagnation_generations'].trim();
   const gens = (text: string) => `${text} ${Number(text) === 1 ? 'gen' : 'gens'}`;
   const stagnation = errors['termination.stagnation_generations'] || Number(stagnationLimit) === 0 ? '—' : gens(stagnationLimit);
@@ -57,32 +58,60 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
         {errors.name && <span className="field-error">{errors.name}</span>}
       </div>
       <dl>
-        <dt>Preset</dt>
-        <dd>{form.preset.preset}</dd>
-        <dt>Islands</dt>
-        <dd>{form.islands}</dd>
-        <dt>Budget</dt>
-        <dd>{errors.evaluation_budget ? '—' : numberFormat.format(Number(form.text.evaluation_budget))}</dd>
-        <dt>Generations</dt>
-        <dd>{errors.target_generations ? '—' : form.text.target_generations.trim()}</dd>
-        <dt>Stagnation</dt>
-        <dd>{stagnation}</dd>
-        <dt>Migration</dt>
-        <dd>{form.migration ? (TOPOLOGIES[form.topology] ?? form.topology) : '—'}</dd>
+        <div>
+          <dt>Preset</dt>
+          <dd>{form.preset.preset}</dd>
+        </div>
+        <div>
+          <dt>Islands</dt>
+          <dd>{form.islands}</dd>
+        </div>
+        <div>
+          <dt>Budget</dt>
+          <dd>{errors.evaluation_budget ? '—' : numberFormat.format(Number(form.text.evaluation_budget))}</dd>
+        </div>
+        <div>
+          <dt>Generations</dt>
+          <dd>{errors.target_generations ? '—' : form.text.target_generations.trim()}</dd>
+        </div>
+        <div>
+          <dt>Stagnation</dt>
+          <dd>{stagnation}</dd>
+        </div>
+        <div>
+          <dt>Migration</dt>
+          <dd>{form.migration ? (TOPOLOGIES[form.topology] ?? form.topology) : '—'}</dd>
+        </div>
         {form.migration && (
-          <>
+          <div>
             <dt>Schedule</dt>
             <dd>
               {errors['migration.interval'] || errors['migration.num_migrants']
                 ? '—'
                 : `${form.text['migration.num_migrants'].trim()} every ${gens(form.text['migration.interval'].trim())}`}
             </dd>
-          </>
+          </div>
         )}
-        <dt>Clustering</dt>
-        <dd>{stages.join(' → ') || '—'}</dd>
-        <dt>Mode</dt>
-        <dd>{form.stream ? 'Live' : 'Final only'}</dd>
+        <div>
+          <dt>Clustering</dt>
+          <dd>{stages.join(' → ') || '—'}</dd>
+        </div>
+        <div>
+          <dt>Minimum stall gap</dt>
+          <dd>
+            {errors['clustering.attractors.min_stall_evaluations']
+              ? '—'
+              : `${numberFormat.format(Number(attractors.min_stall_evaluations))} evaluations`}
+          </dd>
+        </div>
+        <div>
+          <dt>Coordinate precision</dt>
+          <dd>{errors['clustering.attractors.coordinate_epsilon'] ? '—' : Number(attractors.coordinate_epsilon)}</dd>
+        </div>
+        <div>
+          <dt>Mode</dt>
+          <dd>{form.stream ? 'Live' : 'Final only'}</dd>
+        </div>
       </dl>
       <hr />
       {errorCount > 0 && (

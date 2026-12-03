@@ -23,6 +23,7 @@ import {
   type ScheduleKey,
   type SettingKey,
 } from './form.ts';
+import AttractorsSection from './sections/AttractorsSection.tsx';
 import ClusteringSection from './sections/ClusteringSection.tsx';
 import MigrationSection from './sections/MigrationSection.tsx';
 import ModeSection from './sections/ModeSection.tsx';
@@ -61,6 +62,8 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
   const patchCluster = (change: Partial<ClusterForm>) => setForm((prev) => ({ ...prev, clustering: { ...prev.clustering, ...change } }));
   const setClusterText = (key: AdvancedKey) => (value: string) =>
     setForm((prev) => ({ ...prev, clustering: { ...prev.clustering, text: { ...prev.clustering.text, [key]: value } } }));
+  const updateAttractors = (update: (current: ClusterForm['attractors']) => ClusterForm['attractors']) =>
+    setForm((prev) => ({ ...prev, clustering: { ...prev.clustering, attractors: update(prev.clustering.attractors) } }));
 
   const errors = validate(form, presets.overrides);
 
@@ -95,6 +98,7 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
         <SearchSection form={form} errors={errors} overrides={presets.overrides} patch={patch} setText={setText} />
         <MigrationSection form={form} errors={errors} overrides={presets.overrides} patch={patch} setText={setText} step={step} />
         <ClusteringSection clustering={form.clustering} errors={errors} patchCluster={patchCluster} setClusterText={setClusterText} />
+        <AttractorsSection attractors={form.clustering.attractors} errors={errors} onChange={updateAttractors} />
         <ModeSection stream={form.stream} setStream={(stream) => patch({ stream })} />
       </div>
       <Summary form={form} errors={errors} submit={submit} patch={patch} onLaunch={start} />

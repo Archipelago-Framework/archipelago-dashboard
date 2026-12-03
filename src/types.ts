@@ -12,6 +12,12 @@ export type RunSettings = {
   seed?: number;
 };
 
+export type AttractorSettings = {
+  enabled: boolean;
+  min_stall_evaluations: number;
+  coordinate_epsilon: number;
+};
+
 // Mirrors archipelago's clustering Config. A null distance means auto.
 export type Clustering = {
   lsh: boolean;
@@ -25,6 +31,7 @@ export type Clustering = {
   denstream_beta: number;
   lsh_hashes: number;
   seed: number;
+  attractors?: AttractorSettings;
 };
 
 export type Run = {
@@ -104,6 +111,135 @@ export type ShapleyAttribution = {
   warnings: string[];
   islands: ShapleyGame;
   routes: ShapleyGame;
+};
+
+type ExplainabilityAnalysisUnavailable = { status: 'unavailable'; detail: string };
+
+// A best-so-far interval on one island. Evaluation counts are one-based and a censored end is the last observation.
+type AttractorEpisode = {
+  id: string;
+  island_id: number;
+  improvement_ordinal: number;
+  incumbent_id: string;
+  incumbent_genome_hash: string;
+  incumbent_fitness: number;
+  node_id: string | null;
+  location_status: 'located' | 'unavailable';
+  start_eval: number;
+  end_eval: number;
+  gap_evaluations: number;
+  start_generation: number;
+  end_generation: number;
+  status: 'completed' | 'censored';
+  escape_id: string | null;
+  escape_fitness: number | null;
+  termination_reason: string | null;
+  target_reached: boolean | null;
+};
+
+type AttractorNode = {
+  id: string;
+  representative_episode_id: string;
+  representative_location: number[] | string;
+  encoding: string;
+  x: number;
+  y: number;
+  representative_fitness: number;
+  min_fitness: number;
+  max_fitness: number;
+  episode_count: number;
+  completed_count: number;
+  censored_count: number;
+  island_count: number;
+};
+
+type AttractorNodeUsage = {
+  node_id: string;
+  island_id: number;
+  episode_count: number;
+  completed_count: number;
+  censored_count: number;
+  completed_gap_median: number | null;
+  max_observed_gap: number;
+};
+
+// Successive qualifying episodes on one island. Their locations may be unavailable.
+type AttractorTransition = {
+  id: string;
+  island_id: number;
+  source_episode_id: string;
+  target_episode_id: string;
+  source_node_id: string | null;
+  target_node_id: string | null;
+  establishment_gap_evaluations: number;
+  skipped_improvements: number;
+};
+
+type AttractorEdge = {
+  id: string;
+  island_id: number;
+  source_node_id: string;
+  target_node_id: string;
+  transition_ids: string[];
+  transition_count: number;
+  establishment_gap_min: number;
+  establishment_gap_median: number;
+  establishment_gap_max: number;
+};
+
+type AttractorLayout = {
+  method: 'original' | 'pca' | 'mds' | 'none';
+  x_axis: string;
+  y_axis: string;
+  representation: string | null;
+  original_dimension: number | null;
+  feature_metric: 'l2' | 'hamming' | 'jaccard' | null;
+  normalisation: 'benchmark-bounds' | 'raw-units' | 'feature-adapter' | 'none';
+  coordinate_scaling: 'axis-min-max' | 'none';
+  seed: number;
+};
+
+type AttractorIslandIssue = { island_id: number; reason: string };
+
+type AttractorCoverage = {
+  observed_evaluations: number;
+  unique_evaluations: number;
+  included_islands: number[];
+  excluded_islands: AttractorIslandIssue[];
+  tail_warnings: AttractorIslandIssue[];
+  unlocated_episodes: number;
+  complete: boolean;
+};
+
+type AttractorSummary = {
+  island_id: number | null;
+  island_count: number;
+  episode_count: number;
+  completed_count: number;
+  censored_count: number;
+  location_count: number;
+  transition_count: number;
+  completed_gap_median: number | null;
+  max_observed_gap: number | null;
+};
+
+export type AttractorAnalysis = {
+  status: 'ready';
+  scope: 'per-island';
+  settings: AttractorSettings;
+  maximising: boolean;
+  matching_rule: 'representative-linf-v1' | 'exact-decoded-v1';
+  layout: AttractorLayout;
+  coverage: AttractorCoverage;
+  summary: AttractorSummary;
+  island_summaries: AttractorSummary[];
+  nodes: AttractorNode[];
+  node_usage: AttractorNodeUsage[];
+  episodes: AttractorEpisode[];
+  transitions: AttractorTransition[];
+  edges: AttractorEdge[];
+  warnings: string[];
+  elapsed_seconds: number;
 };
 
 // How far apart islands' populations sit in genome space, as MMD² between them (0 = the same).
@@ -265,7 +401,9 @@ export type RunResult = {
   // Sorted by island, then generation. Empty when the logs had no generation summaries.
   generation_history: GenerationSummary[];
   explainability: {
-    shapley: ShapleyAttribution | { status: 'unavailable'; detail: string };
+    shapley: ShapleyAttribution | ExplainabilityAnalysisUnavailable;
+    // The backend serves saved results as stored, so older results can lack this analysis.
+    attractors?: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
   };
   malformed_rows: number;
   warnings: string[];

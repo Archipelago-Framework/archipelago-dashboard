@@ -37,9 +37,14 @@
 
 .new-run-summary dl {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px 16px;
+  gap: 10px;
   margin: 0;
+}
+
+.new-run-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .new-run-summary dt {

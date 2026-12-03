@@ -1,7 +1,7 @@
 import Icon, { type IconName } from '@/components/Icon.tsx';
-import { vars } from '@/style.ts';
 
 import MenuButton, { type Menu } from './MenuButton.tsx';
+import NodeSize from './NodeSize.tsx';
 import { HEIGHTS, type HeightMode } from './scene.ts';
 import type { Change, Settings } from './settings.ts';
 
@@ -119,21 +119,7 @@ export default function Toolbar({
         <Icon name="islands" size={16} />
         <span className="network-group-label">Group by island</span>
       </button>
-      <label className="network-glass network-size" title="Node size">
-        <Icon name="nodeSize" size={16} />
-        <input
-          type="range"
-          aria-label="Node size"
-          min={0.5}
-          max={2}
-          step={0.1}
-          value={settings.nodeSize}
-          style={vars({ '--fill': `${((settings.nodeSize - 0.5) / 1.5) * 100}%` })}
-          onChange={(event) => change({ nodeSize: Number(event.target.value) })}
-          onDoubleClick={() => change({ nodeSize: 1 })}
-        />
-        <b>{settings.nodeSize.toFixed(1)}×</b>
-      </label>
+      <NodeSize value={settings.nodeSize} onChange={(nodeSize) => change({ nodeSize })} />
       <div className="network-tools network-glass">
         <ToolButton icon="reset" label="Reset the view (R)" onClick={onReset} />
         <ToolButton icon="download" label="Save an image of this view" onClick={onSave} />

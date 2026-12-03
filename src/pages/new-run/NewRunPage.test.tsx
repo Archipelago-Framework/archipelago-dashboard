@@ -56,7 +56,13 @@ describe('NewRunPage start', () => {
     expect(requests).toHaveLength(1);
     const body = bodyOf(requests[0]!) as Record<string, unknown>;
     expect(body).toMatchObject({ preset: 'DE_Rastrigin', stream: true, run_settings: PRESETS.presets[0]!.defaults });
-    expect(body.clustering).toMatchObject({ lsh: true, birch: true, denstream: true, detail: 1 });
+    expect(body.clustering).toMatchObject({
+      lsh: true,
+      birch: true,
+      denstream: true,
+      detail: 1,
+      attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
+    });
     expect(body.run_name).toEqual(expect.any(String));
 
     expect(start.textContent).toBe('Run started');
@@ -132,8 +138,14 @@ describe('NewRunPage request', () => {
     fireEvent.click(button('Tracks density over time and fades stale regions.'));
     fireEvent.change(control('LSH hashes'), { target: { value: '8' } });
     fireEvent.change(control('Detail'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set minimum stall evaluations to 270' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit coordinate precision' }));
+    fireEvent.change(control('Coordinate precision'), { target: { value: '2e-6' } });
     fireEvent.click(button('Final result only'));
     fireEvent.change(control('Run name'), { target: { value: 'my-run' } });
+
+    expect(summary('Minimum stall gap')).toBe('270 evaluations');
+    expect(summary('Coordinate precision')).toBe('0.000002');
 
     fireEvent.click(start);
     await wait(400);
@@ -153,9 +165,92 @@ describe('NewRunPage request', () => {
         'migration.interval': 15,
         'migration.num_migrants': 3,
       },
-      clustering: { lsh: true, birch: true, denstream: false, detail: 1.5, lsh_hashes: 8 },
+      clustering: {
+        lsh: true,
+        birch: true,
+        denstream: false,
+        detail: 1.5,
+        lsh_hashes: 8,
+        attractors: { enabled: true, min_stall_evaluations: 270, coordinate_epsilon: 0.000002 },
+      },
     });
     expect(body.clustering).not.toHaveProperty('denstream_mu');
+  });
+
+  it('requires valid attractor inputs before launching', async () => {
+    const fetchMock = await renderPage();
+    const start = findStart();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit coordinate precision' }));
+    const precision = control('Coordinate precision');
+    fireEvent.change(precision, { target: { value: '0' } });
+
+    expect(start.disabled).toBe(true);
+    expect(precision.getAttribute('aria-invalid')).toBe('true');
+    expect(summary('Coordinate precision')).toBe('—');
+
+    expect(screen.queryByRole('radiogroup', { name: 'Attractor analysis' })).toBeNull();
+    fireEvent.change(precision, { target: { value: '2e-6' } });
+    expect(start.disabled).toBe(false);
+    expect(summary('Minimum stall gap')).toBe('100 evaluations');
+    expect(summary('Coordinate precision')).toBe('0.000002');
+
+    fireEvent.click(start);
+    await wait(400);
+    expect(bodyOf(runRequests(fetchMock)[0]!)).toMatchObject({
+      clustering: { attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.000002 } },
+    });
+  });
+
+  it('updates the attractor examples from the plot, slider and editable values', async () => {
+    await renderPage();
+    const section = within(screen.getByRole('region', { name: 'Attractors' }));
+    const defaultGap = section.getByRole('button', { name: 'Set minimum stall evaluations to 100' });
+    const plateau = section.getByRole<HTMLButtonElement>('button', { name: 'Set minimum stall evaluations to 270' });
+    expect(defaultGap.getAttribute('aria-pressed')).toBe('true');
+    expect(section.getByText('2 of 4 gaps qualify')).toBeTruthy();
+    expect(section.getByText('5 locations')).toBeTruthy();
+    fireEvent.click(plateau);
+    expect(defaultGap.getAttribute('aria-pressed')).toBe('false');
+    expect(plateau.getAttribute('aria-pressed')).toBe('true');
+    expect(section.getByText('1 of 4 gaps qualify')).toBeTruthy();
+
+    const slider = section.getByRole<HTMLInputElement>('slider', { name: 'Adjust coordinate precision' });
+    const samplePoint = document.querySelector('.attractor-setup-point');
+    expect(samplePoint?.getAttribute('data-grouped')).toBe('true');
+    expect(slider.value).toBe('100');
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(section.getByText('8 locations')).toBeTruthy();
+    expect(document.querySelector('.attractor-setup-point')).toBe(samplePoint);
+    expect(samplePoint?.getAttribute('data-grouped')).toBe('false');
+    fireEvent.change(slider, { target: { value: '200' } });
+    expect(section.getByText('2 locations')).toBeTruthy();
+    expect(section.getByRole('button', { name: 'Edit coordinate precision' }).textContent).toBe('0.0001');
+
+    fireEvent.click(section.getByRole('button', { name: 'Edit coordinate precision' }));
+    const precision = control('Coordinate precision');
+    fireEvent.change(precision, { target: { value: '0.00004' } });
+    fireEvent.keyDown(precision, { key: 'Enter' });
+    expect(section.getByText('3 locations')).toBeTruthy();
+    expect(slider.value).toBe('160');
+
+    fireEvent.click(section.getByRole('button', { name: 'Edit minimum stall evaluations' }));
+    const gap = control('Minimum stall evaluations');
+    expect(document.activeElement).toBe(gap);
+    fireEvent.change(gap, { target: { value: '95' } });
+    fireEvent.keyDown(gap, { key: 'Enter' });
+    expect(section.getByText('2 of 4 gaps qualify')).toBeTruthy();
+    const editGap = section.getByRole('button', { name: 'Edit minimum stall evaluations' });
+    expect(editGap.textContent).toBe('95');
+    expect(document.activeElement).toBe(editGap);
+
+    fireEvent.click(editGap);
+    const draft = control('Minimum stall evaluations');
+    fireEvent.change(draft, { target: { value: '1000' } });
+    fireEvent.keyDown(draft, { key: 'Escape' });
+    expect(section.getByRole('button', { name: 'Edit minimum stall evaluations' }).textContent).toBe('95');
+
+    expect(section.getByText('3 locations')).toBeTruthy();
+    expect(summary('Minimum stall gap')).toBe('95 evaluations');
   });
 });
 
@@ -198,6 +293,7 @@ describe('NewRunPage form', () => {
       'LSH → BIRCH → DenStream',
       'Live',
     ]);
+    expect([summary('Minimum stall gap'), summary('Coordinate precision')]).toEqual(['100 evaluations', '0.00001']);
 
     fireEvent.change(control('Evaluation budget'), { target: { value: 'lots' } });
     expect(summary('Budget')).toBe('—');

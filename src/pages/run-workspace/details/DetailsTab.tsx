@@ -97,6 +97,20 @@ function searchRows(run: Run, result: RunResult | undefined): Row[] {
   return rows;
 }
 
+function attractorRows(result: RunResult): Row[] {
+  const analysis = result.explainability.attractors;
+  if (analysis?.status !== 'ready') return [];
+
+  const { settings, summary } = analysis;
+  return [
+    { label: 'Total stalls', value: numberFormat.format(summary.episode_count) },
+    { label: 'Locations', value: numberFormat.format(summary.location_count) },
+    { label: 'Final stalls', value: numberFormat.format(summary.censored_count) },
+    { label: 'Minimum stall gap', value: count(settings.min_stall_evaluations, 'evaluation') },
+    { label: 'Coordinate precision', value: settings.coordinate_epsilon },
+  ];
+}
+
 function clusteringRows(run: Run, result: RunResult | undefined): Row[] {
   const config = run.clustering;
   const resolved = result?.clustering.resolved;
@@ -268,12 +282,19 @@ function Pipeline({ result }: { result: RunResult }) {
 function Quality({ result }: { result: RunResult }) {
   const { layout, graph, clustering, malformed_rows: malformed, warnings } = result;
   const shapley = result.explainability.shapley;
+  const attractors = attractorRows(result);
   const clean = malformed === 0 && warnings.length === 0;
   const issues = warnings.length + (malformed ? 1 : 0);
   return (
     <>
-      <h2 className="section-title">Layout and data quality</h2>
-      <div className="quality-grid">
+      <h2 id="layout-and-data-quality" className="section-title">
+        Layout and data quality
+      </h2>
+      <div
+        className={`quality-grid${attractors.length ? ' quality-grid-with-attractors' : ''}`}
+        role="group"
+        aria-labelledby="layout-and-data-quality"
+      >
         <section className="card">
           <div className="card-header">
             <div className="analysis-label">
@@ -369,6 +390,21 @@ function Quality({ result }: { result: RunResult }) {
             </ul>
           )}
         </section>
+        {attractors.length > 0 && (
+          <section className="card">
+            <div className="card-header">
+              <h3>Attractors</h3>
+            </div>
+            <dl className="key-value-list">
+              {attractors.map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
       </div>
     </>
   );
