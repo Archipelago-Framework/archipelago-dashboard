@@ -352,6 +352,21 @@ function Quality({ result }: { result: RunResult }) {
             </div>
           </dl>
         </section>
+        {attractors.length > 0 && (
+          <section className="card">
+            <div className="card-header">
+              <h3>Attractors</h3>
+            </div>
+            <dl className="key-value-list">
+              {attractors.map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
         <section className="card">
           <div className="card-header">
             <h3>Data quality</h3>
@@ -390,21 +405,6 @@ function Quality({ result }: { result: RunResult }) {
             </ul>
           )}
         </section>
-        {attractors.length > 0 && (
-          <section className="card">
-            <div className="card-header">
-              <h3>Attractors</h3>
-            </div>
-            <dl className="key-value-list">
-              {attractors.map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
       </div>
     </>
   );

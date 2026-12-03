@@ -1,11 +1,11 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { openApp } from '@/test/app.tsx';
 import { bodyOf } from '@/test/backend.ts';
 import { makeResult, makeRun } from '@/test/fixtures.ts';
 import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
-import { button, link } from '@/test/workspace.tsx';
+import { button, link, renderWorkspace } from '@/test/workspace.tsx';
 
 type FetchMock = Awaited<ReturnType<typeof openApp>>;
 
@@ -30,6 +30,7 @@ describe('RunWorkspace loading', () => {
     expect(requests(fetchMock, 'GET', '/runs/run-1')).toBe(0);
     expect(document.querySelector('h1')!.textContent).toBe('name-run-1');
     expect(link('Network').nextElementSibling).toBe(link('Attractors'));
+    expect(screen.queryByRole('heading', { name: 'Attractors' })).toBeNull();
 
     fireEvent.click(link('Details'));
     await settle();
@@ -68,7 +69,14 @@ describe('RunWorkspace loading', () => {
     expect(marks).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Attractor analysis' })).toBeNull();
 
-    fireEvent.click(link('Attractors'));
+    const preview = screen.getByRole('group', { name: 'Attractor network preview' });
+    const card = preview.closest('section')!;
+    expect(preview.querySelectorAll('.attractor-dot')).toHaveLength(2);
+    expect(preview.querySelectorAll('.attractor-edge')).toHaveLength(1);
+    expect(card.nextElementSibling?.querySelector('h3')?.textContent).toBe('Diversity');
+    expect(within(card).getByText('3 stalls · 2 locations · 2 final')).toBeTruthy();
+
+    fireEvent.click(within(card).getByRole('link', { name: 'Attractors' }));
     expect(screen.getByRole('region', { name: 'Attractor analysis' }).contains(marks)).toBe(true);
     expect(screen.queryByLabelText('Loading the result')).toBeNull();
     fireEvent.click(button('Zoom in'));
@@ -86,6 +94,31 @@ describe('RunWorkspace loading', () => {
     expect(screen.getByRole('button', { name: 'Transitions' })).toBe(transitions);
     expect(transitions.getAttribute('aria-pressed')).toBe('false');
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Island 0' }));
+    fireEvent.click(link('Overview'));
+    const plot = screen.getByRole('group', { name: 'Attractor network preview' });
+    const wheel = () => new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 });
+    expect(fireEvent(plot, wheel())).toBe(true);
+    fireEvent.pointerDown(plot);
+    expect(fireEvent(plot, wheel())).toBe(false);
+    expect(plot.querySelector('svg')?.style.transform).not.toContain('scale(1)');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset attractor preview' }));
+    expect(plot.querySelector('svg')?.style.transform).toContain('scale(1)');
+
+    fireEvent.click(within(plot).getByRole('button', { name: /^Location #1/ }));
+    expect(window.location.search).toBe('?location=attractor-node-1');
+    expect(screen.getByRole('heading', { name: 'Location #1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Island 0' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows the reason when the overview has no qualifying attractor stalls', async () => {
+    await renderWorkspace('overview', { result: makeResult({ explainability: ATTRACTOR_EXPLAINABILITY.empty }) });
+
+    const card = screen.getByRole('heading', { name: 'Attractors' }).closest('section')!;
+    expect(within(card).getByText('No stalls met the selected threshold')).toBeTruthy();
+    expect(within(card).getByText('100 evaluations')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Attractor network preview' })).toBeNull();
   });
 
   it('asks again for a run the list showed as unfinished, since it may have finished since', async () => {

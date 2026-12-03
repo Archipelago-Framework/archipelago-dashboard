@@ -28,6 +28,12 @@ describe('Attractor plot geometry', () => {
     expect(path).toBe('M4,0 Q5,0 6,0');
   });
 
+  it('leaves room for the arrowhead on a transition between coincident locations', () => {
+    const path = arrowPath({ x: 0, y: 0, radius: 6 }, { x: 0, y: 0, radius: 3 }, 0);
+
+    expect(path).toMatch(/ 0,-9$/);
+  });
+
   it('places the geometric midpoint halfway through the logarithmic colour scale', () => {
     const bounds = { low: 10, high: 1_000 };
     const logarithmic = fitnessScale(bounds, true);

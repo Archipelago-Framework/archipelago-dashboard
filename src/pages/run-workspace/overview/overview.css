@@ -71,8 +71,49 @@
 .overview-network.overview-network-tall {
   grid-row: span 2;
 }
+.overview-analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.overview-attractor-preview,
+.overview-attractor-empty {
+  --preview-height: auto;
+}
+.overview-attractor-preview {
+  --attractor-arrow-ink: var(--ink-2);
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px 30px;
+}
+.overview-attractor-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.overview-attractor-plot svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.overview-attractor-plot .attractor-node:is(:hover, :focus-visible) .attractor-selection {
+  visibility: visible;
+}
+.overview-attractor-empty {
+  display: flex;
+  flex-direction: column;
+}
+.overview-attractor-empty .empty-state {
+  flex: 1;
+  min-height: 0;
+  padding: 20px;
+}
 @media (max-width: 1100px) {
-  .overview-grid {
+  .overview-grid,
+  .overview-analysis-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .overview-network.overview-network-tall {

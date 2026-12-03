@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { Run, RunResult } from '@/types.ts';
 
+import AttractorPreview from './AttractorPreview.tsx';
 import Contributions from './Contributions.tsx';
 import Diversity from './Diversity.tsx';
 import Hero from './Hero.tsx';
@@ -13,10 +14,10 @@ import RunTimeline from './RunTimeline.tsx';
 
 import './overview.css';
 
-// Hero and timeline full width, then the network beside contributions and migration, then diversity.
 function Overview({ run, result }: { run: Run; result: RunResult }) {
   const data = useMemo(() => overviewData(run, result), [run, result]);
   const migrated = run.run_settings['migration.enabled'] && result.migration_routes.some((route) => route.migrants > 0);
+  const attractors = result.explainability.attractors;
   return (
     <div className="overview">
       <div className="hero-slot">
@@ -30,7 +31,14 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         <Contributions data={data} />
         {migrated && <Migration data={data} />}
       </div>
-      <Diversity data={data} />
+      {attractors?.status === 'ready' ? (
+        <div className="overview-analysis-grid">
+          <AttractorPreview analysis={attractors} runId={run.run_id} />
+          <Diversity data={data} />
+        </div>
+      ) : (
+        <Diversity data={data} />
+      )}
     </div>
   );
 }
