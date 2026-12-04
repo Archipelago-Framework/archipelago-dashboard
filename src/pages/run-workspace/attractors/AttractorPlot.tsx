@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { fitness } from '@/format.ts';
@@ -7,10 +7,10 @@ import NodeSize from '@/pages/run-workspace/network/NodeSize.tsx';
 import type { AttractorAnalysis } from '@/types.ts';
 
 import AttractorMarks, { FitnessLegend } from './AttractorMarks.tsx';
-import { FitnessScaleControl, PlotLayers, type Appearance } from './DisplayOptions.tsx';
+import { FitnessScaleControl, PlotLayers } from './DisplayOptions.tsx';
 import { FinalStallAnnotation, useStallTourCamera, type StallTour } from './FinalStallTour.tsx';
 import { DEFAULT_NODE_SIZE, edgeLanes, fitnessBounds, fitnessScale, fitPlot, nodeRadius, type PlotScope } from './plot.ts';
-
+import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
 import { MAX_ZOOM, MIN_ZOOM, useAttractorCamera, ZOOM_STEP, type AttractorCamera } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/network/legend.css';
@@ -18,12 +18,6 @@ import '@/pages/run-workspace/network/legend.css';
 const ORIGINAL_MARGIN = { left: 66, right: 22, top: 16, bottom: 46 };
 const PROJECTED_MARGIN = { left: 16, right: 16, top: 16, bottom: 16 };
 const TOUR_ZOOM = 2.25;
-const DEFAULT_APPEARANCE: Appearance = {
-  nodeSize: DEFAULT_NODE_SIZE,
-  showTransitions: true,
-  showFinalStalls: true,
-  colourScale: 'log',
-};
 
 type Layout = ReturnType<typeof fitPlot>;
 
@@ -101,6 +95,10 @@ export default function AttractorPlot({
   tour,
   onTourStop,
   onTourAdvance,
+  settings,
+  onSettingsChange,
+  savedCamera,
+  onSaveCamera,
 }: {
   analysis: AttractorAnalysis;
   scope: PlotScope;
@@ -111,10 +109,13 @@ export default function AttractorPlot({
   tour: StallTour | null;
   onTourStop: () => void;
   onTourAdvance: () => void;
+  settings: Settings;
+  onSettingsChange: Dispatch<SetStateAction<Settings>>;
+  savedCamera: AttractorCamera | null;
+  onSaveCamera: (camera: AttractorCamera) => void;
 }) {
   const [hoveredIsland, setHoveredIsland] = useState<number | null>(null);
   const bounds = useMemo(() => fitnessBounds(analysis.nodes), [analysis.nodes]);
-  const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
   const [box, measured] = useSize();
   const original = analysis.layout.method === 'original';
   const margin = original ? ORIGINAL_MARGIN : PROJECTED_MARGIN;
@@ -125,9 +126,9 @@ export default function AttractorPlot({
   const layout = useMemo(() => fitPlot(analysis.nodes, width, height, original), [analysis.nodes, width, height, original]);
   const radiusFor = useMemo(() => {
     const intrinsicRadius = nodeRadius(analysis.nodes);
-    return (count: number) => appearance.nodeSize * intrinsicRadius(count);
-  }, [analysis.nodes, appearance.nodeSize]);
-  const logarithmic = appearance.colourScale === 'log';
+    return (count: number) => settings.nodeSize * intrinsicRadius(count);
+  }, [analysis.nodes, settings.nodeSize]);
+  const logarithmic = settings.colourScale === 'log';
   const scale = useMemo(() => fitnessScale(bounds, logarithmic), [bounds, logarithmic]);
   const lanes = useMemo(() => edgeLanes(analysis.edges), [analysis.edges]);
   const hasLocations = scope.nodes.length > 0;
@@ -138,6 +139,8 @@ export default function AttractorPlot({
     wheelEnabled: hasLocations,
     onMove: onTourStop,
     onClear: () => onSelect(null),
+    start: savedCamera,
+    onLeave: onSaveCamera,
   });
   const stopId = tour?.stop?.node_id;
   const toured = useMemo(() => (stopId ? scope.nodes.find(({ node }) => node.id === stopId) : undefined), [scope.nodes, stopId]);
@@ -151,13 +154,13 @@ export default function AttractorPlot({
   }, [beside, toured, cx, cy, plotWidth, layout]);
   const arrived = useStallTourCamera({ tour, destination: tourDestination, camera, setCamera, onAdvance: onTourAdvance });
 
-  const changeAppearance = (next: Partial<Appearance>) => setAppearance((current) => ({ ...current, ...next }));
+  const change = (patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch }));
 
   return (
     <div className="network-stage attractor-stage">
       <div className="network-toolbar attractor-toolbar">
-        <FitnessScaleControl value={appearance.colourScale} onChange={(colourScale) => changeAppearance({ colourScale })} />
-        <NodeSize value={appearance.nodeSize} resetValue={DEFAULT_NODE_SIZE} onChange={(nodeSize) => changeAppearance({ nodeSize })} />
+        <FitnessScaleControl value={settings.colourScale} onChange={(colourScale) => change({ colourScale })} />
+        <NodeSize value={settings.nodeSize} resetValue={DEFAULT_NODE_SIZE} onChange={(nodeSize) => change({ nodeSize })} />
         <div className="network-tools network-glass attractor-view-tools" role="group" aria-label="Plot controls">
           <button
             className="network-tool"
@@ -216,8 +219,8 @@ export default function AttractorPlot({
                     toured={toured?.node.id ?? null}
                     hoveredIsland={tour ? null : hoveredIsland}
                     onSelect={onSelect}
-                    showTransitions={appearance.showTransitions}
-                    showFinalStalls={appearance.showFinalStalls}
+                    showTransitions={settings.showTransitions}
+                    showFinalStalls={settings.showFinalStalls}
                   />
                 </svg>
               </div>
@@ -249,14 +252,14 @@ export default function AttractorPlot({
       <PlotLayers
         summaries={analysis.island_summaries}
         islands={islands}
-        showTransitions={appearance.showTransitions}
-        showFinalStalls={appearance.showFinalStalls}
+        showTransitions={settings.showTransitions}
+        showFinalStalls={settings.showFinalStalls}
         onIslandChange={onIslandChange}
         onIslandHover={setHoveredIsland}
-        onToggleTransitions={() => setAppearance((current) => ({ ...current, showTransitions: !current.showTransitions }))}
-        onToggleFinalStalls={() => setAppearance((current) => ({ ...current, showFinalStalls: !current.showFinalStalls }))}
+        onToggleTransitions={() => change({ showTransitions: !settings.showTransitions })}
+        onToggleFinalStalls={() => change({ showFinalStalls: !settings.showFinalStalls })}
         onReset={() => {
-          setAppearance(DEFAULT_APPEARANCE);
+          change(DEFAULT_SETTINGS);
           setHoveredIsland(null);
           onIslandChange(null);
         }}

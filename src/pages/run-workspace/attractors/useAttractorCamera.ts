@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 const HOME = { scale: 1, x: 0, y: 0 };
 export const MIN_ZOOM = 0.5;
@@ -21,6 +21,8 @@ export function useAttractorCamera({
   wheelEnabled,
   onMove,
   onClear,
+  start,
+  onLeave,
 }: {
   cx: number;
   cy: number;
@@ -28,8 +30,13 @@ export function useAttractorCamera({
   wheelEnabled: boolean;
   onMove?: () => void;
   onClear?: () => void;
+  // A camera saved from an earlier visit, and where to save this one when the plot goes away.
+  start?: AttractorCamera | null;
+  onLeave?: (camera: AttractorCamera) => void;
 }) {
-  const [camera, setCamera] = useState(HOME);
+  const [camera, setCamera] = useState(start ?? HOME);
+  const leave = useEffectEvent(() => onLeave?.(camera));
+  useEffect(() => () => leave(), []);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 

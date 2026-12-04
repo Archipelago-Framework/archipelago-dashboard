@@ -4,18 +4,13 @@ import Segmented from '@/components/Segmented.tsx';
 import { numberFormat } from '@/format.ts';
 import type { AttractorAnalysis } from '@/types.ts';
 
-export type Appearance = {
-  nodeSize: number;
-  showTransitions: boolean;
-  showFinalStalls: boolean;
-  colourScale: 'linear' | 'log';
-};
+import type { Settings } from './settings.ts';
 
-export function FitnessScaleControl({ value, onChange }: { value: Appearance['colourScale']; onChange: (value: Appearance['colourScale']) => void }) {
+export function FitnessScaleControl({ value, onChange }: { value: Settings['colourScale']; onChange: (value: Settings['colourScale']) => void }) {
   return (
     <div className="network-glass attractor-scale-control">
       <span className="attractor-control-name">Fitness scale</span>
-      <Segmented<Appearance['colourScale']>
+      <Segmented<Settings['colourScale']>
         label="Fitness scale"
         value={value}
         options={[

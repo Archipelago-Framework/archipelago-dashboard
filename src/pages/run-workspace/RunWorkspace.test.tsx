@@ -60,6 +60,37 @@ describe('RunWorkspace loading', () => {
     expect(screen.getByRole('heading', { name: 'Location #1' })).toBeTruthy();
   });
 
+  it('keeps the Attractors zoom and island filter across tabs, and opens a linked location in a fresh view', async () => {
+    await openApp('/runs/run-1/attractors', {
+      'GET /runs/run-1': () => ({ body: makeRun('run-1') }),
+      'GET /runs/run-1/result': () => ({ body: resultWithAttractors(makeAttractors()) }),
+    });
+    await settle();
+    const view = () => document.querySelector('[data-node-id="attractor-node-0"]')!.closest('svg')!.style.transform;
+    const islandOne = () => within(screen.getByRole('group', { name: 'Filter by island' })).getByRole('button', { name: 'Island 1' });
+    const home = view();
+
+    fireEvent.click(button('Zoom in'));
+    fireEvent.click(islandOne());
+    const zoomed = view();
+    fireEvent.click(link('Details'));
+    await settle();
+    fireEvent.click(link('Attractors'));
+    await settle();
+
+    expect(view()).toBe(zoomed);
+    expect(islandOne().getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(link('Overview'));
+    await settle();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Attractor network preview' })).getByRole('button', { name: /^Location #1/ }));
+    await settle();
+
+    expect(screen.getByRole('heading', { name: 'Location #1' })).toBeTruthy();
+    expect(view()).toBe(home);
+    expect(islandOne().getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('shows the reason when the overview has no qualifying attractor stalls', async () => {
     await renderWorkspace('overview', { result: resultWithAttractors(makeEmptyAttractors()) });
 

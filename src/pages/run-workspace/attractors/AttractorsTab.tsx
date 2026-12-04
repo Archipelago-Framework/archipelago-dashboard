@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { numberFormat } from '@/format.ts';
 import TourControls from '@/pages/run-workspace/network/TourControls.tsx';
@@ -10,6 +10,8 @@ import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
 import { scopeOf } from './plot.ts';
+import type { Settings } from './settings.ts';
+import type { AttractorCamera } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/network/inspector.css';
 import '@/pages/run-workspace/network/network.css';
@@ -79,8 +81,27 @@ function StallOverview({
   );
 }
 
-function Attractors({ analysis, initialLocation }: { analysis: AttractorAnalysis; initialLocation: string | null }) {
-  const [islands, setIslands] = useState(() => new Set(analysis.coverage.included_islands));
+// The settings and camera live in the workspace, so they outlast a visit to another tab.
+type ViewProps = {
+  settings: Settings;
+  onSettingsChange: Dispatch<SetStateAction<Settings>>;
+  savedCamera: AttractorCamera | null;
+  onSaveCamera: (camera: AttractorCamera) => void;
+};
+
+function Attractors({
+  analysis,
+  initialLocation,
+  settings,
+  onSettingsChange,
+  savedCamera,
+  onSaveCamera,
+}: { analysis: AttractorAnalysis; initialLocation: string | null } & ViewProps) {
+  const { hiddenIslands } = settings;
+  const islands = useMemo(
+    () => new Set(analysis.coverage.included_islands.filter((island) => !hiddenIslands.includes(island))),
+    [analysis, hiddenIslands]
+  );
   const [selected, setSelected] = useState(() => (analysis.nodes.some((node) => node.id === initialLocation) ? initialLocation : null));
   const [playback, setPlayback] = useState<TourPlayback | null>(null);
   const tourSession = useRef(0);
@@ -98,11 +119,10 @@ function Attractors({ analysis, initialLocation }: { analysis: AttractorAnalysis
     [stopTour]
   );
   const chooseIsland = (island: number | null) => {
-    const next = new Set(island === null ? analysis.coverage.included_islands : islands);
-    if (island !== null && !next.delete(island)) next.add(island);
+    const hidden = island === null ? [] : hiddenIslands.includes(island) ? hiddenIslands.filter((id) => id !== island) : [...hiddenIslands, island];
     stopTour();
-    setIslands(next);
-    if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && next.has(usage.island_id))) setSelected(null);
+    onSettingsChange((current) => ({ ...current, hiddenIslands: hidden }));
+    if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && !hidden.includes(usage.island_id))) setSelected(null);
   };
   return (
     <section className="card network-workspace attractor-workspace" aria-label="Attractor analysis">
@@ -116,6 +136,10 @@ function Attractors({ analysis, initialLocation }: { analysis: AttractorAnalysis
         tour={tour}
         onTourStop={stopTour}
         onTourAdvance={() => setPlayback((current) => (current && current.step < stops.length ? { ...current, step: current.step + 1 } : null))}
+        settings={settings}
+        onSettingsChange={onSettingsChange}
+        savedCamera={savedCamera}
+        onSaveCamera={onSaveCamera}
       />
       <aside className="network-inspector" aria-label="Attractor inspector">
         {location ? (
@@ -137,7 +161,7 @@ function Attractors({ analysis, initialLocation }: { analysis: AttractorAnalysis
   );
 }
 
-export default function AttractorsTab({ run, result, location }: { run: Run; result: ResultQuery; location: string | null }) {
+export default function AttractorsTab({ run, result, location, ...view }: { run: Run; result: ResultQuery; location: string | null } & ViewProps) {
   if (!result.data) return <NoResult run={run} result={result} />;
 
   const { attractors } = result.data.explainability;
@@ -150,5 +174,5 @@ export default function AttractorsTab({ run, result, location }: { run: Run; res
 
   if (attractors.summary.episode_count === 0) return <AttractorEmptyState settings={attractors.settings} />;
 
-  return <Attractors analysis={attractors} initialLocation={location} />;
+  return <Attractors analysis={attractors} initialLocation={location} {...view} />;
 }
