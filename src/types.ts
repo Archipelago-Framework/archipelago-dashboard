@@ -18,6 +18,22 @@ export type AttractorSettings = {
   coordinate_epsilon: number;
 };
 
+export type TSPReferenceSettings = {
+  random_starts: number;
+  nearest_neighbor_starts: number;
+  trials_per_start: number;
+  seed: number;
+  perturbations_per_trial?: number;
+};
+
+export type ReferenceSamplingSettings = {
+  schedule_version?: string;
+  starts?: number | null;
+  trials_per_start?: number | null;
+  seed: number;
+  perturbations_per_trial?: number;
+};
+
 // Mirrors archipelago's clustering Config. A null distance means auto.
 export type Clustering = {
   lsh: boolean;
@@ -32,6 +48,8 @@ export type Clustering = {
   lsh_hashes: number;
   seed: number;
   attractors?: AttractorSettings;
+  tsp_reference?: TSPReferenceSettings;
+  reference_sampling?: ReferenceSamplingSettings;
 };
 
 export type Run = {
@@ -405,6 +423,7 @@ export type RunResult = {
     // The backend serves saved results as stored, so older results can lack this analysis.
     attractors?: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
   };
+  lon?: LonAnalysis | null;
   malformed_rows: number;
   warnings: string[];
   // One per island that logged island_end, sorted by island; an island that crashed has none.
@@ -425,4 +444,220 @@ export type IslandEnd = {
   generations_completed: number;
   evaluations_total: number;
   generations_since_improvement: number | null;
+};
+
+export type LonPoint = {
+  id: string;
+  island: number;
+  evaluation: number;
+  generation: number;
+  fitness: number;
+  cluster: number | null;
+  basin: string | null;
+  basin_fitness: number | null;
+  target_hit?: boolean | null;
+};
+export type LonCopy = {
+  id: string;
+  transfer: string;
+  source: LonPoint | null;
+  arrival: LonPoint;
+  before: LonPoint | null;
+  before_source?: 'receiver_leader' | 'historical_best' | null;
+  follow_up: LonPoint | null;
+  path: LonPoint[];
+  same_genome: boolean | null;
+};
+export type LonNode = {
+  id: string;
+  fitness: number;
+  x: number;
+  y: number;
+  strength: number;
+  category:
+    'global' | 'global_funnel' | 'suboptimal_sink' | 'suboptimal_funnel' | 'sampled' | 'sampled_sink' | 'observed' | 'observed_sink' | 'untested';
+};
+export type LonEdge = [string, string, number];
+export type LonNetwork = { method: string; nodes: LonNode[]; edges: LonEdge[]; neutral_edges?: LonEdge[] | null };
+type TrajectoryLonNode = LonNode & {
+  lo_vector: number[] | string;
+  first_seen_gen: number;
+  visiting_islands: number[];
+  total_dwell_gens: number;
+  dwell_by_island: Record<string, number>;
+};
+type TrajectoryLonEdge = {
+  src_node: string;
+  dst_node: string;
+  edge_type: 'evo' | 'mig';
+  weight: number;
+  island_src: number;
+  island_dst: number;
+  migrant_lo: string | null;
+  gen_timestamps: number[];
+};
+export type TrajectoryLon = Omit<LonNetwork, 'nodes'> & {
+  mode: 'shadow_local_search' | 'native_local_search';
+  nodes: TrajectoryLonNode[];
+  migration_edges: LonEdge[];
+  evolution_edges: TrajectoryLonEdge[];
+  realized_migration_edges: TrajectoryLonEdge[];
+  evolution_steps: number;
+  checkpoint_self_loops?: number | null;
+  unresolved_checkpoint_pairs?: number | null;
+  receipt_only_basin_fitness?: Record<string, number> | null;
+  expected_islands: number[];
+  nominal_response_window: number;
+  migration_interval: number | null;
+  migration_size: number | null;
+  checkpoints: { island: number; generation: number; node_id: string | null; cluster_id: number | null }[];
+  migrations: {
+    event_id: string;
+    transfer_id: string;
+    generation: number;
+    source_island: number;
+    target_island: number;
+    pre_node: string | null;
+    migrant_lo: string | null;
+    post_node: string | null;
+    response_window: number | null;
+    migrant_ancestry_retained: boolean | null;
+    migrant_recombination_observed?: boolean | null;
+    post_individual_id?: string | null;
+    reason: string | null;
+  }[];
+};
+export type LonAlignment = {
+  in_ref_lon: boolean;
+  ref_node_id: string | null;
+  funnel_ids: string[];
+  is_global: boolean | null;
+};
+type LonMigrationOutcome = 'absorbed' | 'retained_same_basin' | 'exploitation' | 'exploration' | 'disruptive_or_neutral' | 'unresolved';
+export type LonComparison = {
+  reference: {
+    node_count: number;
+    funnel_count: number;
+    global_funnel_incoming_strength: number;
+    neutrality_ratio: number | null;
+    identity_rule: string;
+    neutral_compression: boolean;
+    coordinate_epsilon?: number | null;
+    neutral_nodes?: number | null;
+    precompression_node_count: number;
+    best_sampled_sink_ids: string[];
+    method_version?: string;
+  };
+  reference_membership: Record<string, { is_sink: boolean; is_global: boolean | null; funnel_ids: string[] }>;
+  alignment: Record<string, LonAlignment>;
+  metrics: {
+    reference_coverage: number | null;
+    funnel_coverage: number | null;
+    suboptimal_dwell_ratio: number | null;
+    bridge_ratio: number | null;
+    synchronization_generation: number | null;
+    active_funnels: {
+      generation: number;
+      count: number | null;
+      mapped_islands: number;
+      total_islands: number;
+      common_funnel_id: string | null;
+      suboptimal_synchronization?: boolean | null;
+    }[];
+    migration_outcomes: Record<string, number>;
+    comparable_dwell_steps: number;
+    crossing_evolution_edges: number;
+    crossing_migration_edges: number;
+    unmapped_bridge_edges: number;
+    suboptimal_dwell_checkpoints?: number | null;
+    mapped_basin_share?: number | null;
+    reference_comparable_edges?: number | null;
+    observed_basin_change_responses?: number | null;
+    ancestry_backed_basin_change_responses?: number | null;
+  };
+  migration_outcomes: Record<
+    string,
+    { outcome: LonMigrationOutcome; subtype: 'direct_takeover' | 'recombinant_discovery' | 'descendant_discovery' | null }
+  >;
+  cluster_funnels: Record<string, string[]>;
+  window_sensitivity: Record<string, Record<string, number>>;
+  reference_aliases?: Record<string, string> | null;
+  reference_neutral_evidence?: LonEdge[] | null;
+};
+export type EscapeLon = LonNetwork & {
+  observed_basins: number;
+  tested_sources: string[];
+  trials_per_source: number;
+  returned_to_source: number;
+  non_improving: number;
+};
+export type OperatorLon = LonNetwork & {
+  sampling?: {
+    recorded_offspring: number;
+    ordinary_sample: number;
+    arrivals_with_selected_child: number;
+    eligible_offspring?: number | null;
+    discovery?:
+      | {
+          percent: number;
+          offspring: number;
+          projected_offspring: number;
+          basins: number;
+          improving_transitions: number;
+        }[]
+      | null;
+  } | null;
+  selected_generations: number;
+  total_generations: number;
+  selected_offspring: number;
+  projected_links: number;
+  same_basin_links: number;
+  non_improving_links: number;
+  improving_links: number;
+  migration_edges: LonEdge[];
+};
+export type IslandLon = LonNetwork & {
+  operator?: OperatorLon | null;
+  escape?: EscapeLon | null;
+  observations?: {
+    leader_steps: number;
+    projected_leader_steps: number;
+    same_basin_leader_steps: number;
+    replacements: number;
+    projected_replacements: number;
+    same_basin_replacements: number;
+  } | null;
+  recorded_copies: number;
+  projected_copies: number;
+  same_basin_copies: number;
+  migration_edges: LonEdge[];
+};
+
+export type LonAnalysis = {
+  tsp_reference?: TSPReferenceSettings | null;
+  target: number | null;
+  best_fitness: number | null;
+  best_cluster: number | null;
+  target_evaluations: number;
+  target_copy_evaluations: number;
+  target_clusters: number[];
+  local_checked: number;
+  local_audit_sampled?: boolean;
+  local_evaluations: number;
+  local_optima: number;
+  local_clusters: number[];
+  reference: LonNetwork | null;
+  island?: IslandLon | null;
+  trajectory?: TrajectoryLon | null;
+  comparison?: LonComparison | null;
+  experiment?: {
+    seed: number | null;
+    search_config_id: string | null;
+    migration_config_id: string | null;
+    landscape_id?: string | null;
+  } | null;
+  reference_optima_reached: number | null;
+  copies: LonCopy[];
+  copy_count: number;
+  instance: string | null;
 };

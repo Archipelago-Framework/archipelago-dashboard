@@ -38,7 +38,7 @@ export const locationLabel = (id: string) => `Location #${id.replace(/^attractor
 
 // A violet-to-yellow fitness ramp, with a lighter violet for visibility on the dark stage.
 const FITNESS_STOPS = ['#644ad4', '#9634ba', '#cc477b', '#f5894b', '#f8db4d'];
-export const FITNESS_GRADIENT = `linear-gradient(to top in srgb, ${FITNESS_STOPS.join(', ')})`;
+export const FITNESS_GRADIENT = `linear-gradient(var(--attractor-fitness-ramp-direction, to top) in srgb, ${FITNESS_STOPS.join(', ')})`;
 export const FITNESS_COLORS = Array.from({ length: 65 }, (_, index) => {
   const position = (index / 64) * (FITNESS_STOPS.length - 1);
   const stop = Math.min(FITNESS_STOPS.length - 2, Math.floor(position));

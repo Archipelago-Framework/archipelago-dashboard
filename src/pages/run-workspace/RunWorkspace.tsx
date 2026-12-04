@@ -13,6 +13,7 @@ import ConvergenceTab from './convergence/ConvergenceTab.tsx';
 import DetailsTab from './details/DetailsTab.tsx';
 import DivergenceTab from './divergence/DivergenceTab.tsx';
 import Header from './Header.tsx';
+import LonTab from './lon/LonTab.tsx';
 import MigrationTab from './migration/MigrationTab.tsx';
 import type { Camera } from './network/camera.ts';
 import NetworkTab from './network/NetworkTab.tsx';
@@ -54,7 +55,7 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
   return (
     <>
       <Header run={data} tab={tab} />
-      <div className="page run-page">
+      <div className={`page run-page${tab === 'lon' ? ' lon-workspace-page' : ''}`}>
         {data.status === 'failed' && data.error && (
           <div className="run-banner run-banner-critical">
             <Icon name="alert" size={18} />
@@ -74,6 +75,7 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
             onToggleStagnationMarkers={() => setShowStagnationMarkers((show) => !show)}
           />
         )}
+        {tab === 'lon' && <LonTab run={data} result={result} />}
         {tab === 'migration' && <MigrationTab run={data} result={result} />}
         {tab === 'divergence' && <DivergenceTab run={data} result={result} />}
         {tab === 'attribution' && <AttributionTab run={data} result={result} />}

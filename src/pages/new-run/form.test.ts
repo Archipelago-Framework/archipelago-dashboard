@@ -25,6 +25,18 @@ describe('toNewRun', () => {
     expect(run.run_settings).toEqual({ ...PRESETS.presets[0]!.defaults });
   });
 
+  it('keeps the saved reference schedule when rerunning with blank overrides', () => {
+    const source = makeRun('saved').clustering;
+    const clustering = clusteringSettings({ ...source, reference_sampling: { schedule_version: 'v1', seed: 481, perturbations_per_trial: 1 } });
+    expect(toNewRun(formFor(0, { clustering })).clustering.reference_sampling).toEqual({
+      schedule_version: 'v1',
+      starts: null,
+      trials_per_start: null,
+      seed: 481,
+      perturbations_per_trial: 1,
+    });
+  });
+
   it("sends the preset's migration settings when migration is off, whatever was typed", () => {
     const form = withText(formFor(0, { migration: false, topology: 'torus' }), { 'migration.interval': 'abc', 'migration.num_migrants': '' });
 

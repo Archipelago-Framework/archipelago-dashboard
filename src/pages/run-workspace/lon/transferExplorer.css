@@ -1,0 +1,474 @@
+.lon-transfer-explorer {
+  --transfer-grid: #292c31;
+  --transfer-quiet: #a4a8b0;
+  --transfer-stage: #101114;
+  --transfer-amber: #e1aa78;
+  container: transfers / inline-size;
+  scroll-margin-top: 205px;
+  padding: 0;
+}
+.lon-transfer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.lon-transfer-header h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.lon-transfer-header p {
+  margin: 3px 0 0;
+  color: var(--transfer-quiet);
+  font-size: 12px;
+}
+.lon-transfer-mode {
+  flex: none;
+}
+.lon-transfer-mode button {
+  min-inline-size: 66px;
+}
+.lon-transfer-main {
+  min-width: 0;
+  padding: 18px 24px 21px;
+}
+.lon-transfer-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 26px;
+  margin-bottom: 12px;
+}
+.lon-transfer-chart-head h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lon-transfer-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--transfer-quiet);
+  font-size: 12px;
+  cursor: pointer;
+}
+.lon-transfer-toggle input {
+  margin: 0;
+  accent-color: #e4e4e4;
+}
+.lon-transfer-stage {
+  border: 1px solid var(--transfer-grid);
+  border-radius: 8px;
+  background: var(--transfer-stage);
+}
+.lon-transfer-plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 12px;
+}
+.lon-transfer-axis line {
+  stroke: var(--transfer-grid);
+}
+.lon-transfer-axis text {
+  fill: var(--transfer-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.lon-transfer-axis .lon-transfer-axis-title {
+  fill: var(--ink);
+  font-weight: 580;
+}
+.lon-transfer-losses {
+  fill: #ffffff05;
+}
+.lon-transfer-axis .lon-transfer-zero line {
+  stroke: #555a62;
+}
+.lon-transfer-axis .lon-transfer-diagonal {
+  stroke: #858a92;
+  stroke-dasharray: 3 5;
+}
+.lon-transfer-axis .lon-transfer-diagonal-label {
+  font-size: 11px;
+}
+.lon-transfer-lane rect {
+  fill: #ffffff03;
+  pointer-events: none;
+}
+.lon-transfer-lane line {
+  stroke: #393b40;
+}
+.lon-transfer-lane text {
+  fill: #d2d4d9;
+}
+.lon-transfer-guide,
+.lon-transfer-guide line {
+  stroke: #c6c8cf;
+  stroke-dasharray: 2 5;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.lon-transfer-selection-ring {
+  stroke: #ededed;
+  stroke-width: 1.5px;
+  pointer-events: none;
+}
+.lon-transfer-mark {
+  cursor: pointer;
+  outline: none;
+}
+.lon-transfer-hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 13px;
+  pointer-events: all;
+}
+.lon-transfer-hit:is(circle) {
+  stroke-width: 4px;
+}
+.lon-transfer-pulse {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.76;
+}
+.lon-transfer-timeline .lon-transfer-pulse {
+  opacity: 0.6;
+}
+.lon-transfer-dot {
+  stroke: currentColor;
+  stroke-width: 1px;
+  paint-order: stroke fill;
+}
+.lon-transfer-mark[data-outcome='absorbed']:not([data-active='true'], :hover, :focus-visible) {
+  opacity: 0.65;
+}
+.lon-transfer-mark:is(:hover, :focus-visible, [data-active='true']) .lon-transfer-dot {
+  stroke: #fff;
+  stroke-width: 2.6px;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+.lon-transfer-mark:is(:hover, :focus-visible, [data-active='true']) .lon-transfer-pulse {
+  opacity: 1;
+  stroke-width: 2.5px;
+}
+.lon-transfer-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  color: #c2c5cb;
+  font-size: 11px;
+}
+.lon-transfer-key span,
+.lon-transfer-outcome {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.lon-transfer-key i,
+.lon-transfer-outcome i {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  align-self: center;
+}
+.lon-transfer-note {
+  margin: 10px 0 0;
+  max-width: 76ch;
+  color: var(--transfer-quiet);
+  font-size: 12px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.lon-transfer-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  scroll-margin-top: 205px;
+  border-top: 1px solid var(--border);
+}
+.lon-transfer-browser {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 0 0;
+}
+.lon-transfer-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-block-size: 24px;
+  margin: 0 16px 12px;
+}
+.lon-transfer-list-head h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lon-transfer-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lon-transfer-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 10px;
+  width: 100%;
+  padding: 7px 16px;
+  border-top: 1px solid var(--border);
+  text-align: start;
+}
+.lon-transfer-row strong {
+  font-size: 13px;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.lon-transfer-row:hover {
+  background: var(--hover);
+}
+.lon-transfer-row[aria-selected='true'] {
+  background: var(--surface-3);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.lon-transfer-row:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: -2px;
+}
+.lon-transfer-row .lon-transfer-row-outcome {
+  color: var(--transfer-quiet);
+  font-size: 11px;
+}
+.lon-transfer-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+.lon-transfer-pages span {
+  color: var(--transfer-quiet);
+  font: 11px/1.5 var(--mono);
+}
+.lon-transfer-pages button {
+  padding: 4px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface-3);
+  font-size: 11px;
+}
+.lon-transfer-pages button:hover:not(:disabled) {
+  background: #272727;
+}
+.lon-transfer-pages button:disabled {
+  opacity: 0.5;
+}
+.lon-transfer-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-inline-start: 1px solid var(--border);
+  border-end-end-radius: 9px;
+  padding: 15px 16px 14px;
+  background: #0e0e0f;
+}
+.lon-transfer-related {
+  display: grid;
+  gap: 5px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--transfer-quiet);
+  font-size: 12px;
+}
+.lon-transfer-related > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lon-transfer-related button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--ink);
+  text-align: start;
+}
+.lon-transfer-related button:is(:hover, [aria-pressed='true']) {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+.lon-transfer-inspector {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+.lon-transfer-inspector-head {
+  display: grid;
+  gap: 4px;
+}
+.lon-transfer-meta {
+  color: var(--transfer-quiet);
+  font: 11px/1.5 var(--mono);
+}
+.lon-transfer-inspector-head strong {
+  font-size: 16px;
+  font-weight: 625;
+  letter-spacing: -0.025em;
+}
+.lon-transfer-inspector-head small,
+.lon-transfer-baseline {
+  font-size: 11px;
+  color: var(--transfer-quiet);
+}
+.lon-transfer-outcome {
+  font-size: 12px;
+}
+.lon-transfer-outcome i {
+  background: currentColor;
+}
+.lon-transfer-elevation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.lon-transfer-elevation-plot {
+  position: relative;
+  flex: 1;
+  min-block-size: 144px;
+}
+.lon-transfer-elevation-plot svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lon-transfer-elevation .lon-transfer-scores {
+  gap: 0;
+}
+.lon-transfer-elevation-grid {
+  stroke: var(--transfer-grid);
+}
+.lon-transfer-elevation-stem {
+  stroke: #585d66;
+  stroke-dasharray: 1 3;
+}
+.lon-transfer-elevation-path {
+  stroke-dasharray: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lon-transfer-elevation-path {
+    animation: lon-transfer-trace 260ms ease-out;
+  }
+}
+@keyframes lon-transfer-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.lon-transfer-scores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  margin: 0;
+}
+.lon-transfer-deltas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+.lon-transfer-scores dt {
+  font-size: 11px;
+  color: var(--transfer-quiet);
+}
+.lon-transfer-scores dd {
+  margin: 3px 0 0;
+  font: 12px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+.lon-transfer-graph-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--transfer-amber);
+  font-size: 12px;
+}
+.lon-transfer-graph-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lon-transfer-empty {
+  padding: 3px 0;
+  color: var(--transfer-quiet);
+  font-size: 12px;
+  text-wrap: pretty;
+}
+.lon-transfer-empty p {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+@container transfers (max-width: 630px) {
+  .lon-transfer-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lon-transfer-side {
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+    border-end-start-radius: 9px;
+  }
+}
+@container transfers (max-width: 610px) {
+  .lon-transfer-header,
+  .lon-transfer-side {
+    padding: 14px;
+  }
+  .lon-transfer-main {
+    padding: 13px 14px 15px;
+  }
+  .lon-transfer-list-head {
+    margin-inline: 14px;
+  }
+  .lon-transfer-row {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 540px) {
+  .lon-transfer-explorer,
+  .lon-transfer-review {
+    scroll-margin-top: 254px;
+  }
+}
+@container transfers (max-width: 285px) {
+  .lon-transfer-header,
+  .lon-transfer-chart-head {
+    flex-wrap: wrap;
+  }
+}

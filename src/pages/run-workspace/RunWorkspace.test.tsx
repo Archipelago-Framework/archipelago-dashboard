@@ -31,6 +31,7 @@ describe('RunWorkspace loading', () => {
     expect(document.querySelector('h1')!.textContent).toBe('name-run-1');
     expect(link('Network').nextElementSibling).toBe(link('Attractors'));
     expect(screen.queryByRole('heading', { name: 'Attractors' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Local optima network' })).toBeNull();
 
     fireEvent.click(link('Details'));
     await settle();
@@ -44,6 +45,17 @@ describe('RunWorkspace loading', () => {
     expect(link('Attractors').getAttribute('aria-current')).toBe('page');
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
     expect(screen.getByText('Attractor analysis was not recorded')).toBeTruthy();
+  });
+
+  it('shows an empty LON state when the saved result has no LON analysis', async () => {
+    const fetchMock = await openApp('/runs/legacy/lon', {
+      'GET /runs/legacy': () => ({ body: makeRun('legacy') }),
+      'GET /runs/legacy/result': () => ({ body: makeResult() }),
+    });
+
+    expect(screen.getByText('LON evidence is unavailable for this result')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open rerun settings' })).toBeTruthy();
+    expect(requests(fetchMock, 'GET', '/runs/legacy/result')).toBe(1);
   });
 
   it('prepares Attractors offscreen and keeps the same plot when switching tabs', async () => {

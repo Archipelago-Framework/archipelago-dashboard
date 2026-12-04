@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 // A run page's tabs in display order; the first is where a run opens.
-export const RUN_TABS = ['overview', 'network', 'attractors', 'migration', 'convergence', 'divergence', 'attribution', 'details'] as const;
+export const RUN_TABS = ['overview', 'network', 'attractors', 'lon', 'migration', 'convergence', 'divergence', 'attribution', 'details'] as const;
 
 export type RunTab = (typeof RUN_TABS)[number];
 
@@ -9,6 +9,7 @@ export const RUN_TAB_LABELS: Record<RunTab, string> = {
   overview: 'Overview',
   network: 'Network',
   attractors: 'Attractors',
+  lon: 'LON analysis',
   migration: 'Migration',
   convergence: 'Convergence',
   divergence: 'Divergence',
@@ -22,6 +23,7 @@ export const runsHref = '/runs';
 export const newRunHref = '/runs/new';
 export const rerunHref = (id: string) => `${newRunHref}?${new URLSearchParams({ from: id })}`;
 export const runHref = (id: string, tab?: RunTab) => `/runs/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
+export const clusterHref = (id: string, cluster: number) => `${runHref(id, 'network')}?cluster=${cluster}`;
 
 const isRunTab = (value: string | undefined): value is RunTab => RUN_TABS.includes(value as RunTab);
 

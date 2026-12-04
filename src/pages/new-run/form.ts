@@ -2,7 +2,17 @@ import { adjectives, animals, colors, uniqueNamesGenerator } from 'unique-names-
 
 import { NAME_MAX } from '@/api/runs.ts';
 import { CLUSTERING_STAGES, numberFormat, type ClusteringStage } from '@/format.ts';
-import type { AttractorSettings, Clustering, NewRun, OverrideSpec, Preset, Presets, RunSettings } from '@/types.ts';
+import type {
+  AttractorSettings,
+  Clustering,
+  NewRun,
+  OverrideSpec,
+  Preset,
+  Presets,
+  ReferenceSamplingSettings,
+  RunSettings,
+  TSPReferenceSettings,
+} from '@/types.ts';
 
 const STAGE_TEXT: Record<ClusteringStage, string> = {
   lsh: 'Hashes genomes into buckets of near-duplicates. Fast first pass.',
@@ -22,6 +32,9 @@ export type ClusterForm = Record<ClusteringStage, boolean> & {
   detail: number;
   text: Record<AdvancedKey, string>;
   attractors: Record<AttractorKey, string>;
+  tspReference: Record<keyof TSPReferenceSettings, string>;
+  referenceSampling: Record<Exclude<keyof ReferenceSamplingSettings, 'schedule_version'>, string>;
+  referenceScheduleVersion?: string;
 };
 
 export type Form = {
@@ -95,6 +108,57 @@ export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; h
 
 const DEFAULT_ATTRACTORS = { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
 
+const REFERENCE_SEARCH_DEFAULTS = { seed: 481, perturbations_per_trial: 1 };
+const TSP_REFERENCE_DEFAULTS: TSPReferenceSettings = {
+  random_starts: 24,
+  nearest_neighbor_starts: 24,
+  trials_per_start: 48,
+  ...REFERENCE_SEARCH_DEFAULTS,
+};
+
+const REFERENCE_SEARCH_FIELDS = {
+  seed: { label: 'Reference seed', rule: { int: true, min: 0, max: 2 ** 32 - 1 } },
+  perturbations_per_trial: { label: 'Perturbations per trial', rule: { int: true, min: 1, max: 4 } },
+};
+
+export const TSP_REFERENCE_FIELDS = {
+  random_starts: { label: 'Random starts', rule: { int: true, min: 0, max: 128 } },
+  nearest_neighbor_starts: { label: 'Nearest-neighbor starts', rule: { int: true, min: 0, max: 128 } },
+  trials_per_start: { label: 'Trials per start', rule: { int: true, min: 1, max: 128 } },
+  ...REFERENCE_SEARCH_FIELDS,
+} satisfies Record<keyof TSPReferenceSettings, { label: string; rule: Rule }>;
+
+export const REFERENCE_SAMPLING_FIELDS = {
+  starts: { label: 'Starting solutions', rule: { int: true, min: 1, max: 128, optional: true } },
+  trials_per_start: { label: 'Trials per start', rule: { int: true, min: 1, max: 512, optional: true } },
+  ...REFERENCE_SEARCH_FIELDS,
+} satisfies Record<keyof ClusterForm['referenceSampling'], { label: string; rule: Rule }>;
+
+const referenceBenchmarks = ['tsp', 'shifted_rotated', 'ackley', 'schwefel', 'sphere', 'knapsack', 'nguyen7', 'yacht'] as const;
+export type ReferenceBenchmark = (typeof referenceBenchmarks)[number];
+export function supportsReference(benchmark: string): benchmark is ReferenceBenchmark {
+  return referenceBenchmarks.some((supported) => supported === benchmark);
+}
+
+function tspReferenceForm(settings = TSP_REFERENCE_DEFAULTS): ClusterForm['tspReference'] {
+  return {
+    random_starts: String(settings.random_starts),
+    nearest_neighbor_starts: String(settings.nearest_neighbor_starts),
+    trials_per_start: String(settings.trials_per_start),
+    seed: String(settings.seed),
+    perturbations_per_trial: String(settings.perturbations_per_trial ?? REFERENCE_SEARCH_DEFAULTS.perturbations_per_trial),
+  };
+}
+
+function referenceSamplingForm(settings: ReferenceSamplingSettings = REFERENCE_SEARCH_DEFAULTS): ClusterForm['referenceSampling'] {
+  return {
+    starts: settings.starts == null ? '' : String(settings.starts),
+    trials_per_start: settings.trials_per_start == null ? '' : String(settings.trials_per_start),
+    seed: String(settings.seed),
+    perturbations_per_trial: String(settings.perturbations_per_trial ?? REFERENCE_SEARCH_DEFAULTS.perturbations_per_trial),
+  };
+}
+
 function attractorForm(settings = DEFAULT_ATTRACTORS): ClusterForm['attractors'] {
   return {
     min_stall_evaluations: String(settings.min_stall_evaluations),
@@ -109,6 +173,8 @@ export const DEFAULT_CLUSTERING: ClusterForm = {
   denstream: true,
   detail: 1,
   attractors: attractorForm(),
+  tspReference: tspReferenceForm(),
+  referenceSampling: referenceSamplingForm(),
   text: {
     lsh_hashes: '6',
     birch_threshold: '',
@@ -174,13 +240,32 @@ export function presetSettings(
   };
 }
 
-export function clusteringSettings({ lsh, birch, denstream, detail, attractors, ...settings }: Clustering): ClusterForm {
+export function clusteringSettings({
+  lsh,
+  birch,
+  denstream,
+  detail,
+  attractors,
+  tsp_reference,
+  reference_sampling,
+  ...settings
+}: Clustering): ClusterForm {
   const text = { ...DEFAULT_CLUSTERING.text };
   for (const { key } of ADVANCED) {
     const value = settings[key];
     if (value !== undefined) text[key] = value === null ? '' : String(value);
   }
-  return { lsh, birch, denstream, detail, text, attractors: attractorForm(attractors) };
+  return {
+    lsh,
+    birch,
+    denstream,
+    detail,
+    text,
+    attractors: attractorForm(attractors),
+    tspReference: tspReferenceForm(tsp_reference),
+    referenceSampling: referenceSamplingForm(reference_sampling),
+    referenceScheduleVersion: reference_sampling?.schedule_version ?? 'v1',
+  };
 }
 
 export function validate(form: Form, overrides: Presets['overrides']): Record<string, string> {
@@ -217,6 +302,22 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   for (const field of ADVANCED)
     if (!field.stage || clustering[field.stage]) flag(`clustering.${field.key}`, numberError(clustering.text[field.key], field.rule));
   for (const { key, rule } of ATTRACTOR_FIELDS) flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
+  if (form.preset.benchmark === 'tsp') {
+    const reference = clustering.tspReference;
+    for (const key of Object.keys(TSP_REFERENCE_FIELDS) as (keyof TSPReferenceSettings)[])
+      flag(`tsp_reference.${key}`, numberError(reference[key], TSP_REFERENCE_FIELDS[key].rule));
+    if (
+      reference.random_starts.trim() &&
+      reference.nearest_neighbor_starts.trim() &&
+      Number(reference.random_starts) === 0 &&
+      Number(reference.nearest_neighbor_starts) === 0
+    )
+      flag('tsp_reference.random_starts', 'Set at least one starting tour');
+  } else if (supportsReference(form.preset.benchmark)) {
+    for (const key of Object.keys(REFERENCE_SAMPLING_FIELDS) as (keyof ClusterForm['referenceSampling'])[]) {
+      flag(`reference_sampling.${key}`, numberError(clustering.referenceSampling[key], REFERENCE_SAMPLING_FIELDS[key].rule));
+    }
+  }
 
   return errors;
 }
@@ -225,6 +326,14 @@ export function toNewRun(form: Form): NewRun {
   const numberOf = (key: SettingKey) => Number(form.text[key]);
   const defaults = form.migrationDefaults;
   const clustering = form.clustering;
+  const reference = clustering.tspReference;
+  const sampling = clustering.referenceSampling;
+  const customSampling =
+    clustering.referenceScheduleVersion !== undefined ||
+    sampling.starts.trim() ||
+    sampling.trials_per_start.trim() ||
+    Number(sampling.seed) !== REFERENCE_SEARCH_DEFAULTS.seed ||
+    Number(sampling.perturbations_per_trial) !== REFERENCE_SEARCH_DEFAULTS.perturbations_per_trial;
 
   const run_settings: RunSettings = {
     num_islands: form.islands,
@@ -262,6 +371,26 @@ export function toNewRun(form: Form): NewRun {
         min_stall_evaluations: Number(clustering.attractors.min_stall_evaluations),
         coordinate_epsilon: Number(clustering.attractors.coordinate_epsilon),
       },
+      ...(form.preset.benchmark === 'tsp' && {
+        tsp_reference: {
+          random_starts: Number(reference.random_starts),
+          nearest_neighbor_starts: Number(reference.nearest_neighbor_starts),
+          trials_per_start: Number(reference.trials_per_start),
+          seed: Number(reference.seed),
+          perturbations_per_trial: Number(reference.perturbations_per_trial),
+        },
+      }),
+      ...(form.preset.benchmark !== 'tsp' &&
+        supportsReference(form.preset.benchmark) &&
+        customSampling && {
+          reference_sampling: {
+            ...(clustering.referenceScheduleVersion !== undefined && { schedule_version: clustering.referenceScheduleVersion }),
+            starts: sampling.starts.trim() ? Number(sampling.starts) : null,
+            trials_per_start: sampling.trials_per_start.trim() ? Number(sampling.trials_per_start) : null,
+            seed: Number(sampling.seed),
+            perturbations_per_trial: Number(sampling.perturbations_per_trial),
+          },
+        }),
     },
   };
 }

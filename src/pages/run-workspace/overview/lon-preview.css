@@ -1,0 +1,43 @@
+.overview-lon-plots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  gap: 1px;
+  background: var(--border);
+  flex: 1;
+}
+
+.overview-lon-plot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.overview-lon-plot h4 {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.overview-lon-plot .lon-stage {
+  --stage-height: clamp(265px, 40vh, 400px);
+  flex: 1 0 auto;
+}
+
+.overview-lon-fallback {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  pointer-events: none;
+}
+
+@media (max-width: 680px) {
+  .overview-lon-plot .lon-stage {
+    --stage-height: 220px;
+  }
+}

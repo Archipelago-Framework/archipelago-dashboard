@@ -15,6 +15,7 @@ import {
   populationOf,
   presetSettings,
   randomName,
+  supportsReference,
   toNewRun,
   validate,
   type AdvancedKey,
@@ -28,6 +29,7 @@ import ClusteringSection from './sections/ClusteringSection.tsx';
 import MigrationSection from './sections/MigrationSection.tsx';
 import ModeSection from './sections/ModeSection.tsx';
 import ProblemSection from './sections/ProblemSection.tsx';
+import ReferenceLonSection from './sections/ReferenceLonSection.tsx';
 import SearchSection from './sections/SearchSection.tsx';
 import type { StartPhase } from './summary/StartButton.tsx';
 import Summary from './summary/Summary.tsx';
@@ -42,7 +44,20 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
   }));
   const [submit, setSubmit] = useState<{ phase: StartPhase; error: string; runId: string; tab?: RunTab }>({ phase: 'idle', error: '', runId: '' });
 
-  const patch = (change: Partial<Form>) => setForm((prev) => ({ ...prev, ...change }));
+  const patch = (change: Partial<Form>) =>
+    setForm((prev) => {
+      if (!change.preset || change.preset.preset === prev.preset.preset) return { ...prev, ...change };
+      return {
+        ...prev,
+        ...change,
+        clustering: {
+          ...prev.clustering,
+          tspReference: DEFAULT_CLUSTERING.tspReference,
+          referenceSampling: DEFAULT_CLUSTERING.referenceSampling,
+          referenceScheduleVersion: undefined,
+        },
+      };
+    });
   const setText = (key: SettingKey) => (value: string) => setForm((prev) => ({ ...prev, text: { ...prev.text, [key]: value } }));
 
   // Both schedule values stay at least 1; the interval may not pass the target generations, and the migrants
@@ -66,6 +81,7 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
     setForm((prev) => ({ ...prev, clustering: { ...prev.clustering, attractors: update(prev.clustering.attractors) } }));
 
   const errors = validate(form, presets.overrides);
+  const benchmark = form.preset.benchmark;
 
   const start = async () => {
     setSubmit({ phase: 'busy', error: '', runId: '' });
@@ -99,6 +115,24 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
         <MigrationSection form={form} errors={errors} overrides={presets.overrides} patch={patch} setText={setText} step={step} />
         <ClusteringSection clustering={form.clustering} errors={errors} patchCluster={patchCluster} setClusterText={setClusterText} />
         <AttractorsSection attractors={form.clustering.attractors} errors={errors} onChange={updateAttractors} />
+        {supportsReference(benchmark) && (
+          <ReferenceLonSection
+            key={benchmark}
+            benchmark={benchmark}
+            tspSettings={form.clustering.tspReference}
+            samplingSettings={form.clustering.referenceSampling}
+            errors={errors}
+            onTspChange={(key, value) =>
+              setForm((prev) => ({ ...prev, clustering: { ...prev.clustering, tspReference: { ...prev.clustering.tspReference, [key]: value } } }))
+            }
+            onSamplingChange={(key, value) =>
+              setForm((prev) => ({
+                ...prev,
+                clustering: { ...prev.clustering, referenceSampling: { ...prev.clustering.referenceSampling, [key]: value } },
+              }))
+            }
+          />
+        )}
         <ModeSection stream={form.stream} setStream={(stream) => patch({ stream })} />
       </div>
       <Summary form={form} errors={errors} submit={submit} patch={patch} onLaunch={start} />
