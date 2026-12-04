@@ -26,7 +26,7 @@ function HeightPanel({ settings, change }: { settings: Settings; change: Change 
   );
 }
 
-function ToolButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+export function ToolButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
   return (
     <button className="network-tool" aria-label={label} title={label} onClick={onClick}>
       <Icon name={icon} size={16} />
