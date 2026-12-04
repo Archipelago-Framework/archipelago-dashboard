@@ -49,6 +49,7 @@ function Network({
   const [menu, setMenu] = useState<Menu | null>(null);
   const [progress, setProgress] = useState(1);
   const [fullScreen, setFullScreen] = useState(false);
+  const [zoom, setZoom] = useState<number | null>(null);
   const [supported, setSupported] = useState(true);
   const [tour, setTour] = useState<TourState | null>(null);
 
@@ -69,6 +70,7 @@ function Network({
         onHover: (node, x, y) => hover.set(node >= 0 ? { node, x, y } : null),
         onSelect: (node) => selectNode(node),
         onTour: setTour,
+        onZoom: setZoom,
       },
       cameraRef.current ?? undefined
     );
@@ -164,6 +166,8 @@ function Network({
               onReset={() => renderer.current?.resetView()}
               onSave={save}
               onFullScreen={() => void toggleFullScreen()}
+              zoom={zoom}
+              onZoom={(factor) => renderer.current?.zoomBy(factor)}
             />
             <HeightScale height={settings.height} />
             <Legend scene={scene} settings={settings} change={change} onFocusIsland={setFocusIsland} menu={menu} setMenu={setMenu} />

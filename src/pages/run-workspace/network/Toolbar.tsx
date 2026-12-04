@@ -82,6 +82,8 @@ export default function Toolbar({
   onReset,
   onSave,
   onFullScreen,
+  zoom,
+  onZoom,
 }: {
   settings: Settings;
   change: Change;
@@ -91,6 +93,9 @@ export default function Toolbar({
   onReset: () => void;
   onSave: () => void;
   onFullScreen: () => void;
+  // Null until the network is drawn.
+  zoom: number | null;
+  onZoom: (factor: number) => void;
 }) {
   return (
     <div className="network-toolbar">
@@ -120,21 +125,37 @@ export default function Toolbar({
         <span className="network-group-label">Group by island</span>
       </button>
       <NodeSize value={settings.nodeSize} onChange={(nodeSize) => change({ nodeSize })} />
-      <div className="network-tools network-glass">
-        <ToolButton icon="reset" label="Reset the view (R)" onClick={onReset} />
-        <ToolButton icon="download" label="Save an image of this view" onClick={onSave} />
-        <ToolButton icon={fullScreen ? 'shrink' : 'expand'} label={fullScreen ? 'Leave full screen (F)' : 'Full screen (F)'} onClick={onFullScreen} />
-        <MenuButton
-          open={menu === 'help'}
-          onOpen={() => setMenu('help')}
-          onClose={() => setMenu(null)}
-          label="About search network and controls"
-          className="network-help"
-          align="end"
-          button={<Icon name="help" size={16} />}
-        >
-          <HelpPanel />
-        </MenuButton>
+      {/* Zoom and the view tools go together, so on a narrow stage they wrap to the next line as one. */}
+      <div className="network-view-controls">
+        {zoom !== null && (
+          <div className="network-glass network-zoom-group" role="group" aria-label="Zoom">
+            <ToolButton icon="minus" label="Zoom out" onClick={() => onZoom(0.8)} />
+            <span className="network-zoom-level" title="Zoom, against the view a reset frames">
+              {zoom}%
+            </span>
+            <ToolButton icon="plus" label="Zoom in" onClick={() => onZoom(1.25)} />
+          </div>
+        )}
+        <div className="network-tools network-glass">
+          <ToolButton icon="reset" label="Reset the view (R)" onClick={onReset} />
+          <ToolButton icon="download" label="Save an image of this view" onClick={onSave} />
+          <ToolButton
+            icon={fullScreen ? 'shrink' : 'expand'}
+            label={fullScreen ? 'Leave full screen (F)' : 'Full screen (F)'}
+            onClick={onFullScreen}
+          />
+          <MenuButton
+            open={menu === 'help'}
+            onOpen={() => setMenu('help')}
+            onClose={() => setMenu(null)}
+            label="About search network and controls"
+            className="network-help"
+            align="end"
+            button={<Icon name="help" size={16} />}
+          >
+            <HelpPanel />
+          </MenuButton>
+        </div>
       </div>
     </div>
   );

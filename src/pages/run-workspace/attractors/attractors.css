@@ -68,10 +68,6 @@
   margin-left: 4px;
 }
 
-.attractor-view-tools .network-tool:first-child {
-  font-size: 18px;
-}
-
 .attractor-view-tools .network-tool:disabled {
   opacity: 0.38;
   background: transparent;

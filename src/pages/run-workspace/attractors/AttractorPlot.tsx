@@ -161,28 +161,35 @@ export default function AttractorPlot({
       <div className="network-toolbar attractor-toolbar">
         <FitnessScaleControl value={settings.colourScale} onChange={(colourScale) => change({ colourScale })} />
         <NodeSize value={settings.nodeSize} resetValue={DEFAULT_NODE_SIZE} onChange={(nodeSize) => change({ nodeSize })} />
-        <div className="network-tools network-glass attractor-view-tools" role="group" aria-label="Plot controls">
-          <button
-            className="network-tool"
-            aria-label="Zoom out"
-            title="Zoom out (−)"
-            disabled={!hasLocations || camera.scale <= MIN_ZOOM}
-            onClick={() => zoomBy(1 / ZOOM_STEP)}
-          >
-            −
-          </button>
-          <button
-            className="network-tool"
-            aria-label="Zoom in"
-            title="Zoom in (+)"
-            disabled={!hasLocations || camera.scale >= MAX_ZOOM}
-            onClick={() => zoomBy(ZOOM_STEP)}
-          >
-            <Icon name="plus" size={16} />
-          </button>
-          <button className="network-tool" aria-label="Reset view" title="Reset view (R)" disabled={!hasLocations} onClick={resetView}>
-            <Icon name="reset" size={16} />
-          </button>
+        <div className="network-view-controls attractor-view-tools">
+          <div className="network-glass network-zoom-group" role="group" aria-label="Zoom">
+            <button
+              className="network-tool"
+              aria-label="Zoom out"
+              title="Zoom out (−)"
+              disabled={!hasLocations || camera.scale <= MIN_ZOOM}
+              onClick={() => zoomBy(1 / ZOOM_STEP)}
+            >
+              <Icon name="minus" size={16} />
+            </button>
+            <span className="network-zoom-level" title="Zoom, against the view a reset frames">
+              {Math.round(camera.scale * 100)}%
+            </span>
+            <button
+              className="network-tool"
+              aria-label="Zoom in"
+              title="Zoom in (+)"
+              disabled={!hasLocations || camera.scale >= MAX_ZOOM}
+              onClick={() => zoomBy(ZOOM_STEP)}
+            >
+              <Icon name="plus" size={16} />
+            </button>
+          </div>
+          <div className="network-tools network-glass" role="group" aria-label="Plot controls">
+            <button className="network-tool" aria-label="Reset view" title="Reset view (R)" disabled={!hasLocations} onClick={resetView}>
+              <Icon name="reset" size={16} />
+            </button>
+          </div>
         </div>
       </div>
       <div className="attractor-chart">
