@@ -57,6 +57,7 @@ export type OverlayFrame = {
   at: (node: number) => readonly [number, number] | null;
   // How far a cluster's core has grown past its unscaled size, so its markers sit that much further out.
   grow: (node: number) => number;
+  radius: (node: number) => number;
   // While the best solutions tour runs: the best it is at (-1 between bests), which of them it is, and how far its card
   // has faded in.
   tour: { node: number; step: number; steps: number; alpha: number } | null;
@@ -66,6 +67,7 @@ export type OverlayFrame = {
   // Island names outside each patch while the layout is grouped, faded in with `labelAlpha`.
   islandLabels: IslandLabel[];
   labelAlpha: number;
+  directedPaths?: Map<number, Path2D>;
 };
 
 // Island best rings, the run best's diamond and tag, the selection and hover brackets, and island names when grouped.
@@ -73,10 +75,98 @@ export type OverlayFrame = {
 export function drawOverlay(
   ctx: CanvasRenderingContext2D,
   dpr: number,
-  { scene, view, width, height, at, grow, tour, focus, hover, islandLabels, labelAlpha }: OverlayFrame
+  { scene, view, width, height, at, grow, radius, tour, focus, hover, islandLabels, labelAlpha, directedPaths }: OverlayFrame
 ) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  if (scene.directed && view.directedFocus) {
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.fillRect(0, 0, width, height);
+  }
+  if (scene.directed && view.layers.paths) {
+    const { a, b, weight } = scene.edges;
+    const muted = scene.directed.edgeStyle === 'muted';
+    const density = Math.min(1, Math.sqrt(330 / Math.max(1, a.length)));
+    const head = muted ? 3.2 + 1.6 * density : 4 + 3 * density;
+    for (let i = 0; i < a.length; i++) {
+      if (weight[i]! < view.minTraversals) continue;
+      const from = at(a[i]!);
+      const to = at(b[i]!);
+      if (!from || !to) continue;
+      const dx = to[0] - from[0];
+      const dy = to[1] - from[1];
+      const distance = Math.hypot(dx, dy);
+      const clearance = radius(b[i]!) + 2;
+      const start = radius(a[i]!) + 1;
+      const color = scene.directed.edgeColours[i];
+      const arc = color !== undefined && distance < clearance + start + 12;
+      const length = arc ? head : Math.min(head, (distance - clearance - start) * (muted ? 0.78 : 0.55));
+      if (length < (muted ? 1.9 : 2.5)) continue;
+      const ux = distance ? dx / distance : 1;
+      const uy = distance ? dy / distance : 0;
+      const x = arc ? to[0] + clearance * (0.8 * ux - 0.6 * uy) : to[0] - ux * clearance;
+      const y = arc ? to[1] + clearance * (0.8 * uy + 0.6 * ux) : to[1] - uy * clearance;
+      const wing = length * 0.44;
+      let arrowX = ux;
+      let arrowY = uy;
+      const strokeWidth = 0.66 + 0.24 * density + 0.17 * Math.log2(weight[i]!);
+      ctx.lineWidth = color ? Math.max(1.55, strokeWidth + 0.65) : Math.min(muted ? 1 : 1.5, strokeWidth);
+      // Long foreground strokes can obscure unrelated nodes in a dense fitness view.
+      const alpha = muted ? (0.12 + 0.32 * density) * Math.max(0.42, Math.min(1, 70 / distance)) : density;
+      const spotlight = view.directedFocus?.includes(i) ?? false;
+      const emphasis = view.directedFocus && !spotlight ? 0.65 : 1;
+      ctx.globalAlpha = (color ? 0.08 : alpha) * emphasis;
+      if (spotlight) ctx.lineWidth += 1.4;
+      ctx.strokeStyle = color ?? (muted ? '#9bacc6' : 'rgba(155, 172, 198, 0.64)');
+      const selectable = view.selectableEdges?.has(i) ?? false;
+      const path = selectable ? new Path2D() : ctx;
+      ctx.beginPath();
+      if (arc) {
+        // Lift the link clear of both node cores when their projected positions overlap.
+        const lift = Math.max(start, clearance) + 23;
+        const controlX = (from[0] + to[0]) / 2 - uy * lift;
+        const controlY = (from[1] + to[1]) / 2 + ux * lift;
+        path.moveTo(from[0] - start * (0.8 * ux + 0.6 * uy), from[1] + start * (0.6 * ux - 0.8 * uy));
+        path.quadraticCurveTo(controlX, controlY, x, y);
+        const tangent = Math.hypot(x - controlX, y - controlY);
+        arrowX = (x - controlX) / tangent;
+        arrowY = (y - controlY) / tangent;
+      } else {
+        path.moveTo(from[0] + ux * start, from[1] + uy * start);
+        path.lineTo(x, y);
+      }
+      const interactivePath = selectable ? (path as Path2D) : null;
+      if (interactivePath) directedPaths?.set(i, interactivePath);
+      const stroke = () => (interactivePath ? ctx.stroke(interactivePath) : ctx.stroke());
+      if (color) {
+        ctx.lineWidth += 3;
+        stroke();
+        ctx.lineWidth -= 3;
+        ctx.globalAlpha = (spotlight ? 1 : 0.72) * emphasis;
+      }
+      stroke();
+      ctx.globalAlpha = (color ? (spotlight ? 1 : 0.62) : muted ? 0.18 + density * 0.36 : Math.min(1, density * 1.12)) * emphasis;
+      ctx.fillStyle = color ?? '#b8c7dd';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - arrowX * length + arrowY * wing, y - arrowY * length - arrowX * wing);
+      ctx.lineTo(x - arrowX * length - arrowY * wing, y - arrowY * length + arrowX * wing);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  for (const { node, color } of view.rings ?? []) {
+    const p = at(node);
+    if (!p) continue;
+    ctx.lineWidth = 1.75;
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], Math.max(5.5, radius(node) + 3.5), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   // At a best on the tour, the other bests' marks step back so the one being shown stands out.
   const toured = tour && tour.node >= 0 ? tour.node : -1;
   const recede = (node: number) => (toured >= 0 && node !== toured ? 0.3 : 1);
