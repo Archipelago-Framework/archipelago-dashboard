@@ -1,9 +1,9 @@
 import Icon from '@/components/Icon.tsx';
 import { fitness, humanise, numberFormat } from '@/format.ts';
 import { maxOf } from '@/math.ts';
+import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import type { AttractorAnalysis } from '@/types.ts';
 
-import { IslandSwatch } from '../shared.tsx';
 import { locationLabel, type PlotScope } from './plot.ts';
 
 function Episode({ episode }: { episode: AttractorAnalysis['episodes'][number] }) {

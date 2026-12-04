@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { fitness, numberFormat } from '@/format.ts';
+import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import { reducedMotion } from '@/style.ts';
 import type { AttractorAnalysis } from '@/types.ts';
 
-import { IslandSwatch } from '../shared.tsx';
 import { locationLabel, type PlotScope } from './plot.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 

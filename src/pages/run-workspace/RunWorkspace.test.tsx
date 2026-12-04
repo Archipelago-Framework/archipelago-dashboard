@@ -28,87 +28,36 @@ describe('RunWorkspace loading', () => {
     expect(window.location.pathname).toBe('/runs/run-1');
     expect(requests(fetchMock, 'GET', '/runs/run-1')).toBe(0);
     expect(document.querySelector('h1')!.textContent).toBe('name-run-1');
-    expect(link('Network').nextElementSibling).toBe(link('Attractors'));
-    expect(screen.queryByRole('heading', { name: 'Attractors' })).toBeNull();
 
     fireEvent.click(link('Details'));
     await settle();
     fireEvent.click(link('Convergence'));
     await settle();
-    expect(screen.getByText('Run best')).toBeTruthy();
-    fireEvent.click(link('Attractors'));
-    await settle();
 
-    expect(window.location.pathname).toBe('/runs/run-1/attractors');
-    expect(link('Attractors').getAttribute('aria-current')).toBe('page');
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
-    expect(screen.getByText('No attractor analysis for this run')).toBeTruthy();
+    expect(screen.getByText('Run best')).toBeTruthy();
   });
 
-  it('prepares Attractors offscreen and keeps the same plot when switching tabs', async () => {
-    let finishResult!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      finishResult = resolve;
+  it('opens the location clicked in the overview preview on the Attractors tab', async () => {
+    await openApp('/runs/run-1', {
+      'GET /runs/run-1': () => ({ body: makeRun('run-1') }),
+      'GET /runs/run-1/result': () => ({ body: resultWithAttractors(makeAttractors()) }),
     });
-    const fetchMock = await openFromList(
-      await openApp('/runs', {
-        'GET /runs/run-1/result': async () => {
-          await pending;
-          return { body: resultWithAttractors(makeAttractors()) };
-        },
-      })
-    );
-    fireEvent.click(link('Attractors'));
-    expect(screen.getByLabelText('Loading the result').querySelector('.page-spinner')).toBeTruthy();
-    fireEvent.click(link('Overview'));
-    await act(async () => finishResult());
     await settle();
 
-    const marks = document.querySelector<SVGSVGElement>('.attractor-marks')!;
-    expect(marks).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Attractor analysis' })).toBeNull();
-
     const preview = screen.getByRole('group', { name: 'Attractor network preview' });
-    const card = preview.closest('section')!;
-    expect(preview.querySelectorAll('.attractor-dot')).toHaveLength(2);
-    expect(preview.querySelectorAll('.attractor-edge')).toHaveLength(1);
-    expect(card.nextElementSibling?.querySelector('h3')?.textContent).toBe('Diversity');
-    expect(within(card).getByText('3 stalls · 2 locations · 2 final')).toBeTruthy();
-
-    fireEvent.click(within(card).getByRole('link', { name: 'Attractors' }));
-    expect(screen.getByRole('region', { name: 'Attractor analysis' }).contains(marks)).toBe(true);
-    expect(screen.queryByLabelText('Loading the result')).toBeNull();
-    fireEvent.click(button('Zoom in'));
-    const transitions = screen.getByRole('button', { name: 'Transitions' });
-    fireEvent.click(transitions);
-    const zoom = marks.style.transform;
-    expect(zoom).toContain('scale(1.3)');
-
-    fireEvent.click(link('Overview'));
-    expect(screen.queryByRole('region', { name: 'Attractor analysis' })).toBeNull();
-    fireEvent.click(link('Attractors'));
-
-    expect(screen.getByRole('region', { name: 'Attractor analysis' }).contains(marks)).toBe(true);
-    expect(marks.style.transform).toBe(zoom);
-    expect(screen.getByRole('button', { name: 'Transitions' })).toBe(transitions);
-    expect(transitions.getAttribute('aria-pressed')).toBe('false');
-    expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Island 0' }));
-    fireEvent.click(link('Overview'));
-    const plot = screen.getByRole('group', { name: 'Attractor network preview' });
+    expect(within(preview.closest('section')!).getByText('3 stalls · 2 locations · 2 final')).toBeTruthy();
+    // The preview only takes the wheel once clicked, so scrolling past it still scrolls the page.
     const wheel = () => new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 });
-    expect(fireEvent(plot, wheel())).toBe(true);
-    fireEvent.pointerDown(plot);
-    expect(fireEvent(plot, wheel())).toBe(false);
-    expect(plot.querySelector('svg')?.style.transform).not.toContain('scale(1)');
-    fireEvent.click(screen.getByRole('button', { name: 'Reset attractor preview' }));
-    expect(plot.querySelector('svg')?.style.transform).toContain('scale(1)');
+    expect(fireEvent(preview, wheel())).toBe(true);
+    fireEvent.pointerDown(preview);
+    expect(fireEvent(preview, wheel())).toBe(false);
 
-    fireEvent.click(within(plot).getByRole('button', { name: /^Location #1/ }));
-    expect(window.location.search).toBe('?location=attractor-node-1');
+    fireEvent.click(within(preview).getByRole('button', { name: /^Location #1/ }));
+    await settle();
+
+    expect(window.location.pathname + window.location.search).toBe('/runs/run-1/attractors?location=attractor-node-1');
     expect(screen.getByRole('heading', { name: 'Location #1' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Island 0' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('shows the reason when the overview has no qualifying attractor stalls', async () => {

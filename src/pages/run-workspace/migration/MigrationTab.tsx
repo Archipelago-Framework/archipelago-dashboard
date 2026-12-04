@@ -5,7 +5,7 @@ import Link from '@/components/Link.tsx';
 import { fitness, numberFormat, TOPOLOGIES } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, routeKey, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
-import { runHref } from '@/route.ts';
+import { locationHref } from '@/route.ts';
 import type { Run, RunResult } from '@/types.ts';
 
 import { arrivalsOf, comparison } from './migration.ts';
@@ -202,7 +202,7 @@ function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResul
   // Each cluster opens in the Network tab, selected and centred.
   const cluster = (id: number, best: number | null) => (
     <>
-      <Link className="cluster-link" href={`${runHref(runId, 'network')}?cluster=${id}`} title="Show this cluster in the network">
+      <Link className="cluster-link" href={locationHref(runId, 'network', id)} title="Show this cluster in the network">
         #{id}
       </Link>{' '}
       <span className="muted">· {fitness(best)}</span>

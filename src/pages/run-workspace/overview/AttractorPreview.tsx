@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { numberFormat } from '@/format.ts';
-import { navigate, runHref } from '@/route.ts';
+import AttractorEmptyState from '@/pages/run-workspace/attractors/AttractorEmptyState.tsx';
+import AttractorMarks, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorMarks.tsx';
+import { DEFAULT_NODE_SIZE, edgeLanes, fitnessBounds, fitnessScale, fitPlot, nodeRadius, scopeOf } from '@/pages/run-workspace/attractors/plot.ts';
+import { useAttractorCamera } from '@/pages/run-workspace/attractors/useAttractorCamera.ts';
+import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import { locationHref, navigate } from '@/route.ts';
 import type { AttractorAnalysis } from '@/types.ts';
 
-import AttractorEmptyState from '../attractors/AttractorEmptyState.tsx';
-import AttractorMarks, { FitnessLegend } from '../attractors/AttractorMarks.tsx';
-import { DEFAULT_NODE_SIZE, edgeLanes, fitnessBounds, fitnessScale, fitPlot, nodeRadius, scopeOf } from '../attractors/plot.ts';
-import { useAttractorCamera } from '../attractors/useAttractorCamera.ts';
-import { useSize } from '../charts/LineChart.tsx';
 import OverviewCard from './OverviewCard.tsx';
 import { plural } from './overview.ts';
 
@@ -30,7 +30,7 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
     const radius = nodeRadius(analysis.nodes);
     return (count: number) => radius(count) * DEFAULT_NODE_SIZE;
   }, [analysis.nodes]);
-  const openLocation = useCallback((location: string) => navigate(`${runHref(runId, 'attractors')}?${new URLSearchParams({ location })}`), [runId]);
+  const openLocation = useCallback((location: string) => navigate(locationHref(runId, 'attractors', location)), [runId]);
 
   return (
     <div

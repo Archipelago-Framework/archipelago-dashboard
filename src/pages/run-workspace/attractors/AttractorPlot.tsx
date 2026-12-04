@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { fitness } from '@/format.ts';
+import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import NodeSize from '@/pages/run-workspace/network/NodeSize.tsx';
 import type { AttractorAnalysis } from '@/types.ts';
 
-import { niceTicks, useSize } from '../charts/LineChart.tsx';
-import NodeSize from '../network/NodeSize.tsx';
 import AttractorMarks, { FitnessLegend } from './AttractorMarks.tsx';
 import { FitnessScaleControl, PlotLayers, type Appearance } from './DisplayOptions.tsx';
 import { FinalStallAnnotation, useStallTourCamera, type StallTour } from './FinalStallTour.tsx';
@@ -13,7 +13,7 @@ import { DEFAULT_NODE_SIZE, edgeLanes, fitnessBounds, fitnessScale, fitPlot, nod
 
 import { MAX_ZOOM, MIN_ZOOM, useAttractorCamera, ZOOM_STEP, type AttractorCamera } from './useAttractorCamera.ts';
 
-import '../network/legend.css';
+import '@/pages/run-workspace/network/legend.css';
 
 const ORIGINAL_MARGIN = { left: 66, right: 22, top: 16, bottom: 46 };
 const PROJECTED_MARGIN = { left: 16, right: 16, top: 16, bottom: 16 };

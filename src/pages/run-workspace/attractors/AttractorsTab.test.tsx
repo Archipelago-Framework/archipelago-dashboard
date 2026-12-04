@@ -40,7 +40,7 @@ const islandStalls = () => within(screen.getByRole('list', { name: 'Island stall
 
 describe('AttractorsTab', () => {
   it.each([
-    ['running', 'Available when the run finishes.'],
+    ['running', 'The run is in progress'],
     ['failed', 'The run failed'],
     ['cancelled', 'The run was cancelled'],
   ] as const)('shows the %s state without fetching a completed result', async (status, message) => {

@@ -1,4 +1,4 @@
-import { Activity, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { isNotFound } from '@/api/client.ts';
 import { useRun, useRunResult } from '@/api/queries.ts';
@@ -29,7 +29,7 @@ const FAILED_IN: Record<NonNullable<Run['error']>['phase'], string> = {
   internal: 'The run failed inside the backend',
 };
 
-export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
+export default function RunWorkspace({ id, tab, location }: { id: string; tab: RunTab; location: string | null }) {
   const run = useRun(id);
   const result = useRunResult(id, run.data?.status === 'done');
   const [showStagnationMarkers, setShowStagnationMarkers] = useState(false);
@@ -48,9 +48,6 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
     );
 
   const data = run.data;
-  const attractors = result.data?.explainability.attractors;
-  const showAttractors = tab === 'attractors';
-  const requestedLocation = showAttractors ? new URLSearchParams(window.location.search).get('location') : null;
   return (
     <>
       <Header run={data} tab={tab} />
@@ -64,8 +61,17 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
         )}
         {tab === 'overview' && <OverviewTab run={data} result={result} />}
         {tab === 'network' && (
-          <NetworkTab run={data} result={result} settings={networkSettings} onSettingsChange={setNetworkSettings} cameraRef={networkCameraRef} />
+          <NetworkTab
+            run={data}
+            result={result}
+            location={location}
+            settings={networkSettings}
+            onSettingsChange={setNetworkSettings}
+            cameraRef={networkCameraRef}
+          />
         )}
+        {/* Keyed by location, so a link to another location opens it afresh. */}
+        {tab === 'attractors' && <AttractorsTab key={location} run={data} result={result} location={location} />}
         {tab === 'convergence' && (
           <ConvergenceTab
             run={data}
@@ -78,11 +84,6 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
         {tab === 'divergence' && <DivergenceTab run={data} result={result} />}
         {tab === 'attribution' && <AttributionTab run={data} result={result} />}
         {tab === 'details' && <DetailsTab run={data} result={result} />}
-        {(showAttractors || (attractors?.status === 'ready' && attractors.nodes.length > 0)) && (
-          <Activity mode={showAttractors ? 'visible' : 'hidden'}>
-            <AttractorsTab run={data} result={result} requestedLocation={requestedLocation} />
-          </Activity>
-        )}
       </div>
     </>
   );

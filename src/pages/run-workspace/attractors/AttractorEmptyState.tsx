@@ -1,7 +1,6 @@
 import { numberFormat } from '@/format.ts';
+import { EmptyState } from '@/pages/run-workspace/shared.tsx';
 import type { AttractorSettings } from '@/types.ts';
-
-import { EmptyState } from '../shared.tsx';
 
 export function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
   return (

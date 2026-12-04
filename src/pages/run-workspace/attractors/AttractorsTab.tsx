@@ -1,18 +1,18 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { numberFormat } from '@/format.ts';
+import TourControls from '@/pages/run-workspace/network/TourControls.tsx';
+import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import type { AttractorAnalysis, Run } from '@/types.ts';
 
-import TourControls from '../network/TourControls.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
 import AttractorEmptyState, { AttractorSettingsList } from './AttractorEmptyState.tsx';
 import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
 import { scopeOf } from './plot.ts';
 
-import '../network/network.css';
-import '../network/inspector.css';
+import '@/pages/run-workspace/network/inspector.css';
+import '@/pages/run-workspace/network/network.css';
 import './attractors.css';
 
 function StallOverview({
@@ -79,24 +79,12 @@ function StallOverview({
   );
 }
 
-function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalysis; requestedLocation: string | null }) {
+function Attractors({ analysis, initialLocation }: { analysis: AttractorAnalysis; initialLocation: string | null }) {
   const [islands, setIslands] = useState(() => new Set(analysis.coverage.included_islands));
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState(() => (analysis.nodes.some((node) => node.id === initialLocation) ? initialLocation : null));
   const [playback, setPlayback] = useState<TourPlayback | null>(null);
-  const [previousLocation, setPreviousLocation] = useState<string | null>(null);
   const tourSession = useRef(0);
   const stopTour = useCallback(() => setPlayback(null), []);
-
-  // The plot stays mounted behind Overview, so a preview link can select a different location.
-  if (requestedLocation !== previousLocation) {
-    setPreviousLocation(requestedLocation);
-    if (requestedLocation && analysis.nodes.some((node) => node.id === requestedLocation)) {
-      const contributing = analysis.node_usage.filter(({ node_id }) => node_id === requestedLocation).map(({ island_id }) => island_id);
-      if (!contributing.some((island) => islands.has(island))) setIslands(new Set([...islands, ...contributing]));
-      setSelected(requestedLocation);
-      setPlayback(null);
-    }
-  }
 
   const scope = useMemo(() => scopeOf(analysis, islands), [analysis, islands]);
   const stops = useMemo(() => finalStallStops(analysis, scope, islands), [analysis, scope, islands]);
@@ -149,8 +137,8 @@ function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalys
   );
 }
 
-export default function AttractorsTab({ run, result, requestedLocation }: { run: Run; result: ResultQuery; requestedLocation: string | null }) {
-  if (!result.data) return <NoResult run={run} result={result} waitingMessage="Available when the run finishes." />;
+export default function AttractorsTab({ run, result, location }: { run: Run; result: ResultQuery; location: string | null }) {
+  if (!result.data) return <NoResult run={run} result={result} />;
 
   const { attractors } = result.data.explainability;
   if (attractors.status === 'unavailable')
@@ -162,5 +150,5 @@ export default function AttractorsTab({ run, result, requestedLocation }: { run:
 
   if (attractors.summary.episode_count === 0) return <AttractorEmptyState settings={attractors.settings} />;
 
-  return <Attractors analysis={attractors} requestedLocation={requestedLocation} />;
+  return <Attractors analysis={attractors} initialLocation={location} />;
 }

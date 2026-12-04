@@ -19,6 +19,7 @@ import Timeline, { RetryCountdown } from './Timeline.tsx';
 import Toolbar, { HeightScale } from './Toolbar.tsx';
 
 type ViewProps = {
+  location: string | null;
   settings: Settings;
   onSettingsChange: Dispatch<SetStateAction<Settings>>;
   cameraRef: RefObject<Camera | null>;
@@ -29,6 +30,7 @@ function Network({
   graph,
   result,
   live,
+  location,
   settings,
   onSettingsChange,
   cameraRef,
@@ -39,9 +41,9 @@ function Network({
   const routes = result?.migration_routes ?? live?.routes;
   const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
-  const [selectedId, setSelectedId] = useState<number | null>(() => {
-    const asked = new URLSearchParams(window.location.search).get('cluster');
-    return asked !== null && graph.nodes.id.includes(Number(asked)) ? Number(asked) : null;
+  const [selectedId, setSelectedId] = useState(() => {
+    const linked = location ? Number(location) : NaN;
+    return graph.nodes.id.includes(linked) ? linked : null;
   });
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -92,7 +94,7 @@ function Network({
     wasLive.current = live !== null;
   }, [live]);
 
-  // A cluster asked for in the address (from the Migration tab's links) is flown to once the network is drawn.
+  // A linked cluster is flown to once the network is drawn.
   const askedFor = useRef(selectedId);
   useEffect(() => {
     if (askedFor.current === null) return;
