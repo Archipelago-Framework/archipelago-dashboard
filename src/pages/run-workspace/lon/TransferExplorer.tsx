@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { islandColor } from '@/colors.ts';
-import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import Segmented from '@/components/Segmented.tsx';
+import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import type { LonPoint } from '@/types.ts';
 
 import { displayScore, number } from './analysis.ts';
@@ -9,6 +10,11 @@ import { TRANSFER_OUTCOMES, type TransferRecord } from './transferRecords.ts';
 import './transferExplorer.css';
 
 const defaultWidth = 680;
+const axisNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3, notation: 'compact' });
+
+function axisScore(value: number) {
+  return value !== 0 && Math.abs(value) < 0.0001 ? value.toExponential(1) : axisNumber.format(value);
+}
 const outcomeKey = {
   basin: 'Better leader basin',
   projection: 'Better projected basin',
@@ -175,6 +181,170 @@ function Timeline({ records, selected, onSelect, width, islands, maxGeneration }
 }
 
 type PlotProps = { records: TransferRecord[]; selected?: TransferRecord; onSelect: Select; width: number };
+
+// Apply the same increasing transform to both axes so the equal-gain line
+// remains straight and still separates gains above and below the arrival score.
+function phaseAxis(values: number[], start: number, end: number, expand: boolean, spacing: number) {
+  const min = values.reduce((bound, value) => Math.min(bound, value), 0);
+  const max = values.reduce((bound, value) => Math.max(bound, value), 0);
+  const transform = (value: number) => (expand ? Math.sign(value) * Math.sqrt(Math.abs(value)) : value);
+  const inverse = (value: number) => (expand ? Math.sign(value) * value ** 2 : value);
+  const low = transform(min);
+  const high = transform(max);
+  const position = (value: number) => (low === high ? (start + end) / 2 : start + (end - start) * ((transform(value) - low) / (high - low)));
+  const ticks = [0];
+  const count = Math.max(2, Math.floor(Math.abs(end - start) / spacing));
+  const candidates = niceTicks(low, high, count)
+    .filter((tick) => tick >= low && tick <= high)
+    .map(inverse);
+  for (const value of [min, max, ...candidates]) {
+    if (ticks.every((tick) => Math.abs(position(tick) - position(value)) >= spacing && axisScore(tick) !== axisScore(value))) ticks.push(value);
+  }
+  return { min, max, position, ticks };
+}
+
+function Physics({ records, selected, onSelect, width, expand }: PlotProps & { expand: boolean }) {
+  const compact = width < 480;
+  const left = compact ? 59 : 82;
+  const right = width - 26;
+  const top = 37;
+  const bottom = width >= 760 ? 285 : 235;
+  const comparable = records.filter((record) => record.arrivalAdvantage != null && record.descendantGain != null);
+  const missing = records.filter((record) => record.arrivalAdvantage == null || record.descendantGain == null);
+  const missingIndexById = new Map(missing.map((record, index) => [record.id, index]));
+  const horizontal = phaseAxis(
+    comparable.map((record) => record.arrivalAdvantage!),
+    left,
+    right,
+    expand,
+    compact ? 53 : 78
+  );
+  const vertical = phaseAxis(
+    comparable.map((record) => record.descendantGain!),
+    bottom,
+    top,
+    expand,
+    34
+  );
+  const x = horizontal.position;
+  const y = vertical.position;
+  const diagonalStart = Math.max(horizontal.min, vertical.min);
+  const diagonalEnd = Math.min(horizontal.max, vertical.max);
+  const columns = Math.max(1, Math.floor((right - left) / 18));
+  const shelfSize = missing.length ? 29 + Math.ceil(missing.length / columns) * 15 : 0;
+  const active = selected?.id ?? records[0]?.id;
+  const keyboard = usePlotKeyboard(records, selected, onSelect);
+  const focus = selected?.arrivalAdvantage != null && selected.descendantGain != null ? selected : undefined;
+  return (
+    <svg
+      className="lon-transfer-plot lon-transfer-physics"
+      viewBox={'0 0 ' + width + ' ' + (bottom + 49 + shelfSize)}
+      aria-label="Transfer Physics phase plot"
+      onKeyDown={keyboard}
+    >
+      <g className="lon-transfer-axis">
+        {comparable.length > 0 ? (
+          <>
+            <text className="lon-transfer-axis-title" x={left} y="20">
+              Descendant fitness gain
+            </text>
+            {vertical.min < 0 && <rect className="lon-transfer-losses" x={left} y={y(0)} width={right - left} height={bottom - y(0)} />}
+            {horizontal.ticks.map((tick) => (
+              <g key={tick} className={tick === 0 ? 'lon-transfer-zero' : undefined}>
+                <line x1={x(tick)} x2={x(tick)} y1={top} y2={bottom} />
+                <text x={x(tick)} y={bottom + 17} textAnchor="middle">
+                  {axisScore(tick)}
+                </text>
+              </g>
+            ))}
+            {vertical.ticks.map((tick) => (
+              <g key={tick} className={tick === 0 ? 'lon-transfer-zero' : undefined}>
+                <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} />
+                <text x={left - 9} y={y(tick) + 4} textAnchor="end">
+                  {axisScore(tick)}
+                </text>
+              </g>
+            ))}
+            {diagonalStart < diagonalEnd && (
+              <>
+                <line className="lon-transfer-diagonal" x1={x(diagonalStart)} x2={x(diagonalEnd)} y1={y(diagonalStart)} y2={y(diagonalEnd)} />
+                <text className="lon-transfer-diagonal-label" x={right} y="20" textAnchor="end">
+                  {compact ? 'y = x' : 'Equal arrival and descendant gains'}
+                </text>
+              </>
+            )}
+            {!compact && (
+              <>
+                <text x={left} y={bottom + 37}>
+                  Worse migrant
+                </text>
+                <text x={right} y={bottom + 37} textAnchor="end">
+                  Better migrant
+                </text>
+              </>
+            )}
+            <text className="lon-transfer-axis-title" x={(left + right) / 2} y={bottom + 37} textAnchor="middle">
+              Arrival advantage
+            </text>
+          </>
+        ) : (
+          <text x={left} y="79">
+            No comparable fitness scores.
+          </text>
+        )}
+        {missing.length > 0 && (
+          <>
+            <line x1="16" x2={width - 16} y1={bottom + 45} y2={bottom + 45} />
+            <text x={left} y={bottom + 62}>
+              Missing scores · {number.format(missing.length)} {missing.length === 1 ? 'transfer' : 'transfers'}
+            </text>
+          </>
+        )}
+      </g>
+      {focus?.arrivalAdvantage != null && focus.descendantGain != null && (
+        <g className="lon-transfer-guide">
+          <line x1={x(focus.arrivalAdvantage)} x2={x(focus.arrivalAdvantage)} y1={y(focus.descendantGain)} y2={bottom} />
+          <line x1={left} x2={x(focus.arrivalAdvantage)} y1={y(focus.descendantGain)} y2={y(focus.descendantGain)} />
+        </g>
+      )}
+      {records.map((record) => {
+        const missingIndex = missingIndexById.get(record.id) ?? -1;
+        const px = missingIndex >= 0 ? left + ((right - left) * (missingIndex % columns)) / columns : x(record.arrivalAdvantage!);
+        const py = missingIndex >= 0 ? bottom + 75 + Math.floor(missingIndex / columns) * 15 : y(record.descendantGain!);
+        const tooltip =
+          missingIndex >= 0
+            ? eventLabel(record) + ' · Missing scores'
+            : eventLabel(record) +
+              '\nArrival advantage ' +
+              signedScore(record.arrivalAdvantage) +
+              ' · Descendant gain ' +
+              signedScore(record.descendantGain);
+        return (
+          <Mark
+            key={record.id}
+            record={record}
+            active={selected?.id === record.id}
+            tabStop={active === record.id}
+            onSelect={onSelect}
+            tooltip={tooltip}
+          >
+            <circle className="lon-transfer-hit" cx={px} cy={py} r="8" />
+            <circle className="lon-transfer-dot" cx={px} cy={py} r={missingIndex >= 0 ? 2.4 : 3.2} fill="currentColor" />
+          </Mark>
+        );
+      })}
+      {focus?.arrivalAdvantage != null && focus.descendantGain != null && (
+        <circle
+          className="lon-transfer-selection-ring"
+          cx={x(focus.arrivalAdvantage)}
+          cy={y(focus.descendantGain)}
+          r="5.1"
+          fill={TRANSFER_OUTCOMES[focus.outcome].color}
+        />
+      )}
+    </svg>
+  );
+}
 
 function signedScore(score: number | null) {
   const label = displayScore(score === 0 ? 0 : score);
@@ -405,13 +575,16 @@ export default function TransferExplorer({
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
+  const [mode, setMode] = useState<'timeline' | 'physics'>('timeline');
   const [showAbsorbed, setShowAbsorbed] = useState(true);
+  const [expand, setExpand] = useState(true);
   const [browsedPage, setBrowsedPage] = useState<number | null>(null);
   function select(id: string) {
     setBrowsedPage(null);
     onSelect(id);
   }
-  const visible = showAbsorbed ? records : records.filter((record) => record.outcome !== 'absorbed' || record.id === selected?.id);
+  const visible =
+    mode === 'physics' || showAbsorbed ? records : records.filter((record) => record.outcome !== 'absorbed' || record.id === selected?.id);
   const plot = { records: visible, selected, onSelect: select, width };
   const linkedTransfers = sharedIds && sharedIds.length > 1 ? records.filter((record) => sharedIds.includes(record.id)) : [];
   const showGraph = selected?.links.length || selected?.copy?.arrival.basin || selected?.copy?.follow_up?.basin;
@@ -422,17 +595,34 @@ export default function TransferExplorer({
           <h3>Transfer explorer</h3>
           <p>{number.format(records.length)} transfers</p>
         </div>
+        <Segmented
+          className="lon-transfer-mode"
+          label="Transfer view"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { key: 'timeline', label: 'Timeline' },
+            { key: 'physics', label: 'Physics' },
+          ]}
+        />
       </header>
       <div className="lon-transfer-main">
         <div className="lon-transfer-chart-head">
-          <h4>Transfers by generation</h4>
-          <label className="lon-transfer-toggle">
-            <input type="checkbox" checked={showAbsorbed} onChange={(event) => setShowAbsorbed(event.currentTarget.checked)} />
-            Show absorbed
-          </label>
+          <h4>{mode === 'timeline' ? 'Transfers by generation' : 'Arrival advantage vs. descendant gain'}</h4>
+          {mode === 'timeline' ? (
+            <label className="lon-transfer-toggle">
+              <input type="checkbox" checked={showAbsorbed} onChange={(event) => setShowAbsorbed(event.currentTarget.checked)} />
+              Show absorbed
+            </label>
+          ) : (
+            <label className="lon-transfer-toggle">
+              <input type="checkbox" checked={expand} onChange={(event) => setExpand(event.currentTarget.checked)} />
+              Expand near zero
+            </label>
+          )}
         </div>
         <div className="lon-transfer-stage" ref={plotRef}>
-          <Timeline {...plot} islands={islands} maxGeneration={maxGeneration} />
+          {mode === 'timeline' ? <Timeline {...plot} islands={islands} maxGeneration={maxGeneration} /> : <Physics {...plot} expand={expand} />}
         </div>
         <div className="lon-transfer-key" aria-label="Transfer outcome colors">
           {Object.entries(TRANSFER_OUTCOMES)
@@ -444,6 +634,12 @@ export default function TransferExplorer({
               </span>
             ))}
         </div>
+        {mode === 'physics' && (
+          <p className="lon-transfer-note">
+            Each dot shows one copy per transfer. Positive values beat the receiver’s baseline. Above the diagonal, the descendant beat the arrival.
+            {expand && ' Both axes use a signed square-root scale to spread values near zero.'}
+          </p>
+        )}
       </div>
       <section
         className="lon-transfer-review"
