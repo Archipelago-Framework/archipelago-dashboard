@@ -155,6 +155,8 @@ function LandscapePanel({
               height={height}
               label={title}
               fitnessDomain={fitnessDomain}
+              transferFocus={transferFocus}
+              interactiveEdges={interactiveEdges}
               onMigrationSelect={onMigrationSelect}
             />
           ) : (
@@ -227,8 +229,9 @@ function LandscapePanel({
 function Study({ run, result, evidence }: { run: Run; result: RunResult; evidence: LonAnalysis }) {
   const [height, setHeight] = useState<LonHeight>('fitness');
   const [componentChoice, setComponentChoice] = useState<string | null>(null);
+  const graphSection = useRef<HTMLElement>(null);
   const transferSection = useRef<HTMLElement>(null);
-  const [selection, setSelection] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string; edge?: string } | null>(null);
   const { reference, island, trajectory } = evidence;
   const maximising = result.run.maximising;
   const transfers = useMemo(() => transferRecords(evidence, maximising), [evidence, maximising]);
@@ -236,7 +239,48 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
     const lastCheckpoint = trajectory?.checkpoints.reduce((latest, { generation }) => Math.max(latest, generation), 0) ?? 0;
     return transfers.reduce((latest, { generation }) => Math.max(latest, generation), lastCheckpoint);
   }, [trajectory, transfers]);
-  const transfer = transfers.find((item) => item.id === selection);
+  const byEdge = useMemo(() => {
+    const mapped = new Map<string, string[]>();
+    for (const transfer of transfers) {
+      for (const link of transfer.links) {
+        const matches = mapped.get(link.key) ?? [];
+        matches.push(transfer.id);
+        mapped.set(link.key, matches);
+      }
+    }
+    return mapped;
+  }, [transfers]);
+  const interactiveEdges = useMemo(() => new Set(byEdge.keys()), [byEdge]);
+  const transfer = transfers.find((item) => item.id === selection?.id);
+  const chosenLinks = transfer?.links.filter((link) => selection?.edge == null || selection.edge === link.key) ?? [];
+  const transferFocus = transfer
+    ? {
+        edgeKeys: chosenLinks.map((link) => link.key),
+        basins: chosenLinks.length
+          ? [...new Set(chosenLinks.flatMap((link) => [link.from, link.to]))]
+          : [
+              ...new Set(
+                [transfer.copy?.before?.basin, transfer.copy?.arrival.basin, transfer.copy?.follow_up?.basin].filter((id): id is string => id != null)
+              ),
+            ],
+      }
+    : undefined;
+  function focusGraph() {
+    graphSection.current?.focus({ preventScroll: true });
+    graphSection.current?.scrollIntoView?.({ block: 'start' });
+  }
+  function selectTransfer(id: string) {
+    setSelection({ id, edge: selection?.edge && byEdge.get(selection.edge)?.includes(id) ? selection.edge : undefined });
+    setComponentChoice(null);
+  }
+  function selectMigration(pair: string) {
+    const candidates = byEdge.get(pair);
+    if (!candidates?.length) return;
+    const id = selection && candidates.includes(selection.id) ? selection.id : candidates[0]!;
+    setSelection({ id, edge: pair });
+    transferSection.current?.focus({ preventScroll: true });
+    transferSection.current?.scrollIntoView?.({ block: 'start' });
+  }
   const operator = trajectory ? undefined : island?.operator;
   const graph = trajectory ?? operator;
   const components = useMemo(() => basinComponents(graph), [graph]);
@@ -251,7 +295,7 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
 
   return (
     <div className="lon-page">
-      <section className="lon-network" aria-label="Landscape graphs" tabIndex={-1}>
+      <section className="lon-network" ref={graphSection} aria-label="Landscape graphs" tabIndex={-1}>
         <div className="lon-comparison-head">
           <Segmented
             label="LON dimensions"
@@ -262,6 +306,11 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
             ]}
             onChange={setHeight}
           />
+          {transfer && (
+            <button type="button" className="button" onClick={() => setSelection(null)}>
+              Clear highlighted basins
+            </button>
+          )}
         </div>
         {components.length > 1 && (
           <div className="lon-component-picker">
@@ -300,6 +349,9 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
             trajectory={trajectory}
             alignment={evidence.comparison?.alignment}
             sharedBasins={sharedBasins}
+            transferFocus={transferFocus}
+            interactiveEdges={interactiveEdges}
+            onMigrationSelect={selectMigration}
             run={run}
             empty="Island LON is unavailable for this saved run"
             emptyAction={
@@ -321,7 +373,9 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
           sectionRef={transferSection}
           records={transfers}
           selected={transfer}
-          onSelect={setSelection}
+          sharedIds={selection?.edge ? byEdge.get(selection.edge) : undefined}
+          onSelect={selectTransfer}
+          onShowGraph={focusGraph}
           maxGeneration={maxGeneration}
           islands={trajectory?.expected_islands ?? result.run.islands}
           maximising={maximising}

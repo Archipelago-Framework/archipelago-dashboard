@@ -557,7 +557,7 @@ export default function TransferExplorer({
   selected?: TransferRecord;
   sharedIds?: string[];
   onSelect: Select;
-  onShowGraph?: () => void;
+  onShowGraph: () => void;
   maxGeneration: number;
   islands: number[];
   maximising: boolean;
