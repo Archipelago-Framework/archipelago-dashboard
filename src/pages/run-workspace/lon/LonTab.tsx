@@ -8,7 +8,8 @@ import type { IslandLon, LonAlignment, LonAnalysis, LonComparison, LonNetwork, O
 
 import { EmptyState, NoResult, type ResultQuery } from '../shared.tsx';
 import { displayScore, number, targetStatus } from './analysis.ts';
-import LonGraph, { type LonHeight, type TransferFocus } from './LonGraph.tsx';
+import LonGraph, { LonGraphToolbar, type LonHeight, type TransferFocus } from './LonGraph.tsx';
+import LonGraphHelp from './LonGraphHelp.tsx';
 import { basinComponents, componentView } from './components.ts';
 import MigrationEvidence from './MigrationEvidence.tsx';
 import TransferExplorer from './TransferExplorer.tsx';
@@ -105,6 +106,9 @@ function LandscapePanel({
   onMigrationSelect?: (pair: string) => void;
 }) {
   const discovery = operator?.sampling?.discovery;
+  const help = (
+    <LonGraphHelp title={title} mode={trajectory?.mode ?? (operator ? 'operator' : undefined)} selectableMigration={!!interactiveEdges?.size} />
+  );
   return (
     <article className="lon-panel" aria-label={title}>
       <header className="lon-panel-head">
@@ -158,9 +162,11 @@ function LandscapePanel({
               transferFocus={transferFocus}
               interactiveEdges={interactiveEdges}
               onMigrationSelect={onMigrationSelect}
+              help={help}
             />
           ) : (
             <div className="lon-panel-empty">
+              <LonGraphToolbar>{help}</LonGraphToolbar>
               <EmptyState
                 icon="islands"
                 title={
@@ -217,6 +223,7 @@ function LandscapePanel({
         </>
       ) : (
         <div className="lon-panel-empty">
+          <LonGraphToolbar>{help}</LonGraphToolbar>
           <EmptyState icon="islands" title={empty}>
             {emptyAction}
           </EmptyState>
