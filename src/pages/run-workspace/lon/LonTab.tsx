@@ -7,11 +7,58 @@ import { clusterHref, rerunHref, runHref } from '@/route.ts';
 import type { IslandLon, LonAlignment, LonAnalysis, LonComparison, LonNetwork, OperatorLon, Run, RunResult, TrajectoryLon } from '@/types.ts';
 
 import { EmptyState, NoResult, type ResultQuery } from '../shared.tsx';
-import { number } from './analysis.ts';
+import { displayScore, number, targetStatus } from './analysis.ts';
 import LonGraph, { type LonHeight, type TransferFocus } from './LonGraph.tsx';
 import { basinComponents, componentView } from './components.ts';
 import '../network/network.css';
 import './lon.css';
+
+function Counts({ evidence, runId }: { evidence: LonAnalysis; runId: string }) {
+  const { target, best_fitness, best_cluster, local_optima, local_checked, local_evaluations } = evidence;
+  const bestScore = displayScore(best_fitness);
+  const cards = [
+    {
+      title: 'Best score recorded',
+      value:
+        best_fitness !== null && best_cluster !== null ? (
+          <Link
+            className="lon-cluster-link"
+            href={clusterHref(runId, best_cluster)}
+            title={`View in Network · cluster ${best_cluster}`}
+            aria-label={`${bestScore} · View in Network, cluster ${best_cluster}`}
+          >
+            {bestScore}
+          </Link>
+        ) : (
+          bestScore
+        ),
+      subtitle: best_fitness === null ? 'No score was recorded for this run.' : 'Best logged score, including migrant arrivals.',
+    },
+    {
+      title: 'Known global optimum',
+      value: target === null ? 'Unknown' : displayScore(target),
+      subtitle: targetStatus(evidence),
+    },
+    {
+      title: 'Distinct local optima found',
+      value: local_checked ? number.format(local_optima) : '—',
+      subtitle: local_checked
+        ? `${number.format(local_evaluations)} of ${number.format(local_checked)} checks confirmed a local optimum.`
+        : 'No local-optimum checks were recorded.',
+    },
+  ];
+  return (
+    <div className="lon-counts">
+      {cards.map((item) => (
+        <article className="card lon-count" key={item.title}>
+          <h3>{item.title}</h3>
+          <strong>{item.value}</strong>
+          <p className="ink-2">{item.subtitle}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
 
 function LandscapePanel({
   title,
@@ -258,6 +305,7 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
           <p className="lon-graph-caption ink-2">This saved result contains no genome-to-basin verification.</p>
         )}
       </section>
+      <Counts evidence={evidence} runId={run.run_id} />
     </div>
   );
 }
