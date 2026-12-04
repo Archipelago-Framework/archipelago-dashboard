@@ -164,7 +164,7 @@ describe('RunWorkspace loading', () => {
 });
 
 describe('RunWorkspace cancel', () => {
-  it('cancels only on a second click, then shows the run cancelling', async () => {
+  it('cancels only once the dialog confirms it, then shows the run cancelling', async () => {
     const fetchMock = await openApp('/runs/run-1', {
       'GET /runs/run-1': () => ({ body: makeRun('run-1', { status: 'running' }) }),
       'POST /runs/run-1/cancel': () => ({ status: 202, body: makeRun('run-1', { status: 'cancelling' }) }),
@@ -173,24 +173,15 @@ describe('RunWorkspace cancel', () => {
 
     fireEvent.click(button('Cancel run'));
     await settle();
+    const dialog = screen.getByRole('dialog', { name: 'Cancel run?' });
     expect(requests(fetchMock, 'POST', '/runs/run-1/cancel')).toBe(0);
 
-    fireEvent.click(button('Confirm cancel'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel run' }));
     await settle();
     expect(requests(fetchMock, 'POST', '/runs/run-1/cancel')).toBe(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(button('Cancelling…')).toHaveProperty('disabled', true);
     expect(screen.queryByText('Re-run with same settings')).toBeNull();
-  });
-
-  it('forgets a first click after a few seconds', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    await openApp('/runs/run-1', { 'GET /runs/run-1': () => ({ body: makeRun('run-1', { status: 'queued' }) }) });
-    await settle();
-
-    fireEvent.click(button('Cancel run'));
-    await act(() => vi.advanceTimersByTimeAsync(4000));
-
-    expect(button('Cancel run')).toBeTruthy();
   });
 });
 

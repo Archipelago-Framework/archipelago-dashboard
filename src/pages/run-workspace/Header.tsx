@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { useCancelRun, useRenameRun } from '@/api/queries.ts';
+import { useRenameRun } from '@/api/queries.ts';
 import { isFinished, NAME_MAX } from '@/api/runs.ts';
 import { useNow } from '@/clock.ts';
 import Icon from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
 import Menu from '@/components/Menu.tsx';
-import { DeleteRunDialog } from '@/components/RunDialogs.tsx';
+import { CancelRunDialog, DeleteRunDialog } from '@/components/RunDialogs.tsx';
 import { ago, duration, longDateTime, TOPOLOGIES } from '@/format.ts';
 import { navigate, rerunHref, RUN_TAB_LABELS, RUN_TABS, runHref, runsHref, type RunTab } from '@/route.ts';
 import type { Run } from '@/types.ts';
@@ -46,16 +46,9 @@ function CopyId({ id }: { id: string }) {
   );
 }
 
-// Cancelling takes a second click within a few seconds, so a stray click cannot stop a long run.
+// Cancelling asks for confirmation in a dialog, so a stray click cannot stop a long run.
 function CancelButton({ run }: { run: Run }) {
-  const cancel = useCancelRun(run.run_id);
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
-
+  const [confirming, setConfirming] = useState(false);
   if (run.status === 'cancelling')
     return (
       <button className="button" disabled>
@@ -63,22 +56,13 @@ function CancelButton({ run }: { run: Run }) {
         Cancelling…
       </button>
     );
-  const onClick = () => {
-    if (!armed) return setArmed(true);
-    setArmed(false);
-    cancel.mutate();
-  };
   return (
     <>
-      {cancel.isError && (
-        <span className="action-error" title={cancel.error.message}>
-          Couldn&apos;t cancel the run
-        </span>
-      )}
-      <button className={`button${armed ? ' button-danger' : ''}`} disabled={cancel.isPending} onClick={onClick}>
+      <button className="button" onClick={() => setConfirming(true)}>
         <Icon name="x" size={14} stroke={2} />
-        {cancel.isPending ? 'Cancelling…' : armed ? 'Confirm cancel' : 'Cancel run'}
+        Cancel run
       </button>
+      {confirming && <CancelRunDialog run={run} onClose={() => setConfirming(false)} />}
     </>
   );
 }
