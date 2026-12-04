@@ -10,6 +10,7 @@ import { EmptyState, NoResult, type ResultQuery } from '../shared.tsx';
 import { displayScore, number, targetStatus } from './analysis.ts';
 import LonGraph, { type LonHeight, type TransferFocus } from './LonGraph.tsx';
 import { basinComponents, componentView } from './components.ts';
+import MigrationEvidence from './MigrationEvidence.tsx';
 import '../network/network.css';
 import './lon.css';
 
@@ -277,7 +278,7 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
             run={run}
             empty="Reference unavailable for this result"
             height={height}
-            maximising={maximising}
+            maximising={result.run.maximising}
             fitnessDomain={fitnessDomain}
           />
           <LandscapePanel
@@ -297,7 +298,7 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
               </Link>
             }
             height={height}
-            maximising={maximising}
+            maximising={result.run.maximising}
             fitnessDomain={fitnessDomain}
           />
         </div>
@@ -306,6 +307,8 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
         )}
       </section>
       <Counts evidence={evidence} runId={run.run_id} />
+
+      {(evidence.copy_count > 0 || !!trajectory?.migrations.length) && <MigrationEvidence evidence={evidence} maximising={maximising} />}
     </div>
   );
 }
