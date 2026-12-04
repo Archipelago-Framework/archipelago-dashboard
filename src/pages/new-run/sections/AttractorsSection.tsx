@@ -1,76 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-
-import Icon from '@/components/Icon.tsx';
 import type { Point } from '@/drawing.ts';
-import { ATTRACTOR_FIELDS, type ClusterForm } from '@/pages/new-run/form.ts';
+import { ATTRACTOR_FIELDS, type AttractorKey, type ClusterForm } from '@/pages/new-run/form.ts';
 import { vars } from '@/style.ts';
 
-import type { FieldProps } from './fields.tsx';
+import { NumberField } from './fields.tsx';
 
 import './attractor-setup.css';
-
-function EditableValue({ id, label, value, onChange, error, hint, decimal }: FieldProps) {
-  const [editing, setEditing] = useState(false);
-  const beforeEdit = useRef(value);
-  const returnFocus = useRef(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const help = `${id}-help`;
-
-  useLayoutEffect(() => {
-    if (!editing && returnFocus.current) {
-      returnFocus.current = false;
-      button.current?.focus();
-    }
-  }, [editing]);
-
-  return (
-    <div className="new-run-field">
-      <label htmlFor={id}>{label}</label>
-      {editing ? (
-        <input
-          id={id}
-          autoFocus
-          className="attractor-setup-value-input numeric"
-          inputMode={decimal ? 'decimal' : 'numeric'}
-          value={value}
-          aria-describedby={help}
-          aria-invalid={Boolean(error)}
-          spellCheck={false}
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' && event.key !== 'Escape') return;
-            event.preventDefault();
-            if (event.key === 'Escape') onChange(beforeEdit.current);
-            returnFocus.current = true;
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <button
-          ref={button}
-          id={id}
-          type="button"
-          className="attractor-setup-value numeric"
-          aria-label={`Edit ${label.toLowerCase()}`}
-          aria-describedby={`${id}-value ${help}`}
-          aria-invalid={Boolean(error)}
-          onClick={() => {
-            beforeEdit.current = value;
-            setEditing(true);
-          }}
-        >
-          <span id={`${id}-value`}>{value || '—'}</span>
-          <Icon name="pencil" size={14} />
-        </button>
-      )}
-      <small id={help} className={error ? 'field-error' : undefined}>
-        {error ?? hint}
-      </small>
-    </div>
-  );
-}
 
 const SAMPLE_EVALUATIONS = [0, 40, 125, 225, 495];
 const SAMPLE_X_SCALE = 232 / SAMPLE_EVALUATIONS.at(-1)!;
@@ -160,19 +94,13 @@ function sampleLocations(precision: number) {
   return groups;
 }
 
-const PRECISION_MIN_EXPONENT = -6;
-const PRECISION_STEPS_PER_DECADE = 100;
-const PRECISION_MAX_STEP = PRECISION_STEPS_PER_DECADE * 2;
-
+// The slider spans 1e-6 to 1e-4 on a log scale, in 100 steps per decade.
 function PrecisionPreview({ precision, onChange }: { precision: number | null; onChange: (value: string) => void }) {
   const groups = sampleLocations(precision ?? 0);
   const clusters = groups.filter((points) => points.length > 1);
   const byRepresentative = new Map(clusters.map((points) => [points[0], points]));
   const grouped = new Set(clusters.flat());
-  const step =
-    precision === null
-      ? PRECISION_MAX_STEP / 2
-      : Math.min(PRECISION_MAX_STEP, Math.max(0, Math.round((Math.log10(precision) - PRECISION_MIN_EXPONENT) * PRECISION_STEPS_PER_DECADE)));
+  const step = precision === null ? 100 : Math.min(200, Math.max(0, Math.round((Math.log10(precision) + 6) * 100)));
   return (
     <figure className="attractor-setup-preview">
       <svg viewBox="0 0 260 80" aria-hidden="true">
@@ -205,13 +133,13 @@ function PrecisionPreview({ precision, onChange }: { precision: number | null; o
         <input
           type="range"
           min={0}
-          max={PRECISION_MAX_STEP}
+          max={200}
           value={step}
           aria-label="Adjust coordinate precision"
           aria-valuetext={precision === null ? 'Choose a coordinate precision' : String(precision)}
-          style={vars({ '--fill': `${(step / PRECISION_MAX_STEP) * 100}%` })}
+          style={vars({ '--fill': `${step / 2}%` })}
           onChange={(event) => {
-            const next = 10 ** (PRECISION_MIN_EXPONENT + Number(event.target.value) / PRECISION_STEPS_PER_DECADE);
+            const next = 10 ** (-6 + Number(event.target.value) / 100);
             onChange(String(Number(next.toPrecision(3))));
           }}
         />
@@ -232,34 +160,33 @@ function PrecisionPreview({ precision, onChange }: { precision: number | null; o
 type Props = {
   attractors: ClusterForm['attractors'];
   errors: Record<string, string>;
-  onChange: (update: (current: ClusterForm['attractors']) => ClusterForm['attractors']) => void;
+  setAttractorText: (key: AttractorKey) => (value: string) => void;
 };
 
-export default function AttractorsSection({ attractors, errors, onChange }: Props) {
+export default function AttractorsSection({ attractors, errors, setAttractorText }: Props) {
   return (
-    <section className="new-run-step" aria-labelledby="attractor-setup-heading">
-      <h2 id="attractor-setup-heading">Attractors</h2>
+    <section className="new-run-step">
+      <h2>Attractors</h2>
       <p className="new-run-step-description">Find stalls in each island’s best fitness after the run finishes.</p>
       <div className="attractor-setup-grid">
         {ATTRACTOR_FIELDS.map(({ key, label, rule, hint }) => {
           const error = errors[`clustering.attractors.${key}`];
           const value = error ? null : Number(attractors[key]);
-          const setValue = (text: string) => onChange((current) => ({ ...current, [key]: text }));
           return (
             <div className="attractor-setup-tile" key={key}>
-              <EditableValue
+              <NumberField
                 id={`f-attractors-${key}`}
                 label={label}
                 value={attractors[key]}
-                onChange={setValue}
+                onChange={setAttractorText(key)}
                 error={error}
                 hint={hint}
                 decimal={!rule.int}
               />
               {key === 'min_stall_evaluations' ? (
-                <GapPreview minimum={value} onChange={setValue} />
+                <GapPreview minimum={value} onChange={setAttractorText(key)} />
               ) : (
-                <PrecisionPreview precision={value} onChange={setValue} />
+                <PrecisionPreview precision={value} onChange={setAttractorText(key)} />
               )}
             </div>
           );

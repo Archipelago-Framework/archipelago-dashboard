@@ -45,15 +45,8 @@ describe('DetailsTab', () => {
       '2',
       '2',
     ]);
-    expect(card.getByText('Minimum stall gap').nextElementSibling?.textContent).toBe('175 evaluations');
+    expect(card.getByText('Minimum stall evaluations').nextElementSibling?.textContent).toBe('175 evaluations');
     expect(card.getByText('Coordinate precision').nextElementSibling?.textContent).toBe('2e-8');
-    const quality = within(screen.getByRole('group', { name: 'Layout and data quality' }));
-    expect(quality.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
-      'Layout',
-      'Graph',
-      'Attractors',
-      'Data quality',
-    ]);
   });
 
   it("shows the stagnation limit once, falling back to the runner's for runs from before the setting", async () => {

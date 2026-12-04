@@ -65,16 +65,3 @@ export function InlineNumber({ label, value, onChange, onStep, invalid }: Inline
 export function Switch({ on }: { on: boolean }) {
   return <span className={`new-run-switch${on ? ' new-run-switch-on' : ''}`} aria-hidden="true" />;
 }
-
-export function OnOffToggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <div className="on-off-toggle" data-on={value} role="radiogroup" aria-label={label}>
-      <i className="on-off-toggle-thumb" aria-hidden="true" />
-      {[false, true].map((on) => (
-        <button key={String(on)} type="button" role="radio" aria-checked={value === on} onClick={() => onChange(on)}>
-          {on ? 'On' : 'Off'}
-        </button>
-      ))}
-    </div>
-  );
-}

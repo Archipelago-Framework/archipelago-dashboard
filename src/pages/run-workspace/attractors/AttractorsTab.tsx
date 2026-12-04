@@ -34,7 +34,7 @@ function StallOverview({
       <h3>Stall episodes</h3>
       <div className="network-badges" role="group" aria-label="Run totals">
         <span className="tag attractor-total-badge">
-          <span title="Stalls across all islands that met the minimum stall gap.">
+          <span title="Stalls across all islands that met the minimum stall evaluations.">
             <strong>{numberFormat.format(summary.episode_count)}</strong> total
           </span>
           <span title="Stalls that ended when the island found a better candidate.">

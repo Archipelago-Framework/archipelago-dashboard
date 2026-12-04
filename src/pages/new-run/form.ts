@@ -16,7 +16,7 @@ export type SettingKey =
   'evaluation_budget' | 'target_generations' | 'termination.stagnation_generations' | 'migration.interval' | 'migration.num_migrants' | 'seed';
 export type ScheduleKey = 'migration.interval' | 'migration.num_migrants';
 export type AdvancedKey = 'lsh_hashes' | 'birch_threshold' | 'denstream_epsilon' | 'denstream_half_life' | 'denstream_mu' | 'denstream_beta' | 'seed';
-type AttractorKey = keyof AttractorSettings;
+export type AttractorKey = keyof AttractorSettings;
 
 export type ClusterForm = Record<ClusteringStage, boolean> & {
   detail: number;

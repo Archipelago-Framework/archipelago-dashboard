@@ -106,7 +106,7 @@ function attractorRows(result: RunResult): Row[] {
     { label: 'Total stalls', value: numberFormat.format(summary.episode_count) },
     { label: 'Locations', value: numberFormat.format(summary.location_count) },
     { label: 'Final stalls', value: numberFormat.format(summary.censored_count) },
-    { label: 'Minimum stall gap', value: count(settings.min_stall_evaluations, 'evaluation') },
+    { label: 'Minimum stall evaluations', value: count(settings.min_stall_evaluations, 'evaluation') },
     { label: 'Coordinate precision', value: settings.coordinate_epsilon },
   ];
 }
@@ -287,14 +287,8 @@ function Quality({ result }: { result: RunResult }) {
   const issues = warnings.length + (malformed ? 1 : 0);
   return (
     <>
-      <h2 id="layout-and-data-quality" className="section-title">
-        Layout and data quality
-      </h2>
-      <div
-        className={`quality-grid${attractors.length ? ' quality-grid-with-attractors' : ''}`}
-        role="group"
-        aria-labelledby="layout-and-data-quality"
-      >
+      <h2 className="section-title">Layout and data quality</h2>
+      <div className={`quality-grid${attractors.length ? ' quality-grid-with-attractors' : ''}`}>
         <section className="card">
           <div className="card-header">
             <div className="analysis-label">

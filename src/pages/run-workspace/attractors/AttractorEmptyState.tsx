@@ -6,7 +6,7 @@ export function AttractorSettingsList({ settings }: { settings: AttractorSetting
   return (
     <dl className="key-value-list" aria-label="Attractor settings">
       <div title="The minimum evaluation gap from an island’s new best to its next improvement or last logged evaluation for a stall to count.">
-        <dt>Minimum stall gap</dt>
+        <dt>Minimum stall evaluations</dt>
         <dd>{numberFormat.format(settings.min_stall_evaluations)} evaluations</dd>
       </div>
       <div title="A continuous location matches a node if every original coordinate differs by less than this value.">

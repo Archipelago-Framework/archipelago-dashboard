@@ -211,8 +211,8 @@ describe('RunWorkspace re-run', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New Run');
     expect(screen.getByText('TSP Berlin52').closest('button')?.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Edit minimum stall evaluations' }).textContent).toBe('35');
-    expect(screen.getByRole('button', { name: 'Edit coordinate precision' }).textContent).toBe('0.003');
+    expect(document.querySelector<HTMLInputElement>('#f-attractors-min_stall_evaluations')!.value).toBe('35');
+    expect(document.querySelector<HTMLInputElement>('#f-attractors-coordinate_epsilon')!.value).toBe('0.003');
     expect(requests(fetchMock, 'POST', '/runs')).toBe(0);
     const name = document.querySelector<HTMLInputElement>('#run-name')!;
     expect(name.value).not.toBe(run.run_name);

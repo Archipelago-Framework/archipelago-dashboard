@@ -456,6 +456,11 @@
   white-space: nowrap;
 }
 
+/* These rows are not buttons, so only the touring row is highlighted. */
+.attractor-island-list .network-best:not(.network-best-touring):hover {
+  background: none;
+}
+
 .attractor-settings {
   margin-top: 14px;
 }

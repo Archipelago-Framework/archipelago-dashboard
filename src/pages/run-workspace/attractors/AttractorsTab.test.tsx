@@ -139,7 +139,7 @@ describe('AttractorsTab', () => {
     const badge = runTotals.firstElementChild!;
     expect(badge.hasAttribute('title')).toBe(false);
     expect([...badge.children].map((stat) => stat.getAttribute('title'))).toEqual([
-      'Stalls across all islands that met the minimum stall gap.',
+      'Stalls across all islands that met the minimum stall evaluations.',
       'Stalls that ended when the island found a better candidate.',
       'Stalls that lasted through the island’s last logged evaluation.',
       'Distinct locations shown as nodes in the plot.',
