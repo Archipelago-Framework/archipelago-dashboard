@@ -18,6 +18,22 @@ export type AttractorSettings = {
   coordinate_epsilon: number;
 };
 
+export type TSPReferenceSettings = {
+  random_starts: number;
+  nearest_neighbor_starts: number;
+  trials_per_start: number;
+  seed: number;
+  perturbations_per_trial?: number;
+};
+
+export type ReferenceSamplingSettings = {
+  schedule_version?: string;
+  starts?: number | null;
+  trials_per_start?: number | null;
+  seed: number;
+  perturbations_per_trial?: number;
+};
+
 // Mirrors archipelago's clustering Config. A null distance means auto.
 export type Clustering = {
   lsh: boolean;
@@ -32,6 +48,8 @@ export type Clustering = {
   lsh_hashes: number;
   seed: number;
   attractors?: AttractorSettings;
+  tsp_reference?: TSPReferenceSettings;
+  reference_sampling?: ReferenceSamplingSettings;
 };
 
 export type Run = {

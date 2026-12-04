@@ -45,9 +45,27 @@ const summary = (label: string) =>
   [...document.querySelectorAll('.new-run-summary dt')].find((dt) => dt.textContent === label)?.nextElementSibling?.textContent;
 
 describe('NewRunPage start', () => {
+  it('previews and submits the TSP reference settings', async () => {
+    const fetchMock = await renderPage({
+      presets: { ...PRESETS, presets: PRESETS.presets.filter(({ benchmark }) => benchmark === 'tsp') },
+    });
+    fireEvent.change(control('Random starts'), { target: { value: '12' } });
+    fireEvent.change(control('Nearest-neighbor starts'), { target: { value: '4' } });
+    fireEvent.change(control('Trials per start'), { target: { value: '8' } });
+    fireEvent.change(control('Reference seed'), { target: { value: '92' } });
+    expect(screen.getByText('128 trials')).toBeTruthy();
+    fireEvent.click(findStart());
+    await wait(220);
+    expect(bodyOf(runRequests(fetchMock)[0]!)).toMatchObject({
+      clustering: { tsp_reference: { random_starts: 12, nearest_neighbor_starts: 4, trials_per_start: 8, seed: 92 } },
+    });
+  });
+
   it("sends the first preset's settings with every clustering stage, then opens the new run's page", async () => {
     const fetchMock = await renderPage();
     const start = findStart();
+    expect(screen.getByText('Reference LON')).toBeTruthy();
+    expect(screen.queryByText('Random starts')).toBeNull();
 
     fireEvent.click(start);
     await wait(220);
@@ -63,6 +81,8 @@ describe('NewRunPage start', () => {
       detail: 1,
       attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
     });
+    expect(body.clustering).not.toHaveProperty('tsp_reference');
+    expect(body.clustering).not.toHaveProperty('reference_sampling');
     expect(body.run_name).toEqual(expect.any(String));
 
     expect(start.textContent).toBe('Run started');
@@ -70,6 +90,21 @@ describe('NewRunPage start', () => {
     await wait(600);
     // The run streams, so it opens on its live network.
     expect(window.location.pathname).toBe('/runs/run-new/network');
+  });
+
+  it('sends custom non-TSP reference settings only to the analysis', async () => {
+    const fetchMock = await renderPage();
+    fireEvent.change(control('Starting solutions'), { target: { value: '20' } });
+    fireEvent.change(control('Trials per start'), { target: { value: '12' } });
+    fireEvent.change(control('Reference seed'), { target: { value: '93' } });
+    fireEvent.change(control('Basin moves per trial'), { target: { value: '2' } });
+    expect(screen.getByText('240 trials')).toBeTruthy();
+    fireEvent.click(findStart());
+    await wait(220);
+    expect(bodyOf(runRequests(fetchMock)[0]!)).toMatchObject({
+      run_settings: PRESETS.presets[0]!.defaults,
+      clustering: { reference_sampling: { starts: 20, trials_per_start: 12, seed: 93, perturbations_per_trial: 2 } },
+    });
   });
 
   it('starts only one run when the button is clicked twice', async () => {
