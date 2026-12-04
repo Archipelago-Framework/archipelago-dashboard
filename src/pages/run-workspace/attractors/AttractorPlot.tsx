@@ -14,6 +14,8 @@ import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
 import { MAX_ZOOM, MIN_ZOOM, useAttractorCamera, ZOOM_STEP, type AttractorCamera } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/network/legend.css';
+import '@/pages/run-workspace/network/network.css';
+import './plot.css';
 
 const ORIGINAL_MARGIN = { left: 66, right: 22, top: 16, bottom: 46 };
 const PROJECTED_MARGIN = { left: 16, right: 16, top: 16, bottom: 16 };

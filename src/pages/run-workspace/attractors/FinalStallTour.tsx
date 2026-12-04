@@ -8,6 +8,8 @@ import type { AttractorAnalysis } from '@/types.ts';
 import { locationLabel, type PlotScope } from './plot.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 
+import './tour.css';
+
 type Episode = AttractorAnalysis['episodes'][number];
 type LocatedStall = Episode & { node_id: string };
 export type TourPlayback = { session: number; step: number; paused: boolean };

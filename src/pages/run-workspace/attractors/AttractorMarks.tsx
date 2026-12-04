@@ -4,6 +4,8 @@ import { fitness, numberFormat } from '@/format.ts';
 
 import { arrowPath, FITNESS_COLORS, FITNESS_GRADIENT, locationLabel, type fitnessScale, type fitPlot, type PlotScope } from './plot.ts';
 
+import './marks.css';
+
 type Layout = ReturnType<typeof fitPlot>;
 
 // Panning and zooming transform this layer as a group, so thousands of marks can keep their geometry during a gesture.
