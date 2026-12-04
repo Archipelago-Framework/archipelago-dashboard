@@ -1,7 +1,10 @@
 .app {
+  --sidebar-width: 248px;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-collapsed-width, var(--sidebar-width)) minmax(0, 1fr);
   height: 100vh;
+  /* The page slides past the window's edge as the sidebar hides. */
+  overflow: clip;
 }
 .main {
   overflow-y: auto;

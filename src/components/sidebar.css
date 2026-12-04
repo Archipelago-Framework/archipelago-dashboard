@@ -9,17 +9,24 @@
   overflow: hidden;
 }
 /* The recent list takes the height the rest leaves, and shows only the runs that fit in it. */
-.sidebar > * {
+.sidebar > *,
+.sidebar-panel > * {
   flex-shrink: 0;
 }
-.sidebar > .recent {
+.sidebar-panel {
+  display: contents;
+}
+.sidebar-collapse {
+  display: none;
+}
+.sidebar .recent {
   flex: 1 1 0;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px 16px;
+  padding: 3px 8px 11px 3px;
 }
 .brand img {
   flex: none;
@@ -30,7 +37,7 @@
   letter-spacing: -0.03em;
 }
 .new-run-button {
-  height: 34px;
+  height: 36px;
 }
 
 .sidebar-section-title {
@@ -155,4 +162,138 @@
 .backend-line .monospace {
   margin-left: auto;
   font-size: 11px;
+}
+
+.sidebar-rail-status {
+  display: none;
+}
+
+@media (width > 960px) {
+  .sidebar {
+    position: relative;
+    /* Gentler than --ease, which covers most of a wipe in its first frames and then crawls. */
+    --sidebar-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .sidebar-collapse {
+    position: absolute;
+    top: 17px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    transition:
+      color 0.15s,
+      background 0.15s;
+  }
+  .sidebar-collapse:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .app:has(.sidebar-rail) {
+    --sidebar-collapsed-width: 60px;
+  }
+  .sidebar.sidebar-rail {
+    z-index: 40;
+    width: 60px;
+  }
+  /* Laid out at full width from the start and wiped into view, so nothing inside reflows while it opens. */
+  .sidebar.sidebar-peek {
+    width: 248px;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.55);
+    animation: sidebar-open 0.26s var(--sidebar-ease);
+  }
+  .sidebar.sidebar-peek-closing {
+    clip-path: inset(0 188px 0 0);
+    animation: sidebar-close 0.15s var(--sidebar-ease);
+  }
+  /* Showing the sidebar with its button wipes it open in place, over the page sliding out from under it. */
+  .sidebar.sidebar-opening {
+    z-index: 40;
+    animation: sidebar-open 0.26s var(--sidebar-ease);
+  }
+  .sidebar-peek .sidebar-panel > *,
+  .sidebar-opening .sidebar-panel > * {
+    animation: sidebar-panel-in 0.32s var(--ease);
+  }
+  .sidebar-peek-closing .sidebar-panel > * {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .sidebar-collapsed {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .sidebar-collapsed .brand {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .sidebar-collapsed .brand span,
+  .sidebar-collapsed .new-run-button span,
+  .sidebar-collapsed .sidebar-panel {
+    display: none;
+  }
+  .sidebar-collapsed .new-run-button {
+    width: 36px;
+    padding: 0;
+  }
+  .sidebar-collapsed .sidebar-collapse {
+    display: none;
+    order: 1;
+    margin-top: auto;
+    position: static;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+  .sidebar-collapsed .sidebar-rail-status {
+    order: 2;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-top: auto;
+    cursor: default;
+  }
+  @media (pointer: coarse) {
+    .sidebar-collapsed .sidebar-collapse {
+      display: grid;
+    }
+    .sidebar-collapsed .sidebar-rail-status {
+      margin-top: 0;
+    }
+  }
+}
+@keyframes sidebar-open {
+  from {
+    clip-path: inset(0 188px 0 0);
+  }
+  to {
+    clip-path: inset(0 -80px 0 0);
+  }
+}
+@keyframes sidebar-close {
+  from {
+    clip-path: inset(0 -80px 0 0);
+  }
+}
+@keyframes sidebar-panel-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar.sidebar-peek,
+  .sidebar.sidebar-peek-closing,
+  .sidebar.sidebar-opening,
+  .sidebar-peek .sidebar-panel > *,
+  .sidebar-opening .sidebar-panel > * {
+    animation: none;
+  }
 }
