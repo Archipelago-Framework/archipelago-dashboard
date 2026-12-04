@@ -94,6 +94,7 @@ describe('AttributionTab', () => {
       result: {
         ...result,
         explainability: {
+          ...result.explainability,
           shapley: {
             ...shapley,
             islands: {
@@ -129,7 +130,9 @@ describe('AttributionTab', () => {
 
   it("says when a run could not be attributed, with the analysis's reason on hover", async () => {
     await renderWorkspace('attribution', {
-      result: makeResult({ explainability: { shapley: { status: 'unavailable', detail: 'Too few logged parents.' } } }),
+      result: makeResult({
+        explainability: { ...makeResult().explainability, shapley: { status: 'unavailable', detail: 'Too few logged parents.' } },
+      }),
     });
 
     expect(screen.getByText('No attribution for this run')).toBeTruthy();

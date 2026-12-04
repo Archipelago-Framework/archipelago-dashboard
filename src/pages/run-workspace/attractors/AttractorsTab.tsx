@@ -10,7 +10,6 @@ import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
 import { scopeOf } from './plot.ts';
-import { ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED } from './status.ts';
 
 import '../network/network.css';
 import '../network/inspector.css';
@@ -154,18 +153,12 @@ export default function AttractorsTab({ run, result, requestedLocation }: { run:
   if (!result.data) return <NoResult run={run} result={result} waitingMessage="Available when the run finishes." />;
 
   const { attractors } = result.data.explainability;
-  if (!attractors || (attractors.status === 'unavailable' && attractors.detail === ATTRACTORS_NOT_RECORDED)) {
-    return <EmptyState icon="islands" title="Attractor analysis was not recorded" />;
-  }
-  if (attractors.status === 'unavailable') {
-    if (attractors.detail === ATTRACTORS_DISABLED) return <EmptyState icon="islands" title={ATTRACTORS_DISABLED} />;
+  if (attractors.status === 'unavailable')
     return (
       <EmptyState icon="alert" title="No attractor analysis for this run">
         <p>{attractors.detail}</p>
-        <AttractorSettingsList settings={run.clustering.attractors} />
       </EmptyState>
     );
-  }
 
   if (attractors.summary.episode_count === 0) return <AttractorEmptyState settings={attractors.settings} />;
 

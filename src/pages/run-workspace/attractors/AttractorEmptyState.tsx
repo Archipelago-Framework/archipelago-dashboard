@@ -3,8 +3,7 @@ import type { AttractorSettings } from '@/types.ts';
 
 import { EmptyState } from '../shared.tsx';
 
-export function AttractorSettingsList({ settings }: { settings?: AttractorSettings }) {
-  if (!settings) return null;
+export function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
   return (
     <dl className="key-value-list" aria-label="Attractor settings">
       <div title="The minimum evaluation gap from an island’s new best to its next improvement or last logged evaluation for a stall to count.">

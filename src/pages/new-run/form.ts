@@ -16,7 +16,7 @@ export type SettingKey =
   'evaluation_budget' | 'target_generations' | 'termination.stagnation_generations' | 'migration.interval' | 'migration.num_migrants' | 'seed';
 export type ScheduleKey = 'migration.interval' | 'migration.num_migrants';
 export type AdvancedKey = 'lsh_hashes' | 'birch_threshold' | 'denstream_epsilon' | 'denstream_half_life' | 'denstream_mu' | 'denstream_beta' | 'seed';
-type AttractorKey = Exclude<keyof AttractorSettings, 'enabled'>;
+type AttractorKey = keyof AttractorSettings;
 
 export type ClusterForm = Record<ClusteringStage, boolean> & {
   detail: number;
@@ -258,7 +258,6 @@ export function toNewRun(form: Form): NewRun {
       detail: clustering.detail,
       ...stageSettings,
       attractors: {
-        enabled: true,
         min_stall_evaluations: Number(clustering.attractors.min_stall_evaluations),
         coordinate_epsilon: Number(clustering.attractors.coordinate_epsilon),
       },

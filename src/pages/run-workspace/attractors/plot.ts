@@ -52,19 +52,15 @@ export function fitnessBounds(nodes: Node[]) {
 }
 
 export function fitnessScale({ low, high }: ReturnType<typeof fitnessBounds>, logarithmic: boolean) {
-  const unit = Math.max(Math.abs(low), Math.abs(high)) || 1;
   // Symmetric log preserves order and is defined at zero and for negative fitness.
   const symmetric = logarithmic && low <= 0;
-  const valueOf = symmetric
-    ? (value: number) => Math.sign(value) * Math.log1p(Math.abs(value))
-    : logarithmic
-      ? Math.log
-      : (value: number) => value / unit;
+  const symmetricLog = (value: number) => Math.sign(value) * Math.log1p(Math.abs(value));
+  const valueOf = symmetric ? symmetricLog : logarithmic ? Math.log : (value: number) => value;
   const start = valueOf(low);
   const end = valueOf(high);
   const span = end - start;
-  const centre = start / 2 + end / 2;
-  const middle = span && logarithmic ? (symmetric ? Math.sign(centre) * Math.expm1(Math.abs(centre)) : Math.exp(centre)) : low / 2 + high / 2;
+  const centre = (start + end) / 2;
+  const middle = span && logarithmic ? (symmetric ? Math.sign(centre) * Math.expm1(Math.abs(centre)) : Math.exp(centre)) : (low + high) / 2;
   return {
     low,
     high,
@@ -78,27 +74,24 @@ export function fitnessScale({ low, high }: ReturnType<typeof fitnessBounds>, lo
 export function fitPlot(nodes: Node[], width: number, height: number, original: boolean) {
   const xs = nodes.map((node) => node.x);
   const ys = nodes.map((node) => node.y);
-  const minX = minOf(xs, nodes.length ? Infinity : 0);
-  const maxX = maxOf(xs, nodes.length ? -Infinity : 0);
-  const minY = minOf(ys, nodes.length ? Infinity : 0);
-  const maxY = maxOf(ys, nodes.length ? -Infinity : 0);
-  // A common unit keeps the range and midpoint finite even when opposite endpoints are very large.
-  const unit = Math.max(Math.abs(minX), Math.abs(maxX), Math.abs(minY), Math.abs(maxY)) || 1;
-  const spanX = maxX / unit - minX / unit;
-  const spanY = maxY / unit - minY / unit;
-  const centreX = minX / unit + spanX / 2;
-  const centreY = minY / unit + spanY / 2;
-  const span = spanX || spanY ? Math.max(spanX, spanY, Number.EPSILON) : 1;
-  const scaleX = Math.max(1, width - 2 * NODE_PADDING) / Math.max(spanX || span, span * Number.EPSILON);
-  const scaleY = Math.max(1, height - 2 * NODE_PADDING) / Math.max(spanY || span, span * Number.EPSILON);
-  const equalScale = spanX > 0 && spanY === 0 ? scaleX : spanY > 0 && spanX === 0 ? scaleY : Math.min(scaleX, scaleY);
+  const [minX, maxX, minY, maxY] = nodes.length ? [minOf(xs), maxOf(xs), minOf(ys), maxOf(ys)] : [0, 0, 0, 0];
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  // A flat axis borrows the other axis's span, and a single location gets a unit span.
+  const span = Math.max(spanX, spanY) || 1;
+  const scaleX = Math.max(1, width - 2 * NODE_PADDING) / (spanX || span);
+  const scaleY = Math.max(1, height - 2 * NODE_PADDING) / (spanY || span);
+  // A one-dimensional layout fills the axis it varies along.
+  const equalScale = spanY === 0 ? scaleX : spanX === 0 ? scaleY : Math.min(scaleX, scaleY);
   const horizontal = original ? equalScale : scaleX;
-  const vertical = original ? horizontal : scaleY;
+  const vertical = original ? equalScale : scaleY;
+  const centreX = (minX + maxX) / 2;
+  const centreY = (minY + maxY) / 2;
   return {
-    x: (value: number) => (value / unit - centreX) * horizontal,
-    y: (value: number) => (centreY - value / unit) * vertical,
-    xValue: (pixels: number) => (centreX + pixels / horizontal) * unit,
-    yValue: (pixels: number) => (centreY - pixels / vertical) * unit,
+    x: (value: number) => (value - centreX) * horizontal,
+    y: (value: number) => (centreY - value) * vertical,
+    xValue: (pixels: number) => centreX + pixels / horizontal,
+    yValue: (pixels: number) => centreY - pixels / vertical,
   };
 }
 

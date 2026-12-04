@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { openApp } from '@/test/app.tsx';
 import { bodyOf } from '@/test/backend.ts';
-import { makeResult, makeRun } from '@/test/fixtures.ts';
-import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
+import { makeAttractors, makeEmptyAttractors, makeResult, makeRun, resultWithAttractors } from '@/test/fixtures.ts';
 import { button, link, renderWorkspace } from '@/test/workspace.tsx';
 
 type FetchMock = Awaited<ReturnType<typeof openApp>>;
@@ -43,7 +42,7 @@ describe('RunWorkspace loading', () => {
     expect(window.location.pathname).toBe('/runs/run-1/attractors');
     expect(link('Attractors').getAttribute('aria-current')).toBe('page');
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
-    expect(screen.getByText('Attractor analysis was not recorded')).toBeTruthy();
+    expect(screen.getByText('No attractor analysis for this run')).toBeTruthy();
   });
 
   it('prepares Attractors offscreen and keeps the same plot when switching tabs', async () => {
@@ -55,7 +54,7 @@ describe('RunWorkspace loading', () => {
       await openApp('/runs', {
         'GET /runs/run-1/result': async () => {
           await pending;
-          return { body: makeResult({ explainability: ATTRACTOR_EXPLAINABILITY.ready }) };
+          return { body: resultWithAttractors(makeAttractors()) };
         },
       })
     );
@@ -113,7 +112,7 @@ describe('RunWorkspace loading', () => {
   });
 
   it('shows the reason when the overview has no qualifying attractor stalls', async () => {
-    await renderWorkspace('overview', { result: makeResult({ explainability: ATTRACTOR_EXPLAINABILITY.empty }) });
+    await renderWorkspace('overview', { result: resultWithAttractors(makeEmptyAttractors()) });
 
     const card = screen.getByRole('heading', { name: 'Attractors' }).closest('section')!;
     expect(within(card).getByText('No stalls met the selected threshold')).toBeTruthy();
@@ -238,7 +237,7 @@ describe('RunWorkspace re-run', () => {
   it('opens an editable form with the saved settings and sends them when Start Run is clicked', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const original = makeRun('run-1');
-    const attractors = { enabled: false, min_stall_evaluations: 35, coordinate_epsilon: 0.003 };
+    const attractors = { min_stall_evaluations: 35, coordinate_epsilon: 0.003 };
     const run = makeRun('run-1', {
       status: 'failed',
       stream: false,
@@ -263,7 +262,6 @@ describe('RunWorkspace re-run', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New Run');
     expect(screen.getByText('TSP Berlin52').closest('button')?.getAttribute('aria-checked')).toBe('true');
-    expect(screen.queryByRole('radiogroup', { name: 'Attractor analysis' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Edit minimum stall evaluations' }).textContent).toBe('35');
     expect(screen.getByRole('button', { name: 'Edit coordinate precision' }).textContent).toBe('0.003');
     expect(requests(fetchMock, 'POST', '/runs')).toBe(0);
@@ -288,7 +286,7 @@ describe('RunWorkspace re-run', () => {
         denstream_epsilon: 0.25,
         birch_threshold: null,
         seed: 9,
-        attractors: { ...attractors, enabled: true },
+        attractors,
       },
     });
 

@@ -13,7 +13,6 @@ export type RunSettings = {
 };
 
 export type AttractorSettings = {
-  enabled: boolean;
   min_stall_evaluations: number;
   coordinate_epsilon: number;
 };
@@ -31,7 +30,7 @@ export type Clustering = {
   denstream_beta: number;
   lsh_hashes: number;
   seed: number;
-  attractors?: AttractorSettings;
+  attractors: AttractorSettings;
 };
 
 export type Run = {
@@ -134,7 +133,6 @@ type AttractorEpisode = {
   escape_id: string | null;
   escape_fitness: number | null;
   termination_reason: string | null;
-  target_reached: boolean | null;
 };
 
 type AttractorNode = {
@@ -191,7 +189,7 @@ type AttractorLayout = {
   method: 'original' | 'pca' | 'mds' | 'none';
   x_axis: string;
   y_axis: string;
-  representation: string | null;
+  representation: string;
   original_dimension: number | null;
   feature_metric: 'l2' | 'hamming' | 'jaccard' | null;
   normalisation: 'benchmark-bounds' | 'raw-units' | 'feature-adapter' | 'none';
@@ -202,8 +200,6 @@ type AttractorLayout = {
 type AttractorIslandIssue = { island_id: number; reason: string };
 
 type AttractorCoverage = {
-  observed_evaluations: number;
-  unique_evaluations: number;
   included_islands: number[];
   excluded_islands: AttractorIslandIssue[];
   tail_warnings: AttractorIslandIssue[];
@@ -225,10 +221,9 @@ type AttractorSummary = {
 
 export type AttractorAnalysis = {
   status: 'ready';
-  scope: 'per-island';
   settings: AttractorSettings;
   maximising: boolean;
-  matching_rule: 'representative-linf-v1' | 'exact-decoded-v1';
+  matching_rule: 'representative-linf' | 'exact-decoded';
   layout: AttractorLayout;
   coverage: AttractorCoverage;
   summary: AttractorSummary;
@@ -402,8 +397,7 @@ export type RunResult = {
   generation_history: GenerationSummary[];
   explainability: {
     shapley: ShapleyAttribution | ExplainabilityAnalysisUnavailable;
-    // The backend serves saved results as stored, so older results can lack this analysis.
-    attractors?: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
+    attractors: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
   };
   malformed_rows: number;
   warnings: string[];

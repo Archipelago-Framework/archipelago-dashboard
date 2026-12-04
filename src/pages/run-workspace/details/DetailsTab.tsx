@@ -99,7 +99,7 @@ function searchRows(run: Run, result: RunResult | undefined): Row[] {
 
 function attractorRows(result: RunResult): Row[] {
   const analysis = result.explainability.attractors;
-  if (analysis?.status !== 'ready') return [];
+  if (analysis.status !== 'ready') return [];
 
   const { settings, summary } = analysis;
   return [

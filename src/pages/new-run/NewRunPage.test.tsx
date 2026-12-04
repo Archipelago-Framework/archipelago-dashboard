@@ -61,7 +61,7 @@ describe('NewRunPage start', () => {
       birch: true,
       denstream: true,
       detail: 1,
-      attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
+      attractors: { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
     });
     expect(body.run_name).toEqual(expect.any(String));
 
@@ -171,7 +171,7 @@ describe('NewRunPage request', () => {
         denstream: false,
         detail: 1.5,
         lsh_hashes: 8,
-        attractors: { enabled: true, min_stall_evaluations: 270, coordinate_epsilon: 0.000002 },
+        attractors: { min_stall_evaluations: 270, coordinate_epsilon: 0.000002 },
       },
     });
     expect(body.clustering).not.toHaveProperty('denstream_mu');
@@ -188,7 +188,6 @@ describe('NewRunPage request', () => {
     expect(precision.getAttribute('aria-invalid')).toBe('true');
     expect(summary('Coordinate precision')).toBe('—');
 
-    expect(screen.queryByRole('radiogroup', { name: 'Attractor analysis' })).toBeNull();
     fireEvent.change(precision, { target: { value: '2e-6' } });
     expect(start.disabled).toBe(false);
     expect(summary('Minimum stall gap')).toBe('100 evaluations');
@@ -197,7 +196,7 @@ describe('NewRunPage request', () => {
     fireEvent.click(start);
     await wait(400);
     expect(bodyOf(runRequests(fetchMock)[0]!)).toMatchObject({
-      clustering: { attractors: { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.000002 } },
+      clustering: { attractors: { min_stall_evaluations: 100, coordinate_epsilon: 0.000002 } },
     });
   });
 

@@ -1,15 +1,13 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { makeResult, makeRun } from '@/test/fixtures.ts';
-import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
+import { makeAttractors, makeEmptyAttractors, makeResult, makeRun, resultWithAttractors } from '@/test/fixtures.ts';
 import { renderWorkspace } from '@/test/workspace.tsx';
 
-const readyResult = () => makeResult({ explainability: ATTRACTOR_EXPLAINABILITY.ready });
+const readyResult = () => resultWithAttractors(makeAttractors());
 
 function threeIslandResult() {
-  const ready = ATTRACTOR_EXPLAINABILITY.ready;
-  const original = ready.attractors;
+  const original = makeAttractors();
   const island = { ...original.island_summaries[1]!, island_id: 2 };
   const episode = { ...original.episodes[2]!, id: 'attractor-episode-2-0', island_id: 2, node_id: 'attractor-node-2', incumbent_fitness: 8 };
   const location = {
@@ -22,20 +20,15 @@ function threeIslandResult() {
     min_fitness: 8,
     max_fitness: 8,
   };
-  return makeResult({
-    explainability: {
-      ...ready,
-      attractors: {
-        ...original,
-        layout: { ...original.layout, method: 'mds', x_axis: 'MDS 1', y_axis: 'MDS 2' },
-        coverage: { ...original.coverage, included_islands: [0, 1, 2] },
-        summary: { ...original.summary, island_count: 3, episode_count: 4, location_count: 3, censored_count: 3 },
-        island_summaries: [...original.island_summaries, island],
-        nodes: [...original.nodes, location],
-        episodes: [...original.episodes, episode],
-        node_usage: [...original.node_usage, { ...original.node_usage[1]!, island_id: 2, node_id: location.id }],
-      },
-    },
+  return resultWithAttractors({
+    ...original,
+    layout: { ...original.layout, method: 'mds', x_axis: 'MDS 1', y_axis: 'MDS 2' },
+    coverage: { ...original.coverage, included_islands: [0, 1, 2] },
+    summary: { ...original.summary, island_count: 3, episode_count: 4, location_count: 3, censored_count: 3 },
+    island_summaries: [...original.island_summaries, island],
+    nodes: [...original.nodes, location],
+    episodes: [...original.episodes, episode],
+    node_usage: [...original.node_usage, { ...original.node_usage[1]!, island_id: 2, node_id: location.id }],
   });
 }
 const node = (id: string) => document.querySelector(`[data-node-id="${id}"]`);
@@ -58,11 +51,11 @@ describe('AttractorsTab', () => {
   });
 
   it.each([
-    ['legacy', 'Attractor analysis was not recorded'],
-    ['empty', 'No stalls met the selected threshold'],
-    ['ready', 'Stall episodes'],
-  ] as const)('renders the %s package fixture', async (example, message) => {
-    await renderWorkspace('attractors', { result: makeResult({ explainability: ATTRACTOR_EXPLAINABILITY[example] }) });
+    ['unavailable', makeResult(), 'No attractor analysis for this run'],
+    ['empty', resultWithAttractors(makeEmptyAttractors()), 'No stalls met the selected threshold'],
+    ['ready', readyResult(), 'Stall episodes'],
+  ])('renders the %s analysis', async (_name, result, message) => {
+    await renderWorkspace('attractors', { result });
 
     expect(screen.getByText(message)).toBeTruthy();
   });
@@ -382,22 +375,16 @@ describe('AttractorsTab', () => {
   });
 
   it('shows the episodic summary even when all locations are unavailable', async () => {
-    const { ready } = ATTRACTOR_EXPLAINABILITY;
-    const { attractors } = ready;
+    const attractors = makeAttractors();
     await renderWorkspace('attractors', {
-      result: makeResult({
-        explainability: {
-          ...ready,
-          attractors: {
-            ...attractors,
-            nodes: [],
-            node_usage: [],
-            edges: [],
-            episodes: attractors.episodes.map((episode) => ({ ...episode, node_id: null, location_status: 'unavailable' })),
-            summary: { ...attractors.summary, location_count: 0 },
-            island_summaries: attractors.island_summaries.map((summary) => ({ ...summary, location_count: 0 })),
-          },
-        },
+      result: resultWithAttractors({
+        ...attractors,
+        nodes: [],
+        node_usage: [],
+        edges: [],
+        episodes: attractors.episodes.map((episode) => ({ ...episode, node_id: null, location_status: 'unavailable' })),
+        summary: { ...attractors.summary, location_count: 0 },
+        island_summaries: attractors.island_summaries.map((summary) => ({ ...summary, location_count: 0 })),
       }),
     });
 
@@ -406,39 +393,18 @@ describe('AttractorsTab', () => {
     expect(screen.getByLabelText<HTMLButtonElement>('Zoom in').disabled).toBe(true);
   });
 
-  it.each(['ready', 'empty'] as const)('shows the applied settings from the %s result', async (example) => {
+  it.each([
+    ['ready', makeAttractors],
+    ['empty', makeEmptyAttractors],
+  ])('shows the applied settings from the %s result', async (_example, analysis) => {
     const base = makeRun('run-1');
-    const run = { ...base, clustering: { ...base.clustering, attractors: { enabled: true, min_stall_evaluations: 80, coordinate_epsilon: 0.03 } } };
-    const analysis = ATTRACTOR_EXPLAINABILITY[example];
-    const settings = { enabled: true, min_stall_evaluations: 175, coordinate_epsilon: 2e-8 };
-    const result = makeResult({ explainability: { ...analysis, attractors: { ...analysis.attractors, settings } } });
+    const run = { ...base, clustering: { ...base.clustering, attractors: { min_stall_evaluations: 80, coordinate_epsilon: 0.03 } } };
+    const result = resultWithAttractors({ ...analysis(), settings: { min_stall_evaluations: 175, coordinate_epsilon: 2e-8 } });
 
     await renderWorkspace('attractors', { run, result });
 
     const applied = within(screen.getByLabelText('Attractor settings'));
-    const stallGap = within(applied.getByTitle(/minimum evaluation gap/));
-    expect(stallGap.getByText('175 evaluations')).toBeTruthy();
-    const precision = within(applied.getByTitle(/every original coordinate/));
-    expect(precision.getByText('2e-8')).toBeTruthy();
-  });
-
-  it.each([
-    ['Attractor analysis was not recorded for this result', 'Attractor analysis was not recorded'],
-    ['Attractor analysis is disabled', 'Attractor analysis is disabled'],
-    ['Objective direction was not recorded', 'No attractor analysis for this run'],
-  ])('shows the correct state for unavailable analysis with detail %s', async (detail, message) => {
-    const explainability = { ...ATTRACTOR_EXPLAINABILITY.legacy, attractors: { status: 'unavailable' as const, detail } };
-    const base = makeRun('run-1');
-    const attractors = { enabled: detail !== 'Attractor analysis is disabled', min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
-    const run = { ...base, clustering: { ...base.clustering, attractors } };
-    await renderWorkspace('attractors', { run, result: makeResult({ explainability }) });
-
-    expect(screen.getByText(message)).toBeTruthy();
-    if (message === 'No attractor analysis for this run') {
-      expect(screen.getByText(detail)).toBeTruthy();
-      expect(screen.getByLabelText('Attractor settings')).toBeTruthy();
-    } else {
-      expect(screen.queryByLabelText('Attractor settings')).toBeNull();
-    }
+    expect(within(applied.getByTitle(/for a stall to count/)).getByText('175 evaluations')).toBeTruthy();
+    expect(within(applied.getByTitle(/differs by less than this value/)).getByText('2e-8')).toBeTruthy();
   });
 });

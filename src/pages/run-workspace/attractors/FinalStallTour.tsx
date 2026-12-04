@@ -6,12 +6,12 @@ import type { AttractorAnalysis } from '@/types.ts';
 
 import { IslandSwatch } from '../shared.tsx';
 import { locationLabel, type PlotScope } from './plot.ts';
+import type { AttractorCamera } from './useAttractorCamera.ts';
 
 type Episode = AttractorAnalysis['episodes'][number];
 type LocatedStall = Episode & { node_id: string };
 export type TourPlayback = { session: number; step: number; paused: boolean };
 export type StallTour = TourPlayback & { stop: LocatedStall | null; total: number };
-export type TourCamera = { scale: number; x: number; y: number };
 
 const TRAVEL_MS = 1000;
 const HOLD_MS = 3000;
@@ -26,7 +26,7 @@ export function finalStallStops(analysis: AttractorAnalysis, scope: PlotScope, i
     .sort((a, b) => a.island_id - b.island_id || a.start_eval - b.start_eval);
 }
 
-type Leg = { key: string; session: number; from: TourCamera; origin: TourCamera; elapsed: number };
+type Leg = { key: string; session: number; from: AttractorCamera; origin: AttractorCamera; elapsed: number };
 
 export function useStallTourCamera({
   tour,
@@ -36,9 +36,9 @@ export function useStallTourCamera({
   onAdvance,
 }: {
   tour: StallTour | null;
-  destination: TourCamera | null;
-  camera: TourCamera;
-  setCamera: Dispatch<SetStateAction<TourCamera>>;
+  destination: AttractorCamera | null;
+  camera: AttractorCamera;
+  setCamera: Dispatch<SetStateAction<AttractorCamera>>;
   onAdvance: () => void;
 }) {
   const current = useRef<Leg | null>(null);

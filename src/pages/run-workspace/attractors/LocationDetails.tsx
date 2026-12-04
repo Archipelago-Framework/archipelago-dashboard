@@ -58,12 +58,6 @@ function Episode({ episode }: { episode: AttractorAnalysis['episodes'][number] }
             <dd>{humanise(episode.termination_reason)}</dd>
           </div>
         )}
-        {episode.target_reached !== null && (
-          <div>
-            <dt>Target reached</dt>
-            <dd>{episode.target_reached ? 'Yes' : 'No'}</dd>
-          </div>
-        )}
       </dl>
     </details>
   );

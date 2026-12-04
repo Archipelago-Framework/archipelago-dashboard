@@ -28,10 +28,8 @@ const DEFAULT_APPEARANCE: Appearance = {
 type Layout = ReturnType<typeof fitPlot>;
 
 function ticks(low: number, high: number, count: number) {
-  const span = high - low;
-  const magnitude = Math.max(Math.abs(low), Math.abs(high));
-  // At these ranges the tick step can fall below the precision of a floating-point addition.
-  if (!Number.isFinite(span) || span < 1e-300 || magnitude > Number.MAX_VALUE / 2 || magnitude / span > 1e10) return [];
+  // A tiny tolerance can leave a span too small to step through at this magnitude, so it gets no ticks.
+  if (Math.max(Math.abs(low), Math.abs(high)) / (high - low) > 1e10) return [];
   return niceTicks(low, high, count);
 }
 

@@ -31,7 +31,7 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         <Contributions data={data} />
         {migrated && <Migration data={data} />}
       </div>
-      {attractors?.status === 'ready' ? (
+      {attractors.status === 'ready' ? (
         <div className="overview-analysis-grid">
           <AttractorPreview analysis={attractors} runId={run.run_id} />
           <Diversity data={data} />

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
+import { makeAttractors } from '@/test/fixtures.ts';
 
 import { arrowPath, DEFAULT_NODE_SIZE, fitnessScale, fitPlot, nodeRadius } from './plot.ts';
 
-const { nodes } = ATTRACTOR_EXPLAINABILITY.ready.attractors;
+const { nodes } = makeAttractors();
 
 describe('Attractor plot geometry', () => {
   it('gives original coordinates an equal aspect ratio in a wide viewport', () => {
