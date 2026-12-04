@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
@@ -11,6 +11,8 @@ import { displayScore, number, targetStatus } from './analysis.ts';
 import LonGraph, { type LonHeight, type TransferFocus } from './LonGraph.tsx';
 import { basinComponents, componentView } from './components.ts';
 import MigrationEvidence from './MigrationEvidence.tsx';
+import TransferExplorer from './TransferExplorer.tsx';
+import { transferRecords } from './transferRecords.ts';
 import '../network/network.css';
 import './lon.css';
 
@@ -225,8 +227,16 @@ function LandscapePanel({
 function Study({ run, result, evidence }: { run: Run; result: RunResult; evidence: LonAnalysis }) {
   const [height, setHeight] = useState<LonHeight>('fitness');
   const [componentChoice, setComponentChoice] = useState<string | null>(null);
+  const transferSection = useRef<HTMLElement>(null);
+  const [selection, setSelection] = useState<string | null>(null);
   const { reference, island, trajectory } = evidence;
   const maximising = result.run.maximising;
+  const transfers = useMemo(() => transferRecords(evidence, maximising), [evidence, maximising]);
+  const maxGeneration = useMemo(() => {
+    const lastCheckpoint = trajectory?.checkpoints.reduce((latest, { generation }) => Math.max(latest, generation), 0) ?? 0;
+    return transfers.reduce((latest, { generation }) => Math.max(latest, generation), lastCheckpoint);
+  }, [trajectory, transfers]);
+  const transfer = transfers.find((item) => item.id === selection);
   const operator = trajectory ? undefined : island?.operator;
   const graph = trajectory ?? operator;
   const components = useMemo(() => basinComponents(graph), [graph]);
@@ -306,6 +316,17 @@ function Study({ run, result, evidence }: { run: Run; result: RunResult; evidenc
           <p className="lon-graph-caption ink-2">This saved result contains no genome-to-basin verification.</p>
         )}
       </section>
+      {transfers.length > 0 && (
+        <TransferExplorer
+          sectionRef={transferSection}
+          records={transfers}
+          selected={transfer}
+          onSelect={setSelection}
+          maxGeneration={maxGeneration}
+          islands={trajectory?.expected_islands ?? result.run.islands}
+          maximising={maximising}
+        />
+      )}
       <Counts evidence={evidence} runId={run.run_id} />
 
       {(evidence.copy_count > 0 || !!trajectory?.migrations.length) && <MigrationEvidence evidence={evidence} maximising={maximising} />}
