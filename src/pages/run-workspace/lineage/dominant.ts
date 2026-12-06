@@ -24,9 +24,10 @@ export function markedMoments(moments: Moment[]) {
 // Placing each step at the latest generation seen so far keeps the line in order.
 export function placedGenerations(line: LineageStep[]) {
   const placed = new Map<LineageStep, number>();
+  const end = line.at(-1)?.generation ?? 0;
   let latest = 0;
   for (const step of line) {
-    latest = Math.max(latest, step.generation);
+    latest = Math.min(Math.max(latest, step.generation), end);
     placed.set(step, latest);
   }
   return placed;

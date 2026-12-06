@@ -30,4 +30,9 @@ describe('placedGenerations', () => {
     const drifting = [step('f', 0), step('a', 30), step('m', 12), step('b', 40)];
     expect([...placedGenerations(drifting).values()]).toEqual([0, 30, 30, 40]);
   });
+
+  it('never places a step after the best, even when a migrant counted further on its own island', () => {
+    const ahead = [step('f', 0), step('m', 43), step('best', 40)];
+    expect([...placedGenerations(ahead).values()]).toEqual([0, 40, 40]);
+  });
 });
