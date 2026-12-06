@@ -15,6 +15,7 @@ import ConvergenceTab from './convergence/ConvergenceTab.tsx';
 import DetailsTab from './details/DetailsTab.tsx';
 import DivergenceTab from './divergence/DivergenceTab.tsx';
 import Header from './Header.tsx';
+import LineageTab from './lineage/LineageTab.tsx';
 import MigrationTab from './migration/MigrationTab.tsx';
 import type { Camera } from './network/camera.ts';
 import NetworkTab from './network/NetworkTab.tsx';
@@ -108,6 +109,7 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
         {tab === 'migration' && <MigrationTab run={data} result={result} />}
         {tab === 'divergence' && <DivergenceTab run={data} result={result} />}
         {tab === 'attribution' && <AttributionTab run={data} result={result} />}
+        {tab === 'lineage' && <LineageTab run={data} result={result} />}
         {tab === 'details' && <DetailsTab run={data} result={result} />}
       </div>
     </>

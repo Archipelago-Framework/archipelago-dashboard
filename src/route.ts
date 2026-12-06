@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 // A run page's tabs in display order; the first is where a run opens.
-export const RUN_TABS = ['overview', 'network', 'attractors', 'migration', 'convergence', 'divergence', 'attribution', 'details'] as const;
+export const RUN_TABS = ['overview', 'network', 'attractors', 'migration', 'convergence', 'divergence', 'attribution', 'lineage', 'details'] as const;
 
 export type RunTab = (typeof RUN_TABS)[number];
 
@@ -13,6 +13,7 @@ export const RUN_TAB_LABELS: Record<RunTab, string> = {
   convergence: 'Convergence',
   divergence: 'Divergence',
   attribution: 'Attribution',
+  lineage: 'Lineage',
   details: 'Details',
 };
 

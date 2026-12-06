@@ -114,6 +114,44 @@ export type ShapleyAttribution = {
 
 type ExplainabilityAnalysisUnavailable = { status: 'unavailable'; detail: string };
 
+type LineageFlow = { step: number; source: number; destination: number; founder: number; share: number };
+
+type LineageMoment = 'founder' | 'migration' | 'improvement' | 'best';
+
+type LineageStep = {
+  individual_id: string;
+  island_id: number;
+  generation: number;
+  fitness: number;
+  operator: string | null;
+  share: number;
+  others: { island_id: number; share: number }[];
+  moments: LineageMoment[];
+};
+
+// Where an island best's inheritance came from, splitting each child between its parents by pedigree.
+export type BestLineage = {
+  status: 'ready';
+  island_id: number;
+  // Evaluations in the best's ancestry, the best included.
+  ancestry_size: number;
+  // Largest share first; the shares sum to one.
+  founders: { island_id: number; share: number }[];
+  // The generations the flows are sampled at, from 0 to the best's generation.
+  columns: number[];
+  flows: LineageFlow[];
+  // Migrants in the best's ancestry.
+  migration_count: number;
+  // Foreign shares of the other individuals the best's island evaluated in the best's generation, ascending.
+  cohort_foreign_shares: number[];
+  // Their exact average, taken before the shares are thinned; null when the best had no generation-mates.
+  cohort_mean: number | null;
+  // From a founder to the best, each step the parent that carries the most of the one after it.
+  dominant_lineage: LineageStep[];
+};
+
+type LineageAttribution = { status: 'ready'; islands: Record<number, BestLineage | ExplainabilityAnalysisUnavailable> };
+
 // A best-so-far interval on one island. Evaluation counts are one-based and a censored end is the last observation.
 type AttractorEpisode = {
   id: string;
@@ -398,6 +436,7 @@ export type RunResult = {
   explainability: {
     shapley: ShapleyAttribution | ExplainabilityAnalysisUnavailable;
     attractors: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
+    lineage: LineageAttribution | ExplainabilityAnalysisUnavailable;
   };
   malformed_rows: number;
   warnings: string[];
