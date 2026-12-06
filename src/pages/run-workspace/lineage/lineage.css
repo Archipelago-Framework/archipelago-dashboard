@@ -2,6 +2,43 @@
   margin-top: 16px;
 }
 
+.lineage-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.lineage-toggle i {
+  width: 16px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.lineage-toggle:hover {
+  color: var(--ink-2);
+}
+.lineage-toggle[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--ink) 55%, transparent);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.lineage-card .card-header .lineage-toggle {
+  margin-left: auto;
+}
+.lineage-card .card-header .lineage-toggle + .card-header-end {
+  margin-left: 10px;
+}
 .lineage-tip {
   min-width: 220px;
   white-space: nowrap;

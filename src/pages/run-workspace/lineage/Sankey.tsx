@@ -1,20 +1,24 @@
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { reducedMotion } from '@/style.ts';
 import type { BestLineage } from '@/types.ts';
 
+import { curveThrough, MARK_GAP, markedMoments, markRows, momentsOf, placedGenerations, type Moment } from './dominant.ts';
 import { easeOut, percent, sankeyLayout, spreadLabels, type SankeyBand, type SankeyNode } from './lineage.ts';
+import { MomentKey, MomentMark, MomentTip } from './moments.tsx';
 import { BandTip, BarTip } from './tips.tsx';
 
 import './sankey.css';
 
 type Point = { x: number; y: number };
 type Hover = Point & { band: SankeyBand | null; node: SankeyNode | null };
+type Dominant = { title: string; shown: boolean };
 
 const NODE_WIDTH = 10;
 const SWEEP_MS = 1300;
+const DRAW_MS = 1200;
 // Least hoverable height of a band or bar, in pixels.
 const HIT = 10;
 
@@ -64,10 +68,17 @@ function generationAxis(width: number, end: number) {
 const tipAt = ({ x, y }: Point, width: number) => (x > width * 0.65 ? { right: width - x + 14, top: y + 12 } : { left: x + 14, top: y + 12 });
 
 // A column per sampled generation, a node per island holding some of the best, and bands coloured by founder island.
-export default function Sankey({ lineage }: { lineage: BestLineage }) {
+export default function Sankey({ lineage, dominant }: { lineage: BestLineage; dominant?: Dominant }) {
   const [ref, { width }] = useSize();
   const [focus, setFocus] = useState<number | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
+  const [marked, setMarked] = useState<(Point & { moment: Moment }) | null>(null);
+  // While the chart first sweeps in, the lineage waits for it; switched on later, it draws straight away.
+  const [intro, setIntro] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setIntro(false), SWEEP_MS + DRAW_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const height = 300;
   const top = 8;
   const { nodes, bands } = sankeyLayout(lineage, height, 10);
@@ -78,6 +89,27 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
   const highlighted = hover?.band?.flow.founder ?? focus;
   const sweep = useSweep(left, width);
   const centreOf = (node: SankeyNode) => (node.y0 + node.y1) / 2 + top;
+
+  // At each column the dominant lineage sits on the node of the island its latest step was on.
+  const line = lineage.dominant_lineage;
+  const placed = placedGenerations(line);
+  const points = lineage.columns.flatMap((generation, column) => {
+    const step = [...line].reverse().find((candidate) => placed.get(candidate)! <= generation) ?? line[0]!;
+    const node = nodes.find((entry) => entry.column === column && entry.island === step.island_id);
+    return node ? [{ x: x(column) + NODE_WIDTH / 2, y: centreOf(node) }] : [];
+  });
+  const curve = curveThrough(points);
+  const overlay = dominant?.shown && points.length > 1;
+  const { moments, migrations } = dominant ? momentsOf(line) : { moments: [], migrations: 0 };
+  const shown = markedMoments(moments);
+  const momentX = (moment: Moment) => axis.x(placed.get(moment.step)!) + NODE_WIDTH / 2;
+  const rows = markRows(shown.map(momentX));
+  const drawStart = intro ? SWEEP_MS : 0;
+  // A mark appears as the drawing line reaches it.
+  const reached = (px: number) => {
+    const [first, final] = [points[0]?.x ?? 0, points.at(-1)?.x ?? 1];
+    return `${Math.round(drawStart + Math.min(1, Math.max(0, (px - first) / Math.max(1, final - first))) * DRAW_MS * 0.85)}ms`;
+  };
 
   // Every founder island at the first column gets a label, nudged at least 15px apart so none overlap.
   const firsts = nodes.filter((node) => node.column === 0).sort((a, b) => centreOf(a) - centreOf(b));
@@ -183,6 +215,33 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
                 ))}
               </g>
             )}
+            {overlay && (
+              <>
+                <path className="sankey-lineage-halo" d={curve.path} pathLength={1} style={{ animationDelay: `${drawStart}ms` }} />
+                <path className="sankey-lineage" d={curve.path} pathLength={1} style={{ animationDelay: `${drawStart}ms` }} />
+                {shown.map((moment, i) => {
+                  const px = momentX(moment);
+                  const py = curve.yAt(px);
+                  const offset = 20 + rows[i]! * MARK_GAP;
+                  const y = py > top + height / 2 ? py - offset : py + offset;
+                  return (
+                    <MomentMark
+                      key={i}
+                      moment={moment}
+                      x={px}
+                      y={y}
+                      from={py}
+                      delay={reached(px)}
+                      onHover={(hovered) => {
+                        setMarked(hovered && { moment: hovered, x: px, y });
+                        // Reaching a mark crosses bands; none should stay highlighted under its popup.
+                        if (hovered) setHover(null);
+                      }}
+                    />
+                  );
+                })}
+              </>
+            )}
             <g className="sankey-axis">
               {lineage.columns.map((generation, column) =>
                 compact && column !== 0 && column !== last ? null : (
@@ -202,12 +261,18 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
             </g>
           </svg>
         )}
-        {hover && (hover.band || hover.node) && (
+        {marked && dominant && (
+          <div className="hover-tip lineage-tip" style={tipAt(marked, width)}>
+            <MomentTip moment={marked.moment} title={dominant.title} length={line.length} />
+          </div>
+        )}
+        {!marked && hover && (hover.band || hover.node) && (
           <div className="hover-tip lineage-tip" style={tipAt(hover, width)}>
             {hover.band ? <BandTip flow={hover.band.flow} columns={lineage.columns} /> : hover.node && <BarTip lineage={lineage} node={hover.node} />}
           </div>
         )}
       </div>
+      {overlay && <MomentKey moments={moments} total={migrations} />}
     </div>
   );
 }

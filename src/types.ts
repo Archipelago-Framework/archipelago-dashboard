@@ -116,9 +116,9 @@ type ExplainabilityAnalysisUnavailable = { status: 'unavailable'; detail: string
 
 export type LineageFlow = { step: number; source: number; destination: number; founder: number; share: number };
 
-type LineageMoment = 'founder' | 'migration' | 'improvement' | 'best';
+export type LineageMoment = 'founder' | 'migration' | 'improvement' | 'best';
 
-type LineageStep = {
+export type LineageStep = {
   individual_id: string;
   island_id: number;
   generation: number;

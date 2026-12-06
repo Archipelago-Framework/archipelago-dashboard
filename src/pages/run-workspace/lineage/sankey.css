@@ -50,6 +50,32 @@
   fill: var(--ink-2);
 }
 
+.sankey-lineage,
+.sankey-lineage-halo {
+  fill: none;
+  stroke-dasharray: 1;
+  pointer-events: none;
+}
+.sankey-lineage {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.sankey-lineage-halo {
+  stroke: var(--surface);
+  stroke-width: 6;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sankey-lineage,
+  .sankey-lineage-halo {
+    animation: sankey-draw 1.2s var(--ease) backwards;
+  }
+}
+@keyframes sankey-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
 .sankey-labels text {
   font-size: 12px;
   cursor: pointer;
@@ -61,4 +87,101 @@
 .sankey-label-leader {
   fill: none;
   stroke: var(--border-strong);
+}
+
+.moment-mark {
+  cursor: default;
+}
+.moment-mark line {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.moment-disc {
+  fill: var(--surface-2);
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.moment-mark:hover .moment-disc {
+  stroke: var(--ink);
+}
+.moment-symbol {
+  fill: var(--ink);
+  stroke: none;
+}
+.moment-symbol.migration {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.moment-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.moment-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.moment-key-line {
+  width: 18px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.moment-ripple {
+  fill: none;
+  stroke: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.moment-head {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.15s var(--ease);
+}
+.moment-mark:hover .moment-head {
+  transform: scale(1.15);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moment-stem {
+    stroke-dasharray: 1;
+    animation: moment-stem 0.3s var(--ease) var(--delay) backwards;
+  }
+  .moment-head {
+    animation: moment-land 0.4s var(--ease) calc(var(--delay) + 0.2s) backwards;
+  }
+  .moment-ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: moment-ripple 0.9s var(--ease) calc(var(--delay) + 0.35s);
+  }
+}
+@keyframes moment-stem {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes moment-land {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes moment-ripple {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
 }

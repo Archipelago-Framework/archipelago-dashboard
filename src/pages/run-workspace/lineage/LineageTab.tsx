@@ -67,12 +67,14 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
     const fallback = result.run_best_island ?? bests[0]?.island_id ?? 0;
     return linked !== null && bests.some((best) => best.island_id === Number(linked)) ? Number(linked) : fallback;
   });
+  const [dominantShown, setDominantShown] = useState(true);
   const select = (next: number) => {
     setIsland(next);
     window.history.replaceState(null, '', `${window.location.pathname}?island=${next}`);
   };
   const lineage = lineages[island];
   const best = bests.find((entry) => entry.island_id === island);
+  const title = result.run_best_island === island ? 'Run best' : `Island ${island} best`;
 
   return (
     <>
@@ -89,17 +91,27 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
           <section className="card lineage-card">
             <div className="card-header">
               <h3>Inheritance flow</h3>
+              {lineage.columns.length > 1 && lineage.dominant_lineage.length > 1 && (
+                <button className="lineage-toggle" aria-pressed={dominantShown} onClick={() => setDominantShown((shown) => !shown)}>
+                  <i />
+                  Dominant lineage
+                </button>
+              )}
               <AnalysisInfo title="Inheritance flow" className="card-header-end">
                 <p>
                   Each bar is the share of the best sitting on an island at that generation. Each band is a slice of it between two columns, coloured
                   by the island whose founders it came from.
+                </p>
+                <p>
+                  The white line is its dominant lineage: from the best back, each step goes to the parent that passed on the most. Generations are
+                  each island&apos;s own count.
                 </p>
               </AnalysisInfo>
             </div>
             {lineage.columns.length === 1 ? (
               <p className="lineage-founder-case">Island {island}&apos;s best is one of its founders, so it has no ancestry to trace.</p>
             ) : (
-              <Sankey key={island} lineage={lineage} />
+              <Sankey key={island} lineage={lineage} dominant={lineage.dominant_lineage.length > 1 ? { title, shown: dominantShown } : undefined} />
             )}
           </section>
         </>

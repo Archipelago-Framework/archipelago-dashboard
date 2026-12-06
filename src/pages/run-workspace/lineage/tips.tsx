@@ -7,10 +7,10 @@ import type { BestLineage, LineageFlow } from '@/types.ts';
 import { barMix, percent, type SankeyNode } from './lineage.ts';
 
 // A label and value, or a string heading the rows after it.
-type TipRow = [ReactNode, ReactNode] | string;
+export type TipRow = [ReactNode, ReactNode] | string;
 
 // The shape every popup on the tab takes: a head, its main figure, then label and value rows.
-function LineageTip({ head, hero, aside, rows }: { head: ReactNode; hero: ReactNode; aside?: ReactNode; rows: TipRow[] }) {
+export function LineageTip({ head, hero, aside, rows }: { head: ReactNode; hero: ReactNode; aside?: ReactNode; rows: TipRow[] }) {
   return (
     <>
       <div className="lineage-tip-head">{head}</div>
@@ -32,7 +32,7 @@ function LineageTip({ head, hero, aside, rows }: { head: ReactNode; hero: ReactN
   );
 }
 
-function IslandName({ island }: { island: number }) {
+export function IslandName({ island }: { island: number }) {
   return (
     <span className="lineage-tip-island">
       <IslandSwatch island={island} />
