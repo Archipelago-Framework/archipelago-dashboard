@@ -1,10 +1,11 @@
-import { useState, type PointerEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import { reducedMotion } from '@/style.ts';
 import type { BestLineage } from '@/types.ts';
 
-import { percent, sankeyLayout, spreadLabels, type SankeyBand, type SankeyNode } from './lineage.ts';
+import { easeOut, percent, sankeyLayout, spreadLabels, type SankeyBand, type SankeyNode } from './lineage.ts';
 import { BandTip, BarTip } from './tips.tsx';
 
 import './sankey.css';
@@ -13,8 +14,43 @@ type Point = { x: number; y: number };
 type Hover = Point & { band: SankeyBand | null; node: SankeyNode | null };
 
 const NODE_WIDTH = 10;
+const SWEEP_MS = 1300;
 // Least hoverable height of a band or bar, in pixels.
 const HIT = 10;
+
+// A clip that uncovers the chart left to right, so it reads as time running towards the best.
+// `at` gives when the sweep reaches x, for marks that appear as it passes.
+function useSweep(left: number, width: number) {
+  const clipId = useId().replaceAll(':', '');
+  const rect = useRef<SVGRectElement>(null);
+  const measured = width > 0;
+  useLayoutEffect(() => {
+    const node = rect.current;
+    if (!node) return;
+    if (reducedMotion()) return void node.setAttribute('width', '100000');
+    const begun = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - begun) / SWEEP_MS);
+      node.setAttribute('width', t === 1 ? '100000' : String(left + easeOut(t) * (node.ownerSVGElement!.clientWidth - left)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [measured, left]);
+  const at = (x: number) => {
+    const progress = Math.min(1, Math.max(0, (x - left) / Math.max(1, width - left)));
+    return `${Math.round((1 - Math.cbrt(1 - progress)) * SWEEP_MS)}ms`;
+  };
+  const clip = (
+    <defs>
+      <clipPath id={clipId}>
+        <rect ref={rect} x={-50} y={-50} width={0} height={100000} />
+      </clipPath>
+    </defs>
+  );
+  return { clip, clipPath: `url(#${clipId})`, at, end: `${SWEEP_MS - 120}ms` };
+}
 
 // Generations past `end` sit at its end, as island-local counts run ahead on some islands.
 function generationAxis(width: number, end: number) {
@@ -37,9 +73,10 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
   const { nodes, bands } = sankeyLayout(lineage, height, 10);
   const last = lineage.columns.length - 1;
   const axis = generationAxis(width, lineage.columns[last]!);
-  const { compact } = axis;
+  const { compact, left } = axis;
   const x = (column: number) => axis.x(lineage.columns[column]!);
   const highlighted = hover?.band?.flow.founder ?? focus;
+  const sweep = useSweep(left, width);
   const centreOf = (node: SankeyNode) => (node.y0 + node.y1) / 2 + top;
 
   // Every founder island at the first column gets a label, nudged at least 15px apart so none overlap.
@@ -69,7 +106,8 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
             aria-label="Where the best's inheritance sat over time"
             onPointerLeave={() => setHover(null)}
           >
-            <g>
+            {sweep.clip}
+            <g clipPath={sweep.clipPath}>
               {bands.map((band, i) => (
                 <path
                   key={i}
@@ -101,6 +139,8 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
                   height={Math.max(1.5, node.y1 - node.y0)}
                   rx={2}
                   fill={islandColor(node.island)}
+                  className="lineage-fade"
+                  style={{ animationDelay: sweep.at(x(node.column)) }}
                 />
                 <rect
                   className="sankey-hit"
@@ -111,7 +151,13 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
                   onPointerMove={(event) => setHover({ ...at(event), band: null, node })}
                 />
                 {!compact && node.column === last && (
-                  <text x={x(last) + NODE_WIDTH + 10} y={centreOf(node)} dominantBaseline="middle">
+                  <text
+                    x={x(last) + NODE_WIDTH + 10}
+                    y={centreOf(node)}
+                    dominantBaseline="middle"
+                    className="lineage-fade"
+                    style={{ animationDelay: sweep.end }}
+                  >
                     <tspan className="sankey-node-name">Island {node.island} best</tspan>
                   </text>
                 )}
@@ -122,7 +168,7 @@ export default function Sankey({ lineage }: { lineage: BestLineage }) {
                 {firsts.map((node, i) => (
                   <g
                     key={node.island}
-                    className={highlighted === node.island ? 'on' : undefined}
+                    className={`lineage-fade${highlighted === node.island ? ' on' : ''}`}
                     onPointerEnter={() => setFocus(node.island)}
                     onPointerLeave={() => setFocus(null)}
                   >

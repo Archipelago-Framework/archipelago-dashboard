@@ -8,6 +8,9 @@ export const percent = (share: number, decimals = 1) => {
   return `${share === 0 || share === 1 ? share * 100 : (share * 100).toFixed(decimals)}%`;
 };
 
+// Clamped, as the first frame can be stamped slightly before the animation starts.
+export const easeOut = (t: number) => 1 - (1 - Math.max(0, t)) ** 3;
+
 export const foreignShare = (lineage: BestLineage) => 1 - (lineage.founders.find((founder) => founder.island_id === lineage.island_id)?.share ?? 0);
 
 // The best's share on each island at every column, read from the flows leaving it or, for the last, entering it.

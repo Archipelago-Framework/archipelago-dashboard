@@ -57,6 +57,17 @@
   gap: 6px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .lineage-fade {
+    animation: lineage-fade 0.5s var(--ease) backwards;
+  }
+}
+@keyframes lineage-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 .lineage-founder-case {
   margin: 0;
   padding: 28px 0 20px;

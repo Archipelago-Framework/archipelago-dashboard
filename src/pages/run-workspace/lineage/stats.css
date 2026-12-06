@@ -1,3 +1,6 @@
+.lineage-summary {
+  animation: enter 0.5s var(--ease) backwards;
+}
 .lineage-summary > div {
   justify-content: center;
 }
@@ -87,4 +90,26 @@
 .cohort-key-mean {
   height: 11px;
   border-left: 1.5px dashed var(--ink-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cohort-strip-track i {
+    animation: cohort-settle 0.6s var(--ease) backwards;
+  }
+  .cohort-mean,
+  .cohort-best {
+    animation: cohort-slide 0.9s var(--ease) 0.2s backwards;
+  }
+}
+@keyframes cohort-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes cohort-slide {
+  from {
+    left: 0;
+    opacity: 0;
+  }
 }

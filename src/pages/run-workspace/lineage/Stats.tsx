@@ -1,10 +1,30 @@
+import { useEffect, useState } from 'react';
+
 import { numberFormat } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
+import { reducedMotion } from '@/style.ts';
 import type { BestLineage, IslandBest } from '@/types.ts';
 
-import { foreignShare, percent } from './lineage.ts';
+import { easeOut, foreignShare, percent } from './lineage.ts';
 
 import './stats.css';
+
+function useCountUp(target: number) {
+  const [value, setValue] = useState(reducedMotion() ? target : 0);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const begun = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - begun) / 1100);
+      setValue(target * easeOut(t));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return value;
+}
 
 // Pads the values' range to at least a point wide, so bunched values still spread apart.
 // It also returns the decimals that keep labels on that range distinct.
@@ -35,7 +55,7 @@ function CohortStrip({ shares, foreign, mean }: { shares: number[]; foreign: num
         <span>{percent(low, decimals)}</span>
         <div className="cohort-strip-track">
           {shares.map((share, i) => (
-            <i key={i} style={{ left: at(share), top: `${50 + (((i * 37) % 7) - 3) * 11}%` }} />
+            <i key={i} style={{ left: at(share), top: `${50 + (((i * 37) % 7) - 3) * 11}%`, animationDelay: `${(i * 53) % 400}ms` }} />
           ))}
           <b className="cohort-mean" style={{ left: at(mean) }} />
           <b className="cohort-best" style={{ left: at(foreign) }} />
@@ -66,11 +86,13 @@ export default function Stats({ lineage, best }: { lineage: BestLineage; best: I
   const shares = lineage.cohort_foreign_shares;
   const foreign = foreignShare(lineage);
   const top = lineage.founders.find((founder) => founder.island_id !== lineage.island_id);
+  const shownForeign = useCountUp(foreign);
+  const shownAncestry = useCountUp(lineage.ancestry_size);
   return (
     <section className="card stat-strip lineage-summary">
       <div>
         <span className="muted">Inherited from other islands</span>
-        <strong>{percent(foreign)}</strong>
+        <strong>{percent(shownForeign)}</strong>
         <span className="stat-note">
           {top ? `Most from Island ${top.island_id}'s founders (${percent(top.share)})` : `All from Island ${lineage.island_id}'s own founders`}
         </span>
@@ -78,7 +100,7 @@ export default function Stats({ lineage, best }: { lineage: BestLineage; best: I
       <div>
         <span className="muted">Ancestry</span>
         <strong>
-          {numberFormat.format(lineage.ancestry_size)}
+          {numberFormat.format(Math.round(shownAncestry))}
           <small>{lineage.ancestry_size === 1 ? 'evaluation' : 'evaluations'}</small>
         </strong>
         <span className="stat-note">
