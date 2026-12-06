@@ -1,0 +1,64 @@
+.sankey-plot {
+  position: relative;
+}
+.sankey-plot svg {
+  display: block;
+  overflow: visible;
+}
+.sankey-band {
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+.sankey-focused .sankey-band {
+  opacity: 0.12;
+}
+.sankey-focused .sankey-band.on {
+  opacity: 0.85;
+}
+.sankey .sankey-hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-linejoin: round;
+}
+.sankey-band-outline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.sankey-node rect {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.sankey-node text {
+  font-size: 12px;
+  pointer-events: none;
+}
+.sankey-node-name {
+  fill: var(--ink);
+}
+.sankey-node-share {
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sankey-axis text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sankey-axis .sankey-axis-title {
+  fill: var(--ink-2);
+}
+
+.sankey-labels text {
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.sankey-focused .sankey-labels g:not(.on) text {
+  opacity: 0.45;
+}
+.sankey-label-leader {
+  fill: none;
+  stroke: var(--border-strong);
+}

@@ -114,7 +114,7 @@ export type ShapleyAttribution = {
 
 type ExplainabilityAnalysisUnavailable = { status: 'unavailable'; detail: string };
 
-type LineageFlow = { step: number; source: number; destination: number; founder: number; share: number };
+export type LineageFlow = { step: number; source: number; destination: number; founder: number; share: number };
 
 type LineageMoment = 'founder' | 'migration' | 'improvement' | 'best';
 

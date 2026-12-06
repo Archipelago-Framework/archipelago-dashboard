@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { fitness } from '@/format.ts';
+import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { reducedMotion } from '@/style.ts';
 import type { IslandBest, Run, RunResult } from '@/types.ts';
 
 import { foreignShare, percent } from './lineage.ts';
+import Sankey from './Sankey.tsx';
 import Stats from './Stats.tsx';
 
 import './lineage.css';
@@ -82,7 +84,25 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
           detail={lineage?.status === 'unavailable' ? lineage.detail : undefined}
         />
       ) : (
-        <Stats key={island} lineage={lineage} best={best} />
+        <>
+          <Stats key={island} lineage={lineage} best={best} />
+          <section className="card lineage-card">
+            <div className="card-header">
+              <h3>Inheritance flow</h3>
+              <AnalysisInfo title="Inheritance flow" className="card-header-end">
+                <p>
+                  Each bar is the share of the best sitting on an island at that generation. Each band is a slice of it between two columns, coloured
+                  by the island whose founders it came from.
+                </p>
+              </AnalysisInfo>
+            </div>
+            {lineage.columns.length === 1 ? (
+              <p className="lineage-founder-case">Island {island}&apos;s best is one of its founders, so it has no ancestry to trace.</p>
+            ) : (
+              <Sankey key={island} lineage={lineage} />
+            )}
+          </section>
+        </>
       )}
     </>
   );

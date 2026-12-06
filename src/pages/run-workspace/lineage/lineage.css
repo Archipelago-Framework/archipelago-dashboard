@@ -1,3 +1,69 @@
+.lineage-card {
+  margin-top: 16px;
+}
+
+.lineage-tip {
+  min-width: 220px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lineage-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.lineage-tip-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.lineage-tip-hero small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.lineage-mix {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.lineage-mix i {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.lineage-tip-section {
+  margin: 8px 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.lineage-tip-island {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lineage-founder-case {
+  margin: 0;
+  padding: 28px 0 20px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
 .island-picker {
   display: flex;
   gap: 6px;

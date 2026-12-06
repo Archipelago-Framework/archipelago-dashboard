@@ -1,0 +1,167 @@
+import { useState, type PointerEvent } from 'react';
+
+import { islandColor } from '@/colors.ts';
+import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import type { BestLineage } from '@/types.ts';
+
+import { percent, sankeyLayout, spreadLabels, type SankeyBand, type SankeyNode } from './lineage.ts';
+import { BandTip, BarTip } from './tips.tsx';
+
+import './sankey.css';
+
+type Point = { x: number; y: number };
+type Hover = Point & { band: SankeyBand | null; node: SankeyNode | null };
+
+const NODE_WIDTH = 10;
+// Least hoverable height of a band or bar, in pixels.
+const HIT = 10;
+
+// Generations past `end` sit at its end, as island-local counts run ahead on some islands.
+function generationAxis(width: number, end: number) {
+  const compact = width < 560;
+  const left = compact ? 4 : 96;
+  const right = compact ? 4 : 96;
+  return { compact, left, x: (generation: number) => left + (Math.min(generation, end) / Math.max(1, end)) * (width - left - right - NODE_WIDTH) };
+}
+
+// Flips the popup to the point's left in the right third of the chart.
+const tipAt = ({ x, y }: Point, width: number) => (x > width * 0.65 ? { right: width - x + 14, top: y + 12 } : { left: x + 14, top: y + 12 });
+
+// A column per sampled generation, a node per island holding some of the best, and bands coloured by founder island.
+export default function Sankey({ lineage }: { lineage: BestLineage }) {
+  const [ref, { width }] = useSize();
+  const [focus, setFocus] = useState<number | null>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
+  const height = 300;
+  const top = 8;
+  const { nodes, bands } = sankeyLayout(lineage, height, 10);
+  const last = lineage.columns.length - 1;
+  const axis = generationAxis(width, lineage.columns[last]!);
+  const { compact } = axis;
+  const x = (column: number) => axis.x(lineage.columns[column]!);
+  const highlighted = hover?.band?.flow.founder ?? focus;
+  const centreOf = (node: SankeyNode) => (node.y0 + node.y1) / 2 + top;
+
+  // Every founder island at the first column gets a label, nudged at least 15px apart so none overlap.
+  const firsts = nodes.filter((node) => node.column === 0).sort((a, b) => centreOf(a) - centreOf(b));
+  const labelYs = spreadLabels(firsts.map(centreOf), 15, top + height);
+
+  const at = (event: PointerEvent<SVGElement>) => {
+    const box = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+  const bandPath = ({ flow, sourceY, targetY, thickness }: SankeyBand) => {
+    const [from, to] = [x(flow.step) + NODE_WIDTH, x(flow.step + 1)];
+    const middle = (from + to) / 2;
+    const [s, t] = [sourceY + top, targetY + top];
+    return `M${from},${s} C${middle},${s} ${middle},${t} ${to},${t} L${to},${t + thickness} C${middle},${t + thickness} ${middle},${s + thickness} ${from},${s + thickness} Z`;
+  };
+
+  return (
+    <div className="sankey">
+      <div ref={ref} className="sankey-plot">
+        {width > 0 && last > 0 && (
+          <svg
+            width={width}
+            height={height + top + 44}
+            className={highlighted !== null ? 'sankey-focused' : undefined}
+            role="img"
+            aria-label="Where the best's inheritance sat over time"
+            onPointerLeave={() => setHover(null)}
+          >
+            <g>
+              {bands.map((band, i) => (
+                <path
+                  key={i}
+                  className={`sankey-band${band.flow.founder === highlighted ? ' on' : ''}`}
+                  d={bandPath(band)}
+                  fill={islandColor(band.flow.founder)}
+                />
+              ))}
+            </g>
+            {hover?.band && <path className="sankey-band-outline" d={bandPath(hover.band)} />}
+            {/* Invisible hit areas at least HIT tall, thinnest on top, so thin bands stay hoverable. */}
+            {[...bands]
+              .sort((a, b) => b.thickness - a.thickness)
+              .map((band) => (
+                <path
+                  key={`${band.flow.step}-${band.flow.source}-${band.flow.destination}-${band.flow.founder}`}
+                  className="sankey-hit"
+                  d={bandPath(band)}
+                  strokeWidth={Math.max(0, HIT - band.thickness)}
+                  onPointerMove={(event) => setHover({ ...at(event), band, node: null })}
+                />
+              ))}
+            {nodes.map((node) => (
+              <g key={`${node.column}-${node.island}`} className="sankey-node">
+                <rect
+                  x={x(node.column)}
+                  y={node.y0 + top}
+                  width={NODE_WIDTH}
+                  height={Math.max(1.5, node.y1 - node.y0)}
+                  rx={2}
+                  fill={islandColor(node.island)}
+                />
+                <rect
+                  className="sankey-hit"
+                  x={x(node.column) - 2}
+                  y={centreOf(node) - Math.max(HIT, node.y1 - node.y0) / 2}
+                  width={NODE_WIDTH + 4}
+                  height={Math.max(HIT, node.y1 - node.y0)}
+                  onPointerMove={(event) => setHover({ ...at(event), band: null, node })}
+                />
+                {!compact && node.column === last && (
+                  <text x={x(last) + NODE_WIDTH + 10} y={centreOf(node)} dominantBaseline="middle">
+                    <tspan className="sankey-node-name">Island {node.island} best</tspan>
+                  </text>
+                )}
+              </g>
+            ))}
+            {!compact && (
+              <g className="sankey-labels">
+                {firsts.map((node, i) => (
+                  <g
+                    key={node.island}
+                    className={highlighted === node.island ? 'on' : undefined}
+                    onPointerEnter={() => setFocus(node.island)}
+                    onPointerLeave={() => setFocus(null)}
+                  >
+                    {Math.abs(labelYs[i]! - centreOf(node)) > 2 && (
+                      <path className="sankey-label-leader" d={`M${x(0) - 7},${labelYs[i]} L${x(0) - 1},${centreOf(node)}`} />
+                    )}
+                    <text x={x(0) - 10} y={labelYs[i]} textAnchor="end" dominantBaseline="middle">
+                      <tspan className="sankey-node-name">Island {node.island}</tspan>
+                      <tspan className="sankey-node-share"> {percent(node.share)}</tspan>
+                    </text>
+                  </g>
+                ))}
+              </g>
+            )}
+            <g className="sankey-axis">
+              {lineage.columns.map((generation, column) =>
+                compact && column !== 0 && column !== last ? null : (
+                  <text
+                    key={column}
+                    x={x(column) + NODE_WIDTH / 2}
+                    y={height + top + 22}
+                    textAnchor={compact ? (column === 0 ? 'start' : 'end') : 'middle'}
+                  >
+                    {generation}
+                  </text>
+                )
+              )}
+              <text x={x(last) + NODE_WIDTH} y={height + top + 40} textAnchor="end" className="sankey-axis-title">
+                Generation
+              </text>
+            </g>
+          </svg>
+        )}
+        {hover && (hover.band || hover.node) && (
+          <div className="hover-tip lineage-tip" style={tipAt(hover, width)}>
+            {hover.band ? <BandTip flow={hover.band.flow} columns={lineage.columns} /> : hover.node && <BarTip lineage={lineage} node={hover.node} />}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
