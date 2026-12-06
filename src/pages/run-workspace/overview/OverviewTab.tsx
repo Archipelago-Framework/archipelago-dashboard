@@ -7,6 +7,7 @@ import AttractorPreview from './AttractorPreview.tsx';
 import Contributions from './Contributions.tsx';
 import Diversity from './Diversity.tsx';
 import Hero from './Hero.tsx';
+import Lineage from './Lineage.tsx';
 import Migration from './Migration.tsx';
 import NetworkPreview from './NetworkPreview.tsx';
 import { overviewData } from './overview.ts';
@@ -30,6 +31,7 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         </div>
         <Contributions data={data} />
         {migrated && <Migration data={data} />}
+        {migrated && <Lineage result={result} runId={run.run_id} />}
       </div>
       {attractors.status === 'ready' ? (
         <div className="overview-analysis-grid">

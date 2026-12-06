@@ -69,7 +69,7 @@
   min-height: 460px;
 }
 .overview-network.overview-network-tall {
-  grid-row: span 2;
+  grid-row: span 3;
 }
 .overview-analysis-grid {
   display: grid;

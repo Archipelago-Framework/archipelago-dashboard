@@ -42,7 +42,7 @@ export function IslandName({ island }: { island: number }) {
 }
 
 // Shares are scaled to their sum, as flex-grow values summing to under one leave the bar short.
-function MixBar({ mix }: { mix: [number, number][] }) {
+export function MixBar({ mix }: { mix: [number, number][] }) {
   const total = mix.reduce((sum, [, share]) => sum + share, 0) || 1;
   return (
     <span className="lineage-mix" aria-hidden>
