@@ -1,15 +1,16 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { numberFormat } from '@/format.ts';
-import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
+import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { useCompactLayout } from '@/responsive.ts';
 import type { AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
 
 import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
-import { scopeOf, type Settings } from './plot.ts';
+import { locationLabel, scopeOf, type Settings } from './plot.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/viewer/inspector.css';
@@ -127,6 +128,7 @@ function Attractors({
   const stops = useMemo(() => finalStallStops(analysis, scope, islands), [analysis, scope, islands]);
   const tour = playback && stops.length ? { ...playback, stop: stops[playback.step] ?? null, total: stops.length } : null;
   const location = scope.nodes.find(({ node }) => node.id === selected);
+  const detailsSheet = useCompactLayout() && location !== undefined;
   const selectLocation = useCallback(
     (id: string | null) => {
       stopTour();
@@ -170,7 +172,7 @@ function Attractors({
         onFullScreen={() => void toggleFullScreen()}
       />
       <aside className="network-inspector" aria-label="Attractor inspector">
-        {location ? (
+        {location && !detailsSheet ? (
           <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
         ) : (
           <StallOverview
@@ -185,6 +187,13 @@ function Attractors({
           />
         )}
       </aside>
+      {detailsSheet && (
+        <Sheet label={locationLabel(location.node.id)} className="network-details-sheet" onClose={() => setSelected(null)}>
+          <div className="network-inspector">
+            <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
+          </div>
+        </Sheet>
+      )}
     </section>
   );
 }

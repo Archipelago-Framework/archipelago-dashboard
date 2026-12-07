@@ -7,7 +7,6 @@
   border-left: 1px solid var(--border);
   background: var(--surface);
 }
-
 .network-inspector-section h3 {
   display: flex;
   align-items: center;
@@ -16,14 +15,12 @@
   font-size: 14px;
   font-weight: 600;
 }
-
 .network-best-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 12px;
 }
-
 .network-best {
   display: flex;
   align-items: center;
@@ -36,31 +33,25 @@
     background 0.15s,
     opacity 0.2s;
 }
-
 .network-best:hover {
   background: var(--hover);
 }
-
 .network-best.network-best-touring {
   background: var(--surface-3);
 }
-
 .network-tour-controls {
   display: flex;
   gap: 6px;
   margin-top: 12px;
 }
-
 .network-tour {
   position: relative;
   flex: 1;
   overflow: hidden;
 }
-
 .network-tour > :not(.network-tour-progress) {
   position: relative;
 }
-
 .network-tour-progress {
   position: absolute;
   inset: 0;
@@ -68,29 +59,24 @@
   transform-origin: left;
   transition: transform 1.6s var(--ease);
 }
-
 .network-tour-label {
   animation: network-tour-label 0.22s var(--ease);
 }
-
 @keyframes network-tour-label {
   from {
     opacity: 0;
     transform: translateY(3px);
   }
 }
-
 .network-tour.network-tour-on {
   border-color: color-mix(in srgb, var(--ink) 30%, transparent);
 }
-
 .network-tour-stop {
   flex: none;
   width: 32px;
   padding: 0;
   animation: network-tour-stop 0.24s var(--ease);
 }
-
 @keyframes network-tour-stop {
   from {
     width: 0;
@@ -98,59 +84,49 @@
     opacity: 0;
   }
 }
-
 .network-best-text {
   flex: 1;
   min-width: 0;
 }
-
 .network-best-text small {
   display: block;
   color: var(--muted);
   font-size: 12px;
 }
-
 .network-best b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
 .network-cluster {
   animation: network-fade 0.3s var(--ease);
 }
-
 @keyframes network-fade {
   from {
     opacity: 0;
     transform: translateY(4px);
   }
 }
-
 .network-cluster-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-
 .network-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
 }
-
 .network-badge-best {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   color: var(--ink);
 }
-
 .network-cluster .key-value-list {
   margin-top: 16px;
 }
-
 .network-hash {
   display: inline-flex;
   align-items: center;
@@ -159,18 +135,15 @@
   color: var(--ink-2);
   transition: color 0.15s;
 }
-
 .network-hash span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 150px;
 }
-
 .network-hash:hover {
   color: var(--ink);
 }
-
 .network-hash svg {
   flex: none;
 }
@@ -186,12 +159,18 @@
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .network-inspector {
     grid-row: 3;
     grid-column: 1;
     contain: none;
     border-left: 0;
     border-top: 1px solid var(--border);
+  }
+}
+
+@media (pointer: coarse) {
+  .network-tour {
+    min-height: 40px;
   }
 }

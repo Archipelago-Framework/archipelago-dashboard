@@ -3,7 +3,6 @@
   background: color-mix(in srgb, var(--surface-3) 88%, transparent);
   color: var(--ink);
 }
-
 @container (max-width: 640px) {
   .network-group-label {
     display: none;
@@ -12,15 +11,12 @@
     padding: 0 9px;
   }
 }
-
 .network-height-menu .network-panel {
   width: max-content;
 }
-
 .network-option.network-option-on {
   background: var(--surface-3);
 }
-
 .network-option-check {
   display: grid;
   place-items: center;
@@ -30,6 +26,12 @@
 
 .network-menu-caption {
   color: var(--muted);
+}
+.network-menu-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .network-scale {
@@ -47,14 +49,50 @@
   transition: opacity 0.3s;
   pointer-events: none;
 }
-
 .network-scale i {
   width: 3px;
   height: 120px;
   border-radius: 2px;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 12%, transparent), color-mix(in srgb, var(--ink) 75%, transparent));
 }
-
 .network-scale.network-scale-off {
   opacity: 0;
+}
+
+@media (max-width: 960px) {
+  .network-toolbar .network-height-menu .network-menu-button {
+    justify-content: space-between;
+    width: 100%;
+    height: 40px;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .network-toolbar .network-height-menu svg,
+  .network-toolbar .network-menu-caption {
+    flex: none;
+  }
+  .network-toolbar .network-chip-button {
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    padding-inline: 12px;
+  }
+  .network-scale {
+    right: 10px;
+  }
+  .network-scale i {
+    height: 72px;
+  }
+  .network-toolbar .network-group-label {
+    display: inline;
+  }
+}
+@container (max-width: 360px) {
+  .network-toolbar .network-group-label {
+    display: none;
+  }
+  .network-toolbar .network-chip-button {
+    width: 40px;
+    padding: 0;
+  }
 }

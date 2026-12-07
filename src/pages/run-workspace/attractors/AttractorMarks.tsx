@@ -115,9 +115,9 @@ const AttractorMarks = memo(function AttractorMarks({
             data-tour-muted={toured !== null && toured !== node.id ? true : undefined}
             onClick={() => onSelect(node.id)}
             onKeyDown={(event) => onNodeKey(event, node.id)}
-            onPointerEnter={() => onHover?.(node.id)}
+            onPointerEnter={(event) => event.pointerType !== 'touch' && onHover?.(node.id)}
             onPointerLeave={() => onHover?.(null)}
-            onFocus={() => onHover?.(node.id)}
+            onFocus={(event) => event.currentTarget.matches(':focus-visible') && onHover?.(node.id)}
             onBlur={() => onHover?.(null)}
           >
             <circle className="attractor-dot" data-node-id={node.id} cx={x} cy={y} r={radius} fill={fill} />

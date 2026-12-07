@@ -136,11 +136,41 @@ export function useAttractorCamera({
     return () => plot.removeEventListener('wheel', onWheel);
   }, [wheelEnabled, cx, cy, height, onMove]);
 
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ x: number; y: number; distance: number } | null>(null);
+  const gesture = () => {
+    const [a, b] = touches.current.values();
+    return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) } : null;
+  };
   const startPan = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      const rect = event.currentTarget.getBoundingClientRect();
+      touches.current.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+      pinch.current = gesture();
+      if (pinch.current) {
+        for (const id of touches.current.keys()) if (!event.currentTarget.hasPointerCapture(id)) event.currentTarget.setPointerCapture(id);
+        drag.current = null;
+        return;
+      }
+    }
     if (event.button !== 0 || drag.current) return;
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (touches.current.has(event.pointerId)) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      touches.current.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+      const from = pinch.current;
+      const to = gesture();
+      pinch.current = to;
+      if (from && to && from.distance > 0 && to.distance > 0) {
+        onMove?.();
+        setCamera((view) =>
+          zoom({ ...view, x: view.x + to.x - from.x, y: view.y + to.y - from.y }, to.distance / from.distance, to.x - cx, to.y - cy)
+        );
+        return;
+      }
+    }
     const previous = drag.current;
     if (!previous || previous.id !== event.pointerId) return;
     const dx = event.clientX - previous.x;
@@ -154,6 +184,7 @@ export function useAttractorCamera({
     setCamera((view) => ({ ...view, x: view.x + dx, y: view.y + dy }));
   };
   const stopPan = (event: PointerEvent<HTMLDivElement>) => {
+    if (touches.current.delete(event.pointerId)) pinch.current = gesture();
     if (event.pointerId === drag.current?.id) drag.current = null;
   };
   const zoomBy = (factor: number) => {
@@ -189,7 +220,8 @@ export function useAttractorCamera({
       onPointerMove: move,
       onPointerUp: stopPan,
       onPointerCancel: stopPan,
-      onLostPointerCapture: stopPan,
+      // A touch starts captured by the mark under it, and moving that capture to the plot must not end the drag.
+      onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => event.target === event.currentTarget && stopPan(event),
       onPointerLeave: (event: PointerEvent<HTMLDivElement>) => {
         if (drag.current && !event.currentTarget.hasPointerCapture(event.pointerId)) stopPan(event);
       },

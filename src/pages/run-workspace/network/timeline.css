@@ -134,3 +134,35 @@
     animation: none;
   }
 }
+
+@media (max-width: 640px) {
+  .network-timeline {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    height: auto;
+    padding: 8px;
+  }
+  .network-timeline-caption {
+    width: auto;
+  }
+  .network-timeline-status {
+    white-space: normal;
+  }
+  .network-timeline input[type='range'] {
+    height: 32px;
+  }
+  .network-counts {
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    order: 1;
+    justify-content: center;
+    gap: 2px 12px;
+    padding-block: 1px;
+    border: 0;
+  }
+  .network-play,
+  .network-speed {
+    min-width: 36px;
+    height: 36px;
+  }
+}

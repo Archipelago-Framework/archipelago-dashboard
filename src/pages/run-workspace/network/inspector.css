@@ -2,19 +2,15 @@
   margin-bottom: 4px;
   background: var(--surface-2);
 }
-
 .network-best.network-best-run:hover {
   background: var(--surface-3);
 }
-
 .network-best.network-best-hidden {
   opacity: 0.5;
 }
-
 .network-best-faded {
   opacity: 0.6;
 }
-
 .network-best-mark {
   flex: none;
   width: 10px;
@@ -22,19 +18,16 @@
   border: 1.75px solid var(--ink);
   border-radius: 50%;
 }
-
 .network-best-mark.network-best-mark-run {
   border: 0;
   border-radius: 0;
   background: var(--ink);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-
 .network-badge-best .network-best-mark {
   width: 8px;
   height: 8px;
 }
-
 .network-hash-row {
   display: flex;
   align-items: center;
@@ -43,7 +36,6 @@
   margin-top: 9px;
   font-size: 13px;
 }
-
 .network-cluster-migrations {
   display: flex;
   flex-direction: column;
@@ -51,11 +43,9 @@
   margin-top: 16px;
   font-size: 13px;
 }
-
 .network-cluster-migrations > .muted {
   margin-bottom: 4px;
 }
-
 .network-cluster-link {
   display: flex;
   align-items: center;
@@ -67,23 +57,22 @@
   text-align: left;
   transition: background 0.15s;
 }
-
 .network-cluster-link:hover {
   background: var(--hover);
 }
-
 .network-cluster-link b {
   margin-left: auto;
   font-weight: 500;
   white-space: nowrap;
 }
-
+.network-cluster-link-name {
+  min-width: 0;
+}
 .network-cluster-link-direction {
   width: 34px;
   color: var(--muted);
   font-size: 11.5px;
 }
-
 .network-fly {
   width: 100%;
   margin-top: 18px;

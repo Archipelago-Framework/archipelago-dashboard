@@ -1,19 +1,20 @@
+.network-viewport {
+  position: absolute;
+  inset: 0;
+}
 .network-canvas.network-dragging {
   cursor: grabbing;
 }
-
 .network-panel-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding-right: 2px;
 }
-
 .network-panel-title-row .network-text-button {
   font-size: 11px;
   letter-spacing: 0.04em;
 }
-
 .network-text-button {
   padding: 5px 8px;
   border-radius: 6px;
@@ -23,12 +24,10 @@
     color 0.15s,
     background 0.15s;
 }
-
 .network-text-button:hover {
   background: var(--hover);
   color: var(--ink);
 }
-
 .network-option,
 .network-switch-row {
   display: flex;
@@ -40,29 +39,24 @@
   text-align: left;
   transition: background 0.15s;
 }
-
 .network-option:hover,
 .network-switch-row:hover:not(:disabled) {
   background: var(--hover);
 }
-
 .network-switch-row:disabled {
   opacity: 0.5;
   cursor: default;
 }
-
 .network-row-text {
   flex: 1;
   min-width: 0;
 }
-
 .network-row-text small {
   display: block;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
 }
-
 /* An on/off switch with its label, in a menu. */
 .network-switch {
   display: flex;
@@ -78,7 +72,6 @@
     background 0.15s,
     border-color 0.15s;
 }
-
 .network-switch::after {
   content: '';
   width: 12px;
@@ -89,16 +82,13 @@
     transform 0.22s var(--ease),
     background 0.15s;
 }
-
 .network-switch-row[aria-checked='true'] .network-switch {
   border-color: var(--accent);
   background: var(--accent);
 }
-
 .network-switch-row small {
   white-space: nowrap;
 }
-
 .network-switch-row[aria-checked='true'] .network-switch::after {
   transform: translateX(12px);
   background: var(--accent-ink);
@@ -108,14 +98,12 @@
   display: block;
   padding: 7px 8px 8px;
 }
-
 .network-slider-head {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 4px;
 }
-
 .network-slider-head b {
   color: var(--ink-2);
   font-weight: 500;
@@ -124,4 +112,14 @@
 
 .network-hover {
   z-index: 4;
+}
+
+@media (max-width: 960px) {
+  .network-viewport {
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    min-height: clamp(260px, 50dvh, 600px);
+    overflow: hidden;
+  }
 }

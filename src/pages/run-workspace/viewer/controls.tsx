@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import Icon, { type IconName } from '@/components/Icon.tsx';
+import { useSwipeDown } from '@/gestures.ts';
+import { usePhoneLayout } from '@/responsive.ts';
 import { vars } from '@/style.ts';
+
+import './sheet.css';
 
 // A button with a panel under it. The panel closes on a click outside the pair or on Escape.
 export function MenuButton({
@@ -24,9 +29,11 @@ export function MenuButton({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const phone = usePhoneLayout();
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => !root.current?.contains(event.target as Node) && onClose();
+    const outside = (event: PointerEvent) =>
+      !root.current?.contains(event.target as Node) && !(event.target as Element).closest?.('.network-sheet') && onClose();
     const escape = (event: KeyboardEvent) => event.key === 'Escape' && (event.stopPropagation(), onClose());
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape, true);
@@ -45,11 +52,16 @@ export function MenuButton({
       >
         {button}
       </button>
-      {open && (
-        <div className={`network-panel network-panel-${align}`} role="dialog" aria-label={label}>
-          {children}
-        </div>
-      )}
+      {open &&
+        (phone ? (
+          <Sheet label={label} className="network-panel" onClose={onClose}>
+            {children}
+          </Sheet>
+        ) : (
+          <div className={`network-panel network-panel-${align}`} role="dialog" aria-label={label}>
+            {children}
+          </div>
+        ))}
     </div>
   );
 }
@@ -77,6 +89,22 @@ export function NodeSize({ value, onChange, resetValue = 1 }: { value: number; o
   );
 }
 
+// In browser full screen only the network is drawn, so it opens inside that instead of the page.
+export function Sheet({ label, className = '', onClose, children }: { label: string; className?: string; onClose: () => void; children: ReactNode }) {
+  const sheet = useRef<HTMLDivElement>(null);
+  const grip = useSwipeDown(sheet, onClose);
+  return createPortal(
+    <>
+      <div className="menu-sheet-scrim" aria-hidden="true" onPointerDown={onClose} />
+      <div ref={sheet} className={`network-sheet ${className}`.trim()} role="dialog" aria-label={label}>
+        <div className="drawer-grip" aria-hidden="true" {...grip} />
+        {children}
+      </div>
+    </>,
+    document.fullscreenElement ?? document.body
+  );
+}
+
 export function ToolButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
   return (
     <button className="network-tool" aria-label={label} title={label} onClick={onClick}>
@@ -85,22 +113,41 @@ export function ToolButton({ icon, label, onClick }: { icon: IconName; label: st
   );
 }
 
+type Shortcuts = [string, string][];
+
+function ShortcutList({ shortcuts, kind }: { shortcuts: Shortcuts; kind?: 'mouse' | 'touch' }) {
+  return (
+    <dl className={`network-shortcuts${kind ? ` network-shortcuts-${kind}` : ''}`}>
+      {shortcuts.map(([keys, action]) => (
+        <div key={keys}>
+          <dt>{keys}</dt>
+          <dd>{action}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 // A viewer's help: what it shows, then its shortcuts.
-export function HelpPanel({ title, shortcuts, children }: { title: string; shortcuts: [string, string][]; children: ReactNode }) {
+export function HelpPanel({
+  title,
+  shortcuts,
+  touchShortcuts,
+  children,
+}: {
+  title: string;
+  shortcuts: Shortcuts;
+  touchShortcuts?: Shortcuts;
+  children: ReactNode;
+}) {
   return (
     <>
       <div className="network-panel-title">{title}</div>
       {children}
       <hr />
       <div className="network-panel-title">Moving around</div>
-      <dl className="network-shortcuts">
-        {shortcuts.map(([keys, action]) => (
-          <div key={keys}>
-            <dt>{keys}</dt>
-            <dd>{action}</dd>
-          </div>
-        ))}
-      </dl>
+      <ShortcutList shortcuts={shortcuts} kind={touchShortcuts && 'mouse'} />
+      {touchShortcuts && <ShortcutList shortcuts={touchShortcuts} kind="touch" />}
     </>
   );
 }

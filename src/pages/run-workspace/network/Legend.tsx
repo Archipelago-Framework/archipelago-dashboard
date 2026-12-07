@@ -126,45 +126,49 @@ export default function Legend({
   };
   return (
     <div className="network-layers network-glass" role="group" aria-label="Islands and layers">
+      <span className="network-island-label">Islands</span>
       <IslandDots scene={scene} settings={settings} change={change} onFocusIsland={onFocusIsland} />
       <span className="network-layers-divider" />
-      {LAYERS.filter((layer) => layer.key !== 'migrations' || hasRoutes).map((layer) => {
-        const on = settings.layers[layer.key];
-        const toggle = (
-          <button
-            key={layer.key}
-            className={`network-layer${on ? '' : ' network-layer-off'}`}
-            aria-pressed={on}
-            title={layer.title}
-            onClick={() => change({ layers: { ...settings.layers, [layer.key]: !on } })}
-          >
-            <LayerGlyph layer={layer.key} />
-            {layer.label}
-          </button>
-        );
-        const filter = filters[layer.key];
-        if (!filter) return toggle;
-        return (
-          <span key={layer.key} className="network-layer-group">
-            {toggle}
-            <MenuButton
-              open={menu === filter.menu}
-              onOpen={() => setMenu(filter.menu)}
-              onClose={() => setMenu(null)}
-              label={filter.label}
-              className={`network-layer-filter network-layer-filter-${filter.menu}`}
-              button={
-                <>
-                  {filter.badge && <span className="network-layer-count">{filter.badge}</span>}
-                  <Icon name="chevD" size={13} />
-                </>
-              }
+      <span className="network-layers-label">Layers</span>
+      <div className="network-layer-options">
+        {LAYERS.filter((layer) => layer.key !== 'migrations' || hasRoutes).map((layer) => {
+          const on = settings.layers[layer.key];
+          const toggle = (
+            <button
+              key={layer.key}
+              className={`network-layer${on ? '' : ' network-layer-off'}`}
+              aria-pressed={on}
+              title={layer.title}
+              onClick={() => change({ layers: { ...settings.layers, [layer.key]: !on } })}
             >
-              {filter.panel}
-            </MenuButton>
-          </span>
-        );
-      })}
+              <LayerGlyph layer={layer.key} />
+              {layer.label}
+            </button>
+          );
+          const filter = filters[layer.key];
+          if (!filter) return toggle;
+          return (
+            <div key={layer.key} className="network-layer-group">
+              {toggle}
+              <MenuButton
+                open={menu === filter.menu}
+                onOpen={() => setMenu(filter.menu)}
+                onClose={() => setMenu(null)}
+                label={filter.label}
+                className={`network-layer-filter network-layer-filter-${filter.menu}`}
+                button={
+                  <>
+                    {filter.badge && <span className="network-layer-count">{filter.badge}</span>}
+                    <Icon name="chevD" size={13} />
+                  </>
+                }
+              >
+                {filter.panel}
+              </MenuButton>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

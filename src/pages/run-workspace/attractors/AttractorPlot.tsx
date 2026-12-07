@@ -3,10 +3,11 @@ import { useMemo, useState, type Dispatch, type KeyboardEvent, type SetStateActi
 import { fitness, numberFormat } from '@/format.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { useCompactLayout } from '@/responsive.ts';
 import type { AttractorAnalysis, Run } from '@/types.ts';
 
 import AttractorMarks, { FitnessLegend } from './AttractorMarks.tsx';
-import Toolbar, { PlotLayers } from './Toolbar.tsx';
+import Toolbar, { PlotLayers, ZoomControl } from './Toolbar.tsx';
 import { FinalStallAnnotation, useStallTourCamera, type StallTour } from './FinalStallTour.tsx';
 import { saveAttractorImage } from './image.ts';
 import { fitPlot, locationLabel, locationTotals, usePlotModel, type Placed, type PlotScope, type Settings } from './plot.ts';
@@ -168,11 +169,12 @@ export default function AttractorPlot({
   const [legend, legendSize] = useSize();
   const [layers, layersSize] = useSize();
   const original = analysis.layout.method === 'original';
+  const stacked = useCompactLayout();
   // The plot fits in the room the floating controls leave, 14px from each, plus the axes' labels when it has axes.
-  const top = toolbarSize.height + 28;
-  const bottom = layersSize.height + 28;
-  const right = legendSize.width ? legendSize.width + 32 : 24;
-  const margin = original ? { left: 80, right, top, bottom: bottom + 46 } : { left: 24, right, top, bottom };
+  const top = stacked ? 52 : toolbarSize.height + 28;
+  const bottom = stacked ? 16 : layersSize.height + 28;
+  const right = stacked ? 16 : legendSize.width ? legendSize.width + 32 : 24;
+  const margin = original ? { left: 80, right, top, bottom: bottom + 46 } : { left: stacked ? 16 : 24, right, top, bottom };
   const width = Math.max(1, (measured.width || 640) - margin.left - margin.right);
   const height = Math.max(1, (measured.height || 340) - margin.top - margin.bottom);
   const cx = margin.left + width / 2;
@@ -246,7 +248,7 @@ export default function AttractorPlot({
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest('input, .network-panel')) return;
-    if (event.key.toLowerCase() !== 'f') return;
+    if (event.key.toLowerCase() !== 'f' || stacked) return;
     onFullScreen();
     event.preventDefault();
   };
@@ -257,13 +259,13 @@ export default function AttractorPlot({
         ref={toolbar}
         settings={settings}
         change={change}
-        zoom={camera.scale}
+        zoom={stacked ? null : camera.scale}
         hasLocations={hasLocations}
         onZoom={zoomBy}
         onReset={resetView}
         onSave={save}
         fullScreen={fullScreen}
-        onFullScreen={onFullScreen}
+        onFullScreen={stacked ? null : onFullScreen}
         original={original}
       />
       <div ref={box} className="attractor-viewport">
@@ -345,6 +347,7 @@ export default function AttractorPlot({
                 : 'No stalls met the threshold on the selected islands'}
           </p>
         )}
+        {stacked && <ZoomControl zoom={camera.scale} hasLocations={hasLocations} onZoom={zoomBy} corner />}
       </div>
       <div ref={legend} className={`attractor-legend-slot${analysis.nodes.length ? ' network-glass' : ''}`}>
         {analysis.nodes.length > 0 && <FitnessLegend {...scale} maximising={analysis.maximising} />}
