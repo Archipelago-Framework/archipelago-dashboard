@@ -7,3 +7,15 @@
     padding-inline: 24px;
   }
 }
+
+@media (max-width: 960px) {
+  .run-page {
+    padding-inline: var(--page-gutter);
+  }
+}
+
+@media (max-width: 640px) {
+  .run-page {
+    padding-top: 20px;
+  }
+}
