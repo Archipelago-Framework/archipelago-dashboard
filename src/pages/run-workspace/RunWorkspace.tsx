@@ -9,7 +9,7 @@ import type { Run } from '@/types.ts';
 
 import AttributionTab from './attribution/AttributionTab.tsx';
 import AttractorsTab from './attractors/AttractorsTab.tsx';
-import { DEFAULT_SETTINGS as DEFAULT_ATTRACTOR_SETTINGS } from './attractors/settings.ts';
+import { DEFAULT_SETTINGS as DEFAULT_ATTRACTOR_SETTINGS } from './attractors/plot.ts';
 import type { AttractorCamera } from './attractors/useAttractorCamera.ts';
 import ConvergenceTab from './convergence/ConvergenceTab.tsx';
 import DetailsTab from './details/DetailsTab.tsx';

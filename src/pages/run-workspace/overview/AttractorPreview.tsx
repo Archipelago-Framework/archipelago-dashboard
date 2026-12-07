@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { numberFormat } from '@/format.ts';
-import AttractorEmptyState from '@/pages/run-workspace/attractors/AttractorEmptyState.tsx';
+import { AttractorEmptyState } from '@/pages/run-workspace/attractors/AttractorsTab.tsx';
 import AttractorMarks, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorMarks.tsx';
-import { DEFAULT_NODE_SIZE, edgeLanes, fitnessBounds, fitnessScale, fitPlot, nodeRadius, scopeOf } from '@/pages/run-workspace/attractors/plot.ts';
+import { DEFAULT_NODE_SIZE, usePlotModel } from '@/pages/run-workspace/attractors/plot.ts';
 import { useAttractorCamera } from '@/pages/run-workspace/attractors/useAttractorCamera.ts';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { locationHref, navigate } from '@/route.ts';
@@ -21,15 +21,8 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
   const width = size.width || 320;
   const height = size.height || 240;
   const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({ cx: width / 2, cy: height / 2, height, wheelEnabled: engaged });
-  const original = analysis.layout.method === 'original';
-  const scope = useMemo(() => scopeOf(analysis, new Set(analysis.coverage.included_islands)), [analysis]);
-  const layout = useMemo(() => fitPlot(analysis.nodes, width, height, original), [analysis.nodes, width, height, original]);
-  const lanes = useMemo(() => edgeLanes(analysis.edges), [analysis.edges]);
-  const scale = useMemo(() => fitnessScale(fitnessBounds(analysis.nodes), true), [analysis.nodes]);
-  const radiusFor = useMemo(() => {
-    const radius = nodeRadius(analysis.nodes);
-    return (count: number) => radius(count) * DEFAULT_NODE_SIZE;
-  }, [analysis.nodes]);
+  // Too small a frame to nudge locations apart without losing the layout's shape, so they stay where they fall.
+  const { circles, scale, lanes } = usePlotModel(analysis, { width, height, nodeSize: DEFAULT_NODE_SIZE, logarithmic: true, separate: false });
   const openLocation = useCallback((location: string) => navigate(locationHref(runId, 'attractors', location)), [runId]);
 
   return (
@@ -45,14 +38,14 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
           tabIndex={0}
           role="group"
           aria-label="Attractor network preview"
-          aria-description="Drag or use the arrow keys to pan. Click to enable scroll zoom, or press plus or minus. Press R to reset."
+          aria-description="Drag or use the arrow keys to pan. Click to enable scroll zoom. Press R to reset."
           {...plotHandlers}
         >
           <svg
             viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
             style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}
           >
-            <AttractorMarks {...scope} layout={layout} radiusFor={radiusFor} lanes={lanes} fitnessIndex={scale.index} onSelect={openLocation} />
+            <AttractorMarks circles={circles} edges={analysis.edges} lanes={lanes} fitnessIndex={scale.index} onSelect={openLocation} />
           </svg>
         </div>
       </div>

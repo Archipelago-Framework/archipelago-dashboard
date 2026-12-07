@@ -35,7 +35,7 @@ const node = (id: string) => document.querySelector(`[data-node-id="${id}"]`);
 const islandButton = (island: number) =>
   within(screen.getByRole('group', { name: 'Filter by island' })).getByRole('button', { name: `Island ${island}` });
 const arrows = () => [...document.querySelectorAll('[data-edge-id]')].map((edge) => edge.getAttribute('data-island'));
-const totals = () => [...screen.getByRole('group', { name: 'Run totals' }).firstElementChild!.children].map((stat) => stat.textContent);
+const totals = () => document.querySelector('.attractor-summary')?.textContent;
 const islandStalls = () => within(screen.getByRole('list', { name: 'Island stall counts' })).getAllByRole('listitem');
 
 describe('AttractorsTab', () => {
@@ -70,7 +70,6 @@ describe('AttractorsTab', () => {
     expect(originalFill).toMatch(/^color-mix\(in srgb,/);
     expect(originalFill).not.toEqual(node('attractor-node-1')!.getAttribute('fill'));
     const scale = within(screen.getByRole('group', { name: 'Representative fitness scale' }));
-    expect(scale.getByText('Log scale')).toBeTruthy();
     expect(scale.getByText('4')).toBeTruthy();
     expect(scale.getByText('5.65685')).toBeTruthy();
     expect(scale.getByText('8')).toBeTruthy();
@@ -78,7 +77,7 @@ describe('AttractorsTab', () => {
     expect(screen.queryByText('MDS 1')).toBeNull();
     expect(screen.queryByText('MDS 2')).toBeNull();
     const combinedRadius = Number(shared.getAttribute('r'));
-    expect(totals()).toEqual(['4 total', '1 improved', '3 final', '3 locations']);
+    expect(totals()).toBe('4 stalls at 3 locations · 1 improved · 3 final');
     expect(arrows()).toEqual(['0']);
     expect(document.querySelector('[data-edge-id]')?.hasAttribute('stroke')).toBe(false);
     const markers = shared.closest('svg')?.querySelectorAll('marker');
@@ -106,10 +105,11 @@ describe('AttractorsTab', () => {
 
     fireEvent.click(islandButton(1));
     expect(screen.getByText('Select islands to show their stalls')).toBeTruthy();
-    expect(totals()).toEqual(['4 total', '1 improved', '3 final', '3 locations']);
+    expect(totals()).toBe('4 stalls at 3 locations · 1 improved · 3 final');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset display settings' }));
+    [0, 1, 2].forEach((island) => fireEvent.click(islandButton(island)));
     expect(Number(node('attractor-node-0')!.getAttribute('r'))).toBe(combinedRadius);
+    expect(position()).toEqual(originalPosition);
     expect(node('attractor-node-2')).toBeTruthy();
     expect(arrows()).toEqual(['0']);
   });
@@ -133,23 +133,13 @@ describe('AttractorsTab', () => {
     const before = rows.map((row) => row.textContent);
     fireEvent.click(islandButton(0));
     expect(islandStalls().map((row) => row.textContent)).toEqual(before);
-    expect(totals()).toEqual(['4 total', '1 improved', '3 final', '3 locations']);
-    const runTotals = screen.getByRole('group', { name: 'Run totals' });
-    expect(runTotals.children).toHaveLength(1);
-    const badge = runTotals.firstElementChild!;
-    expect(badge.hasAttribute('title')).toBe(false);
-    expect([...badge.children].map((stat) => stat.getAttribute('title'))).toEqual([
-      'Stalls across all islands that met the minimum stall evaluations.',
-      'Stalls that ended when the island found a better candidate.',
-      'Stalls that lasted through the island’s last logged evaluation.',
-      'Distinct locations shown as nodes in the plot.',
-    ]);
+    expect(totals()).toBe('4 stalls at 3 locations · 1 improved · 3 final');
 
     const settings = screen.getByLabelText('Attractor settings');
     const controls = screen.getByRole('list', { name: 'Island stall counts' }).nextElementSibling;
     expect(controls?.contains(screen.getByRole('button', { name: 'Tour final stalls' }))).toBe(true);
     expect(controls?.nextElementSibling?.contains(settings)).toBe(true);
-    expect(within(settings).getByText('Coordinate precision')).toBeTruthy();
+    expect(within(settings).getByText('Location tolerance')).toBeTruthy();
   });
 
   it('highlights a hovered island’s locations and transitions without changing the filter', async () => {
@@ -237,18 +227,13 @@ describe('AttractorsTab', () => {
     expect(arrows()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /^Location #0/ }));
     expect(arrows()).toEqual([]);
-    expect(node('attractor-node-1')?.parentElement?.getAttribute('data-neighbour')).toBe('true');
-    expect(node('attractor-node-2')?.parentElement?.hasAttribute('data-neighbour')).toBe(false);
+    expect(node('attractor-node-1')?.parentElement?.getAttribute('data-related')).toBe('true');
+    expect(node('attractor-node-2')?.parentElement?.getAttribute('data-related')).toBe('false');
 
     fireEvent.click(scale.getByRole('button', { name: 'Linear' }));
     expect(mark.getAttribute('fill')).not.toBe(fill);
-    expect(screen.getByText('Linear scale')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset display settings' }));
+    fireEvent.click(log);
     expect(log.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Log scale')).toBeTruthy();
-    expect(transitions.getAttribute('aria-pressed')).toBe('true');
-    expect(arrows()).toEqual(['0']);
-    expect(Number(mark.getAttribute('r'))).toBe(radius);
     expect(mark.getAttribute('fill')).toBe(fill);
   });
 
@@ -275,7 +260,8 @@ describe('AttractorsTab', () => {
     expect(shared.getAttribute('fill')).toBe(fill);
     expect(arrows()).toEqual(['0']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset display settings' }));
+    fireEvent.click(toggle);
+    fireEvent.click(islandButton(1));
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(outline(shared)).toBeTruthy();
     expect(outline(onlyZero)).toBeTruthy();
@@ -291,6 +277,10 @@ describe('AttractorsTab', () => {
     const annotation = () => within(screen.getByRole('status', { name: 'Final stall tour stop' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Tour final stalls' }));
+    // The tour opens on an overview of every stop before it flies to the first.
+    await tick(32);
+    expect(screen.queryByRole('status', { name: 'Final stall tour stop' })).toBeNull();
+    await tick(900);
     await tick(32);
     expect(annotation().getByText('Island 0 final stall')).toBeTruthy();
     expect(annotation().getByText('1 of 2')).toBeTruthy();
@@ -322,6 +312,8 @@ describe('AttractorsTab', () => {
     fireEvent.click(islandButton(0));
     fireEvent.click(screen.getByRole('button', { name: 'Tour final stalls' }));
     await act(async () => vi.advanceTimersByTimeAsync(32));
+    await act(async () => vi.advanceTimersByTimeAsync(900));
+    await act(async () => vi.advanceTimersByTimeAsync(32));
     const stop = within(screen.getByRole('status', { name: 'Final stall tour stop' }));
     expect(stop.getByText('Island 1 final stall')).toBeTruthy();
     expect(stop.getByText('1 of 1')).toBeTruthy();
@@ -340,28 +332,30 @@ describe('AttractorsTab', () => {
     fireEvent.click(shared);
     expect(shared.getAttribute('aria-pressed')).toBe('true');
     expect(inspector.queryByText('Stall episodes', { selector: 'dt' })).toBeNull();
-    expect(inspector.getByText('100 evaluations to improvement')).toBeTruthy();
-    expect(inspector.getByText('120 evaluations observed')).toBeTruthy();
-    expect(inspector.getByText('Location fitness range')).toBeTruthy();
-    expect(inspector.getByText('Longest observed stall')).toBeTruthy();
-    expect(inspector.getByText('Improved').nextElementSibling?.textContent).toBe('1');
-    expect(inspector.getByText('Final stalls').nextElementSibling?.textContent).toBe('1');
-    expect(inspector.getByText('Final stall')).toBeTruthy();
+    const gap = (text: string) => inspector.queryByText(text, { selector: '.attractor-episode-head b' });
+    expect(gap('100 evals')).toBeTruthy();
+    expect(gap('120 evals')).toBeTruthy();
+    const stat = (label: string) => inspector.getByText(label, { selector: '.attractor-fact-list dt' }).nextElementSibling?.textContent;
+    expect(stat('Improved')).toBe('1');
+    expect(stat('Final')).toBe('1');
+    expect(stat('Longest stall')).toBe('120 evals');
+    expect(inspector.getByText('Final', { selector: '.tag' })).toBeTruthy();
     expect(inspector.queryByText('Representative location')).toBeNull();
     expect(inspector.queryByText('Transitions in / out')).toBeNull();
-    const episode = inspector.getByText('100 evaluations to improvement').closest('summary')!;
+    const episode = gap('100 evals')!.closest('summary')!;
     fireEvent.click(episode);
     expect(episode.closest('details')?.open).toBe(true);
     const episodeDetails = within(episode.parentElement!);
-    expect(episodeDetails.getByText('Incumbent').nextElementSibling?.textContent).toBe('candidate-0-1');
-    expect(episodeDetails.getByText('Fitness').nextElementSibling?.textContent).toBe('5');
+    const stalledOn = episodeDetails.getByText('Stalled on').parentElement!;
+    expect(stalledOn.querySelector('.monospace')?.textContent).toBe('candidate-0-1');
+    expect(stalledOn.querySelector('b')?.textContent).toBe('5');
     expect(inspector.getByText('candidate-0-101')).toBeTruthy();
     expect(inspector.queryByText('Outcome')).toBeNull();
 
     fireEvent.click(islandButton(0));
     expect(inspector.getByRole('heading', { name: 'Location #0' })).toBeTruthy();
-    expect(inspector.queryByText('100 evaluations to improvement')).toBeNull();
-    expect(inspector.getByText('120 evaluations observed')).toBeTruthy();
+    expect(gap('100 evals')).toBeNull();
+    expect(gap('120 evals')).toBeTruthy();
 
     fireEvent.click(islandButton(0));
     const other = screen.getByRole('button', { name: /^Location #1/ });
@@ -369,7 +363,7 @@ describe('AttractorsTab', () => {
     expect(document.activeElement).toBe(other);
     fireEvent.keyDown(other, { key: 'Enter' });
     expect(inspector.getByRole('heading', { name: 'Location #1' })).toBeTruthy();
-    expect(shared.getAttribute('data-neighbour')).toBe('true');
+    expect(shared.getAttribute('data-related')).toBe('true');
     fireEvent.keyDown(other, { key: 'Escape' });
     expect(inspector.getByRole('heading', { name: 'Stall episodes' })).toBeTruthy();
   });
@@ -389,7 +383,7 @@ describe('AttractorsTab', () => {
     });
 
     expect(screen.getByText('No stall locations could be plotted')).toBeTruthy();
-    expect(totals()).toEqual(['3 total', '1 improved', '2 final', '0 locations']);
+    expect(totals()).toBe('3 stalls at 0 locations · 1 improved · 2 final');
     expect(screen.getByLabelText<HTMLButtonElement>('Zoom in').disabled).toBe(true);
   });
 
@@ -404,7 +398,7 @@ describe('AttractorsTab', () => {
     await renderWorkspace('attractors', { run, result });
 
     const applied = within(screen.getByLabelText('Attractor settings'));
-    expect(within(applied.getByTitle(/for a stall to count/)).getByText('175 evaluations')).toBeTruthy();
-    expect(within(applied.getByTitle(/differs by less than this value/)).getByText('2e-8')).toBeTruthy();
+    expect(within(applied.getByTitle(/to count as a stall/)).getByText('175 evaluations')).toBeTruthy();
+    expect(within(applied.getByTitle(/share a location/)).getByText('2e-8')).toBeTruthy();
   });
 });

@@ -84,6 +84,7 @@
   fill: none;
   stroke: var(--attractor-arrow-ink);
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
   opacity: 0.46;
 }
 
@@ -96,7 +97,7 @@
 }
 
 .attractor-edge[data-related='false'] {
-  opacity: 0.16;
+  opacity: 0.08;
 }
 
 .attractor-edge[data-related='true'] {
@@ -116,6 +117,10 @@
   opacity: 0.12;
 }
 
+.attractor-node[data-related='false'] {
+  opacity: 0.3;
+}
+
 .attractor-edge[data-tour-muted='true'] {
   opacity: 0.12;
 }
@@ -125,51 +130,69 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .attractor-marks {
+    animation: attractor-marks-in 700ms var(--ease) backwards;
+  }
+
   .attractor-edge,
   .attractor-node {
     transition: opacity 160ms var(--ease);
   }
+
+  .attractor-edge[data-tour-muted],
+  .attractor-node[data-tour-muted],
+  .attractor-node[data-toured] {
+    transition-duration: 450ms;
+  }
+
+  .attractor-ring {
+    transition: opacity 250ms var(--ease);
+  }
+
+  .attractor-dot {
+    transition: stroke 120ms var(--ease);
+  }
 }
 
 .attractor-dot {
-  stroke: var(--bg);
-  stroke-width: 0.9;
+  stroke: #000;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
-.attractor-dot[data-shared='true'] {
-  stroke: var(--ink-2);
+.attractor-node:is(:hover, :focus-visible) .attractor-dot {
+  stroke: var(--ink);
+  stroke-width: 1.5;
 }
 
 .attractor-final-stall-mark {
-  fill: none;
-  stroke: var(--ink-2);
-  stroke-width: 1.15;
-  stroke-dasharray: 2 2;
-  vector-effect: non-scaling-stroke;
+  fill: #000;
   pointer-events: none;
 }
 
-.attractor-selection {
+.attractor-ring {
   fill: none;
-  stroke: var(--ink-2);
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
   pointer-events: none;
-  visibility: hidden;
 }
 
-.attractor-node[data-neighbour='true'] .attractor-selection {
-  visibility: visible;
-  stroke-width: 0.85;
-  stroke-opacity: 0.65;
+.attractor-ring[data-faded] {
+  opacity: 0;
 }
 
-.attractor-node:is(:hover, :focus-visible, [aria-pressed='true'], [data-toured='true']) .attractor-selection {
-  visibility: visible;
-  stroke-width: 1.2;
-  stroke-opacity: 1;
+.attractor-ring-halo {
+  stroke: #000;
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
 }
 
-.attractor-node:is([aria-pressed='true'], [data-toured='true']) .attractor-selection {
+.attractor-ring-line {
   stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+@keyframes attractor-marks-in {
+  from {
+    opacity: 0;
+  }
 }

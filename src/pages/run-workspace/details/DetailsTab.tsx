@@ -106,8 +106,8 @@ function attractorRows(result: RunResult): Row[] {
     { label: 'Total stalls', value: numberFormat.format(summary.episode_count) },
     { label: 'Locations', value: numberFormat.format(summary.location_count) },
     { label: 'Final stalls', value: numberFormat.format(summary.censored_count) },
-    { label: 'Minimum stall evaluations', value: count(settings.min_stall_evaluations, 'evaluation') },
-    { label: 'Coordinate precision', value: settings.coordinate_epsilon },
+    { label: 'Minimum stall length', value: count(settings.min_stall_evaluations, 'evaluation') },
+    { label: 'Location tolerance', value: settings.coordinate_epsilon },
   ];
 }
 

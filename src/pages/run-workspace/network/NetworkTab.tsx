@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 
 import { useLiveGraph, type LiveGraphState } from '@/api/events.ts';
 import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import type { Graph, Run, RunResult } from '@/types.ts';
 
 import './network.css';
@@ -11,10 +12,9 @@ import HoverTip, { hoverStore } from './HoverTip.tsx';
 import { saveNetworkImage } from './image.ts';
 import Inspector from './Inspector.tsx';
 import Legend from './Legend.tsx';
-import type { Menu } from './MenuButton.tsx';
 import { createRenderer, type Renderer, type TourState, type ViewSettings } from './renderer.ts';
 import { buildScene, HEIGHTS } from './scene.ts';
-import type { Settings } from './settings.ts';
+import type { Menu, Settings } from './settings.ts';
 import Timeline, { RetryCountdown } from './Timeline.tsx';
 import Toolbar, { HeightScale } from './Toolbar.tsx';
 
@@ -48,12 +48,11 @@ function Network({
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [progress, setProgress] = useState(1);
-  const [fullScreen, setFullScreen] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
   const [supported, setSupported] = useState(true);
   const [tour, setTour] = useState<TourState | null>(null);
 
-  const workspace = useRef<HTMLDivElement>(null);
+  const { workspace, fullScreen, toggleFullScreen } = useFullScreen<HTMLDivElement>();
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
@@ -104,13 +103,6 @@ function Network({
     askedFor.current = null;
     if (node !== undefined) setTimeout(() => renderer.current?.flyTo(node), 300);
   }, [scene]);
-
-  useEffect(() => {
-    const onChange = () => setFullScreen(document.fullscreenElement === workspace.current);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-  const toggleFullScreen = () => (document.fullscreenElement ? document.exitFullscreen() : workspace.current?.requestFullscreen())?.catch(() => {});
 
   const pick = (node: number) => {
     const island = scene.islands[scene.slot[node]!]!;

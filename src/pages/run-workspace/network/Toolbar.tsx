@@ -1,9 +1,8 @@
-import Icon, { type IconName } from '@/components/Icon.tsx';
+import Icon from '@/components/Icon.tsx';
+import { HelpPanel, MenuButton, NodeSize, ToolButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
-import MenuButton, { type Menu } from './MenuButton.tsx';
-import NodeSize from './NodeSize.tsx';
 import { HEIGHTS, type HeightMode } from './scene.ts';
-import type { Change, Settings } from './settings.ts';
+import type { Change, Menu, Settings } from './settings.ts';
 
 function HeightPanel({ settings, change }: { settings: Settings; change: Change }) {
   return (
@@ -26,14 +25,6 @@ function HeightPanel({ settings, change }: { settings: Settings; change: Change 
   );
 }
 
-function ToolButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
-  return (
-    <button className="network-tool" aria-label={label} title={label} onClick={onClick}>
-      <Icon name={icon} size={16} />
-    </button>
-  );
-}
-
 const SHORTCUTS: [string, string][] = [
   ['Drag', 'Rotate'],
   ['Shift + Drag or Right-Drag', 'Pan'],
@@ -44,33 +35,6 @@ const SHORTCUTS: [string, string][] = [
   ['F', 'Full screen'],
   ['Esc', 'Clear the selection'],
 ];
-
-function HelpPanel() {
-  return (
-    <>
-      <div className="network-panel-title">Search network</div>
-      <p className="network-panel-hint">
-        Each node is a cluster of similar genomes from one island; its size grows logarithmically with its evaluation count. Positions come from
-        projected genome features, so nearby nodes hold similar genomes. Lines aggregate logged parent-to-child steps within an island, and cyan arcs
-        show migration.
-      </p>
-      <p className="network-panel-hint">
-        Where islands overlap, their colours blend. Group by island moves each island onto its own patch. Replay starts with one cluster per island,
-        then shows the rest in order of their first evaluation index.
-      </p>
-      <hr />
-      <div className="network-panel-title">Moving around</div>
-      <dl className="network-shortcuts">
-        {SHORTCUTS.map(([keys, action]) => (
-          <div key={keys}>
-            <dt>{keys}</dt>
-            <dd>{action}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
-  );
-}
 
 // Along the top of the stage: what height shows, grouping by island, node size, and the view tools.
 export default function Toolbar({
@@ -153,7 +117,17 @@ export default function Toolbar({
             align="end"
             button={<Icon name="help" size={16} />}
           >
-            <HelpPanel />
+            <HelpPanel title="Search network" shortcuts={SHORTCUTS}>
+              <p className="network-panel-hint">
+                Each node is a cluster of similar genomes from one island; its size grows logarithmically with its evaluation count. Positions come
+                from projected genome features, so nearby nodes hold similar genomes. Lines aggregate logged parent-to-child steps within an island,
+                and cyan arcs show migration.
+              </p>
+              <p className="network-panel-hint">
+                Where islands overlap, their colours blend. Group by island moves each island onto its own patch. Replay starts with one cluster per
+                island, then shows the rest in order of their first evaluation index.
+              </p>
+            </HelpPanel>
           </MenuButton>
         </div>
       </div>

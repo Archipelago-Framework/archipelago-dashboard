@@ -88,9 +88,18 @@
   text-align: right;
 }
 
+.attractor-tour-note[data-leaving] {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .attractor-tour-note {
-    animation: attractor-tour-note-in 240ms var(--ease) backwards;
+    transition: opacity 200ms var(--ease);
+    animation: attractor-tour-note-in 250ms var(--ease) backwards;
+  }
+
+  .attractor-tour-note-body {
+    animation: attractor-tour-note-in 250ms var(--ease) backwards;
   }
 }
 

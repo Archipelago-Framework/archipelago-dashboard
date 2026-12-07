@@ -4,8 +4,8 @@ import type { LiveGraphState } from '@/api/events.ts';
 import { useNow } from '@/clock.ts';
 import { numberFormat } from '@/format.ts';
 import { vars } from '@/style.ts';
+import { MorphIcon, PAUSE, PLAY } from '@/pages/run-workspace/viewer/tour.tsx';
 
-import MorphIcon, { PAUSE, PLAY } from './MorphIcon.tsx';
 import type { Scene } from './scene.ts';
 
 import './timeline.css';
