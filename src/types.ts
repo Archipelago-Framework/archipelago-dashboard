@@ -102,6 +102,8 @@ export type ShapleyGame = {
 
 export type ShapleyAttribution = {
   status: 'ready';
+  // Gains in orders of magnitude (log) or in fitness
+  scale: 'log' | 'linear';
   // Best fitness among the founders, the observed best, and the best whose whole ancestry was logged.
   baseline_fitness: number;
   observed_best_fitness: number;

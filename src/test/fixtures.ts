@@ -233,6 +233,7 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
   explainability: {
     shapley: {
       status: 'ready',
+      scale: 'linear',
       baseline_fitness: 100,
       observed_best_fitness: 60,
       supported_best_fitness: 60,
