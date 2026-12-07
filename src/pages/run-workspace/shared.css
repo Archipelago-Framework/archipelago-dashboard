@@ -200,6 +200,9 @@
   justify-content: flex-end;
   padding-right: 8px;
 }
+.heat-axis-row > .swatch {
+  display: none;
+}
 .heat-axis.heat-axis-corner {
   justify-content: flex-start;
   font-size: 11px;
@@ -293,4 +296,186 @@ button.heat-cell {
   font-weight: 500;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+.hover-tip-row b > .muted {
+  white-space: nowrap;
+}
+
+@media (width > 960px) {
+  .stat-strip:not(.stat-strip-single-line):has(> :nth-child(4):last-child) {
+    container: stat-strip / inline-size;
+    grid-template-columns: repeat(auto-fit, minmax(clamp(25%, (800px - 100%) * 999, 50%), 1fr));
+  }
+  @container stat-strip (width < 800px) {
+    .stat-strip > div:nth-child(3) {
+      border-left: 0;
+    }
+    .stat-strip > div:nth-child(n + 3) {
+      margin-top: 16px;
+    }
+  }
+}
+
+@media (max-width: 960px) {
+  .stat-strip,
+  .stat-strip.stat-strip-single-line {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0;
+    gap: 0;
+  }
+  .stat-strip:has(> :last-child:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stat-strip > div,
+  .stat-strip.stat-strip-single-line > div {
+    gap: 5px;
+    padding: clamp(14px, 2.2vw, 20px);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .stat-strip:not(.stat-strip-compact) strong {
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 640px) {
+  .stat-strip,
+  .stat-strip.stat-strip-single-line,
+  .stat-strip:has(> :last-child:nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat-strip > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .stat-strip > div:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+  .stat-strip > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (640px < width <= 960px) {
+  .heat-grid .heat-cell {
+    aspect-ratio: auto;
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 640px) {
+  .empty-state {
+    min-height: max(200px, calc(100dvh - 320px));
+  }
+  .card-heading {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .card-heading > h3 {
+    flex: 0 1 auto;
+  }
+  .card-header {
+    row-gap: 7px;
+    margin-bottom: 16px;
+  }
+  .card-header h3 {
+    font-size: 16px;
+    letter-spacing: -0.015em;
+  }
+  .card-heading:has(> .muted) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .card-heading > .muted {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .card-heading > .card-header-end {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .card-header:has(> .segmented-control.card-header-end) {
+    column-gap: 8px;
+  }
+  .card-header > .segmented-control.card-header-end button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .key-value-list dd {
+    overflow-wrap: anywhere;
+  }
+  .heat-grid {
+    --heat-cell-min: max-content;
+    padding: 2px 2px 6px;
+  }
+  .heat-cell {
+    min-width: 27px;
+    padding-inline: 3px;
+  }
+  .heat-axis-row > .swatch {
+    display: inline-block;
+  }
+  .heat-axis-word {
+    display: none;
+  }
+  .heat-grid .heat-cell {
+    aspect-ratio: auto;
+    min-height: 36px;
+  }
+  .heat-axis,
+  .heat-scale {
+    gap: 5px;
+  }
+  .heat-axis.heat-axis-row,
+  .heat-total {
+    padding-inline: 3px;
+  }
+  .heat-scale {
+    flex-wrap: wrap;
+  }
+  .section-title {
+    margin-top: 32px;
+  }
+}
+
+.chart-scroll {
+  --fade-left: 0px;
+  --fade-right: 0px;
+  min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.chart-scroll .heat-grid {
+  min-width: min-content;
+}
+@media (max-width: 1279px) {
+  .heat-row > .heat-cell:last-child {
+    transform-origin: right center;
+  }
+}
+.chart-scroll:not(.chart-scroll-overflows) {
+  overflow: visible;
+}
+.chart-scroll.chart-scroll-overflows {
+  padding-bottom: 8px;
+  mask:
+    linear-gradient(#000 0 0) bottom / 100% 14px no-repeat,
+    linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+}
+.chart-scroll.chart-scroll-more-left {
+  --fade-left: 32px;
+}
+.chart-scroll.chart-scroll-more-right {
+  --fade-right: 32px;
+}
+.chart-scroll.chart-scroll-more-left:has(.heat-axis-row) {
+  --fade-left: 0px;
+}
+.chart-scroll-overflows .heat-axis-row,
+.chart-scroll-overflows .heat-axis-corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
 }

@@ -6,13 +6,25 @@
 .chart svg {
   display: block;
 }
+.chart .chart-pinned-axis {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
 .chart.chart-fill {
   flex: 1 1 0;
   min-height: 260px;
 }
-.chart.chart-fill svg {
+.chart.chart-fill > svg {
   position: absolute;
   inset: 0;
+}
+.chart.chart-fill > .chart-scroll {
+  position: absolute;
+  inset: 0;
+  padding-bottom: 0;
 }
 .chart text {
   fill: var(--muted);
@@ -169,4 +181,29 @@
   stroke-width: 1.5;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+.chart-readout {
+  position: relative;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+}
+.chart-readout > .hover-tip-title {
+  margin-right: 28px;
+  min-height: 20px;
+}
+.chart-readout-close {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ink-2);
 }

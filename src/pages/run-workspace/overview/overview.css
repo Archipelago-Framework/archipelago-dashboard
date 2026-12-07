@@ -120,7 +120,7 @@
   min-height: 0;
   padding: 20px;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1279px) {
   .overview-maps,
   .overview-rest {
     grid-template-columns: minmax(0, 1fr);
@@ -128,5 +128,20 @@
   .overview-attractor-preview,
   .overview-attractor-empty {
     --preview-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .overview,
+  .overview-maps,
+  .overview-rest,
+  .overview-stack {
+    gap: 14px;
+  }
+  .overview-network .preview-stage {
+    min-height: 280px;
+  }
+  .preview-card > .card-header {
+    padding: 12px 14px;
   }
 }

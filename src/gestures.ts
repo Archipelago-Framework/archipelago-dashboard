@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, type PointerEvent, type RefObject } from 'react';
 
 function place(element: HTMLElement | null, offset: number, glide = true) {
   if (!element) return;
@@ -39,4 +39,30 @@ export function useSwipeDown(drawer: RefObject<HTMLDivElement | null>, onDismiss
     },
   };
   return { ...grip, onPointerCancel: grip.onPointerUp };
+}
+
+// A tap holds what hovering would show, until the next tap lands anywhere else.
+export function useTouchHold(clear: () => void) {
+  const claimed = useRef(false);
+  const onClear = useEffectEvent(clear);
+  useEffect(() => {
+    const onDown = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      // A tap on something that holds runs its handler first and claims this press.
+      if (claimed.current) claimed.current = false;
+      else onClear();
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, []);
+  return {
+    hold(event: PointerEvent, show: () => void) {
+      if (event.pointerType !== 'touch') return;
+      claimed.current = true;
+      show();
+    },
+    leave(event: PointerEvent, hide: () => void) {
+      if (event.pointerType !== 'touch') hide();
+    },
+  };
 }

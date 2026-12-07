@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type PointerEvent } from 'react';
 
 import { maxOf } from '@/math.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { describeDiversity } from '@/pages/run-workspace/convergence/convergence.ts';
 import { meanOf, REAL_DIFFERENCE, wholeRunPairs, windowValues } from '@/pages/run-workspace/divergence/divergence.ts';
+import { useCompactLayout } from '@/responsive.ts';
+import { ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 
 import OverviewCard from './OverviewCard.tsx';
 import { capitalise, meanDiversity, percent, plural, type OverviewData } from './overview.ts';
@@ -47,7 +49,10 @@ function Headline({ within, pairs }: ReturnType<typeof useDiversity>) {
 // Diversity within islands and divergence between them, each as a share of its own peak.
 function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & { metric: string | null }) {
   const [box, size] = useSize();
-  const [hoverX, setHoverX] = useState<number | null>(null);
+  const compact = useCompactLayout();
+  const [hover, setHover] = useState<{ generation: number; nearRight: boolean } | null>(null);
+  const width = compact ? Math.max(size.width, 640) : size.width;
+  const scrolls = size.width < width;
   // Fills the card when a taller card beside it sets the row's height.
   const height = Math.max(220, size.height);
   const pad = { left: 40, right: 16, top: 12, bottom: 24 };
@@ -62,19 +67,24 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
     });
   if (!lines.length) return <p className="hint">This run logged no diversity.</p>;
   const x1 = maxOf(lines.flatMap((line) => line.relative.map((point) => point.x))) || 1;
-  const plotWidth = size.width - pad.left - pad.right;
+  const plotWidth = width - pad.left - pad.right;
   const sx = (x: number) => pad.left + (x / x1) * plotWidth;
   const sy = (y: number) => pad.top + (1 - y) * (height - pad.top - pad.bottom);
   // The point of a line at or just before a generation.
   const at = (line: (typeof lines)[number], x: number) => [...line.relative].reverse().find((point) => point.x <= x) ?? line.relative[0]!;
+  const inspect = (event: PointerEvent<SVGRectElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const left = box.current!.getBoundingClientRect().left;
+    setHover({ generation: Math.round(((event.clientX - rect.left) / rect.width) * x1), nearRight: event.clientX - left > size.width / 2 });
+  };
   return (
     <>
-      <div ref={box} className="diversity-trends">
-        {size.width > 0 && (
-          <svg width={size.width} height={height} role="img" aria-label="Diversity within and between islands, as a share of each one's peak">
+      <div ref={box} className="diversity-trends" onScrollCapture={() => setHover(null)}>
+        <ScrollRegion label="Overview diversity chart">
+          <svg width={width} height={height} role="img" aria-label="Diversity within and between islands, as a share of each one's peak">
             {[0, 0.5, 1].map((tick) => (
               <g key={tick} className="diversity-grid">
-                <line x1={pad.left} x2={size.width - pad.right} y1={sy(tick)} y2={sy(tick)} />
+                <line x1={pad.left} x2={width - pad.right} y1={sy(tick)} y2={sy(tick)} />
                 <text x={pad.left - 8} y={sy(tick)} textAnchor="end" dominantBaseline="middle">
                   {tick * 100}%
                 </text>
@@ -94,11 +104,11 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
                 stroke={line.color}
               />
             ))}
-            {hoverX !== null && (
+            {hover && (
               <g className="diversity-hover">
-                <line x1={sx(hoverX)} x2={sx(hoverX)} y1={pad.top} y2={height - pad.bottom} />
+                <line x1={sx(hover.generation)} x2={sx(hover.generation)} y1={pad.top} y2={height - pad.bottom} />
                 {lines.map((line) => (
-                  <circle key={line.key} cx={sx(at(line, hoverX).x)} cy={sy(at(line, hoverX).y)} r={4} fill={line.color} />
+                  <circle key={line.key} cx={sx(at(line, hover.generation).x)} cy={sy(at(line, hover.generation).y)} r={4} fill={line.color} />
                 ))}
               </g>
             )}
@@ -108,25 +118,34 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
               width={Math.max(0, plotWidth)}
               height={height - pad.top - pad.bottom}
               fill="transparent"
-              onPointerMove={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setHoverX(Math.round(((event.clientX - rect.left) / rect.width) * x1));
+              onPointerMove={inspect}
+              onPointerUp={(event) => {
+                if (event.pointerType === 'touch') inspect(event);
               }}
-              onPointerLeave={() => setHoverX(null)}
+              onPointerLeave={(event) => {
+                if (event.pointerType !== 'touch') setHover(null);
+              }}
+              onPointerCancel={() => setHover(null)}
             />
           </svg>
-        )}
-        {hoverX !== null && (
+        </ScrollRegion>
+        {hover && (
           <div
             className="hover-tip diversity-tip"
-            style={sx(hoverX) > size.width * 0.6 ? { right: size.width - sx(hoverX) + 14 } : { left: sx(hoverX) + 14 }}
+            style={
+              scrolls
+                ? { [hover.nearRight ? 'left' : 'right']: 0 }
+                : sx(hover.generation) > width * 0.6
+                  ? { right: width - sx(hover.generation) + 14 }
+                  : { left: sx(hover.generation) + 14 }
+            }
           >
-            <div className="hover-tip-title">Generation {hoverX}</div>
+            <div className="hover-tip-title">Generation {hover.generation}</div>
             {lines.map((line) => (
               <div key={line.key} className="hover-tip-row">
                 <i className="swatch" style={{ background: line.color }} />
                 {line.label}
-                <b>{percent(at(line, hoverX).y)}</b>
+                <b>{percent(at(line, hover.generation).y)}</b>
               </div>
             ))}
           </div>

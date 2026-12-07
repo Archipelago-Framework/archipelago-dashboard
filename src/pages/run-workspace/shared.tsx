@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { useRunResult } from '@/api/queries.ts';
 import { islandColor } from '@/colors.ts';
@@ -46,4 +46,46 @@ export function NoResult({ run, result }: { run: Run; result: ResultQuery }) {
   if (run.status === 'failed' || run.status === 'cancelled')
     return <EmptyState icon="alert" title={run.status === 'failed' ? 'The run failed' : 'The run was cancelled'} />;
   return <EmptyState icon="spinner" title={WAITING[run.status] ?? 'Waiting for the result'} />;
+}
+
+export function ScrollRegion({ label, startAtEnd = false, children }: { label: string; startAtEnd?: boolean; children: ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const pinToEnd = useRef(startAtEnd);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useLayoutEffect(() => {
+    const el = viewport.current!;
+    const measure = () => {
+      if (pinToEnd.current && el.scrollWidth > el.clientWidth) {
+        el.scrollLeft = el.scrollWidth;
+        pinToEnd.current = false;
+      }
+      // The content's own box, since a scaled-up cell or mark inside it would otherwise count as more to scroll to.
+      const content = el.firstElementChild?.getBoundingClientRect().width ?? el.scrollWidth;
+      const left = el.scrollLeft > 1;
+      const right = content - el.clientWidth - el.scrollLeft > 1;
+      setEdges((old) => (old.left === left && old.right === right ? old : { left, right }));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    el.addEventListener('scroll', measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', measure);
+    };
+  }, []);
+
+  const overflows = edges.left || edges.right;
+  return (
+    <div
+      ref={viewport}
+      className={`chart-scroll slim-scrollbar${overflows ? ' chart-scroll-overflows' : ''}${edges.left ? ' chart-scroll-more-left' : ''}${edges.right ? ' chart-scroll-more-right' : ''}`}
+      role="region"
+      aria-label={label}
+      tabIndex={overflows ? 0 : undefined}
+    >
+      {children}
+    </div>
+  );
 }
