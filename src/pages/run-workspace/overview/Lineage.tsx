@@ -16,7 +16,12 @@ export default function Lineage({ result, runId }: { result: RunResult; runId: s
   const foreign = foreignShare(lineage);
 
   return (
-    <OverviewCard title="Lineage" runId={runId} tab="lineage">
+    <OverviewCard
+      title="Lineage"
+      info={<p>Follows the run best back through its parents to the founders each island started with, and shows each island’s share.</p>}
+      runId={runId}
+      tab="lineage"
+    >
       <p className="overview-headline">
         {foreign > 0 ? (
           <>
