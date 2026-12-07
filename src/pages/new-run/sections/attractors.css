@@ -139,6 +139,12 @@
   touch-action: none;
 }
 
+.attractor-setup-ruler-grip {
+  fill: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
 .attractor-setup-ruler-handle:focus-visible {
   stroke: var(--setup-accent);
   stroke-width: 3;
@@ -208,6 +214,29 @@
 
   .attractor-setup-figure strong {
     animation: attractor-setup-count 320ms var(--spring, var(--ease));
+  }
+}
+
+@media (pointer: coarse) {
+  .attractor-setup-ruler-grip {
+    r: 22px;
+  }
+
+  .attractor-setup-ruler-handle {
+    r: 8px;
+  }
+}
+
+.attractor-setup-figure {
+  container-type: inline-size;
+}
+
+@media (max-width: 1279px) {
+  @container (max-width: 360px) {
+    .attractor-setup-stall text,
+    .attractor-setup-ruler text {
+      font-size: 11px;
+    }
   }
 }
 

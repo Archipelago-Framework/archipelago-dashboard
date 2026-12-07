@@ -15,7 +15,7 @@ type Step = (key: ScheduleKey, delta: number) => void;
 
 type ScheduleProps = { form: Form; errors: Record<string, string>; setText: SetText; step: Step };
 
-type MigrationProps = ScheduleProps & { overrides: Presets['overrides']; patch: Patch };
+type MigrationProps = ScheduleProps & { overrides: Presets['overrides']; patch: Patch; toggleInHeader: boolean };
 
 // Arrow keys step the calendar and population pickers, which act as sliders.
 const sliderKeys = (key: ScheduleKey, step: Step) => (event: KeyboardEvent<Element>) => {
@@ -53,28 +53,32 @@ function IntervalCalendar({ form, errors, setText, step }: ScheduleProps) {
         <span className="migration-control-separator" aria-hidden="true">
           ·
         </span>
-        <span className="migration-readout">
-          every
-          <InlineNumber
-            label="Generations between migrations"
-            value={hovered ? String(hovered) : form.text['migration.interval']}
-            invalid={Boolean(shownError)}
-            onChange={setText('migration.interval')}
-            onStep={(delta) => step('migration.interval', delta)}
-          />
-          generations
-          <span className="migration-readout-arrow">
-            <Icon name="arrowR" size={13} />
+        <span className="migration-sentence">
+          <span className="migration-readout">
+            every
+            <InlineNumber
+              label="Generations between migrations"
+              value={hovered ? String(hovered) : form.text['migration.interval']}
+              invalid={Boolean(shownError)}
+              onChange={setText('migration.interval')}
+              onStep={(delta) => step('migration.interval', delta)}
+            />
+            generations
           </span>
-          {shownError ? (
-            <span className="field-error">{shownError}</span>
-          ) : generations === null ? (
-            'set target generations first'
-          ) : (
-            <>
-              <b className="numeric">{migrationCount}</b> {migrationCount === 1 ? 'migration event' : 'migration events'}
-            </>
-          )}
+          <span className="migration-result">
+            <span className="migration-readout-arrow">
+              <Icon name="arrowR" size={13} />
+            </span>
+            {shownError ? (
+              <span className="field-error">{shownError}</span>
+            ) : generations === null ? (
+              'set target generations first'
+            ) : (
+              <>
+                <b className="numeric">{migrationCount}</b> {migrationCount === 1 ? 'migration event' : 'migration events'}
+              </>
+            )}
+          </span>
         </span>
       </div>
       <div
@@ -114,7 +118,7 @@ function IntervalCalendar({ form, errors, setText, step }: ScheduleProps) {
         <span>
           <i className="migration-calendar-event" /> migration
         </span>
-        <span className="numeric">
+        <span className="migration-scale numeric">
           {perSquare > 1 ? `each square is ${perSquare} generations · ` : 'each square is a generation · '}
           {generations ?? '—'} in all
         </span>
@@ -152,28 +156,32 @@ function MigrantRanked({ form, errors, setText, step }: ScheduleProps) {
         <span className="migration-control-separator" aria-hidden="true">
           ·
         </span>
-        <span className="migration-readout">
-          sends its best
-          <InlineNumber
-            label="Migrants per route"
-            value={form.text[key]}
-            invalid={Boolean(errors[key])}
-            onChange={setText(key)}
-            onStep={(delta) => step(key, delta)}
-          />
-          along each route
-          <span className="migration-readout-arrow">
-            <Icon name="arrowR" size={13} />
+        <span className="migration-sentence">
+          <span className="migration-readout">
+            sends its best
+            <InlineNumber
+              label="Migrants per route"
+              value={form.text[key]}
+              invalid={Boolean(errors[key])}
+              onChange={setText(key)}
+              onStep={(delta) => step(key, delta)}
+            />
+            along each route
           </span>
-          {errors[key] ? (
-            <span className="field-error">{errors[key]}</span>
-          ) : population === null ? (
-            'population depends on budget and generations'
-          ) : (
-            <>
-              <b className="numeric">{Math.round((migrants / population) * 100)}%</b> of about <b className="numeric">{population}</b>
-            </>
-          )}
+          <span className="migration-result">
+            <span className="migration-readout-arrow">
+              <Icon name="arrowR" size={13} />
+            </span>
+            {errors[key] ? (
+              <span className="field-error">{errors[key]}</span>
+            ) : population === null ? (
+              'population depends on budget and generations'
+            ) : (
+              <>
+                <b className="numeric">{Math.round((migrants / population) * 100)}%</b> of about <b className="numeric">{population}</b>
+              </>
+            )}
+          </span>
         </span>
       </div>
       <div
@@ -222,7 +230,7 @@ function MigrantRanked({ form, errors, setText, step }: ScheduleProps) {
         </span>
         <span>worst migrants</span>
         {population !== null && population > bars && (
-          <span className="numeric">
+          <span className="migration-scale numeric">
             showing the best {bars} of about {population}
           </span>
         )}
@@ -231,29 +239,31 @@ function MigrantRanked({ form, errors, setText, step }: ScheduleProps) {
   );
 }
 
-export default function MigrationSection({ form, errors, overrides, patch, setText, step }: MigrationProps) {
+export default function MigrationSection({ form, errors, overrides, patch, setText, step, toggleInHeader }: MigrationProps) {
   const topologySpec = overrides['migration.topology'];
   const topologies = topologySpec?.type === 'choice' ? topologySpec.choices : [form.topology];
 
   return (
     <section className="new-run-step">
-      <div className="migration-header">
-        <h2>Migration</h2>
-        <div className={`migration-toggle${form.migration ? ' migration-toggle-on' : ''}`} role="radiogroup" aria-label="Migration">
-          <i className="migration-toggle-thumb" aria-hidden="true" />
-          {[false, true].map((on) => (
-            <button
-              key={String(on)}
-              role="radio"
-              aria-checked={form.migration === on}
-              className={form.migration === on ? 'migration-toggle-selected' : undefined}
-              onClick={() => patch({ migration: on })}
-            >
-              {on ? 'On' : 'Off'}
-            </button>
-          ))}
+      {!toggleInHeader && (
+        <div className="migration-header">
+          <h2>Migration</h2>
+          <div className={`migration-toggle${form.migration ? ' migration-toggle-on' : ''}`} role="radiogroup" aria-label="Migration">
+            <i className="migration-toggle-thumb" aria-hidden="true" />
+            {[false, true].map((on) => (
+              <button
+                key={String(on)}
+                role="radio"
+                aria-checked={form.migration === on}
+                className={form.migration === on ? 'migration-toggle-selected' : undefined}
+                onClick={() => patch({ migration: on })}
+              >
+                {on ? 'On' : 'Off'}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <p className="new-run-step-description">{form.migration ? 'How individuals move between islands.' : 'Islands evolve in isolation.'}</p>
       <fieldset className="migration-fieldset" disabled={!form.migration}>
         <div className="migration-topologies" role="radiogroup" aria-label="Migration topology">

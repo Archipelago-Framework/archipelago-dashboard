@@ -7,7 +7,8 @@ import Segmented from '@/components/Segmented.tsx';
 import Unavailable from '@/components/Unavailable.tsx';
 import { useNow } from '@/clock.ts';
 import { CLUSTERING_STAGES, compactNumber, duration, presetParts } from '@/format.ts';
-import { navigate, runHref } from '@/route.ts';
+import { useCompactLayout } from '@/responsive.ts';
+import { navigate, newRunHref, runHref } from '@/route.ts';
 import type { Run, RunStatusName } from '@/types.ts';
 
 import './runs.css';
@@ -19,21 +20,18 @@ const STATUS_FILTERS: StatusFilter[] = ['all', 'queued', 'running', 'clustering'
 const matches = (run: Run, q: string) => [run.run_name, run.run_id, run.preset].some((field) => field.toLowerCase().includes(q));
 
 // Done runs show their final time; started but unfinished ones count up, and failed or cancelled ones show how long they lasted.
-function DurationCell({ run }: { run: Run }) {
+function useRunDuration(run: Run) {
   const counting = run.started_at !== null && run.finished_at === null;
   const now = useNow(counting);
 
   const start = run.started_at ? Date.parse(run.started_at) : null;
   const end = run.finished_at ? Date.parse(run.finished_at) : counting ? now : null;
-  return (
-    <td className={`align-right run-duration ${run.status === 'done' ? 'ink-2' : 'muted'}`}>
-      {start !== null && end !== null ? duration(end - start) : '—'}
-    </td>
-  );
+  return start !== null && end !== null ? duration(end - start) : null;
 }
 
 function RunRow({ run }: { run: Run }) {
   const { algorithm, problem } = presetParts(run.preset);
+  const elapsed = useRunDuration(run);
   return (
     <tr className="run-row-link" onClick={(event) => !(event.target as Element).closest('a') && navigate(runHref(run.run_id))}>
       <td>
@@ -42,7 +40,7 @@ function RunRow({ run }: { run: Run }) {
           <span className="status">{run.status}</span>
         </span>
       </td>
-      <td>
+      <td className="run-row-name">
         <div className="run-cell">
           <Link href={runHref(run.run_id)} title={run.run_name}>
             {run.run_name}
@@ -57,9 +55,9 @@ function RunRow({ run }: { run: Run }) {
       <td className="align-right">{run.run_settings.num_islands}</td>
       <td className="align-right">{compactNumber.format(run.run_settings.evaluation_budget)}</td>
       <td>
-        <span className="run-list-mode">
+        <span className="run-list-mode" title={run.stream ? 'Stream' : 'After Run'}>
           <Icon name={run.stream ? 'radio' : 'clock'} size={14} />
-          {run.stream ? 'Stream' : 'After Run'}
+          <span className="run-list-mode-label">{run.stream ? 'Stream' : 'After Run'}</span>
         </span>
       </td>
       <td>
@@ -75,7 +73,7 @@ function RunRow({ run }: { run: Run }) {
           ))}
         </div>
       </td>
-      <DurationCell run={run} />
+      <td className={`align-right run-duration ${run.status === 'done' ? 'ink-2' : 'muted'}`}>{elapsed ?? '—'}</td>
       <td className="align-right muted">
         <Icon name="chevR" size={15} />
       </td>
@@ -83,7 +81,44 @@ function RunRow({ run }: { run: Run }) {
   );
 }
 
+function RunCard({ run }: { run: Run }) {
+  const { algorithm, problem } = presetParts(run.preset);
+  const elapsed = useRunDuration(run);
+  return (
+    <li>
+      <Link className="run-list-card" href={runHref(run.run_id)}>
+        <span className="run-list-card-meta">
+          <span>{[algorithm, problem.replaceAll('_', ' ')].filter(Boolean).join(' · ')}</span>
+          <span className="run-list-status">
+            <i className={`dot ${run.status}`} />
+            <span className="status">{run.status}</span>
+          </span>
+        </span>
+        <span className="run-list-card-name">
+          <strong>{run.run_name}</strong>
+          <Icon name="chevR" size={17} />
+        </span>
+        <span className="run-list-card-stats">
+          <span>{run.run_settings.num_islands} islands</span>
+          <span>{compactNumber.format(run.run_settings.evaluation_budget)} evals</span>
+          {elapsed && <span>{elapsed}</span>}
+        </span>
+        <span className="run-list-card-method">
+          <Icon name={run.stream ? 'radio' : 'clock'} size={14} />
+          <span>{run.stream ? 'Stream' : 'After Run'}</span>
+          <span>
+            {CLUSTERING_STAGES.filter(({ key }) => run.clustering[key])
+              .map(({ label }) => label)
+              .join(' → ') || 'No clustering'}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 export default function RunsPage() {
+  const compact = useCompactLayout();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [q, setQ] = useState('');
   const runs = useRuns(status === 'all' ? undefined : status);
@@ -118,8 +153,14 @@ export default function RunsPage() {
 
   return (
     <div className="page runs-page">
-      <div className="page-header">
+      <div className="page-header runs-page-header">
         <h1>Runs</h1>
+        {compact && (
+          <Link className="button button-primary runs-create" href={newRunHref}>
+            <Icon name="plus" size={16} />
+            New run
+          </Link>
+        )}
       </div>
       <div className="runs-filters">
         <label className="runs-search">
@@ -127,6 +168,7 @@ export default function RunsPage() {
           <input
             ref={search}
             className="input"
+            aria-label="Search runs"
             placeholder="Search by Name, Run ID, Algorithm or Problem"
             value={q}
             onChange={(event) => setQ(event.target.value)}
@@ -134,6 +176,7 @@ export default function RunsPage() {
           <kbd className="search-keyboard-shortcut">Ctrl+K</kbd>
         </label>
         <Segmented
+          className="chip-row"
           label="Status"
           value={status}
           options={STATUS_FILTERS.map((value) => ({ key: value, label: <span className="status">{value}</span> }))}
@@ -152,35 +195,49 @@ export default function RunsPage() {
           ))}
         </select>
       </div>
-      <div className="card table-card" role="region" aria-label="Run history" tabIndex={0}>
-        <table className="table runs-table">
-          <thead>
-            <tr>
-              <th className="status-column">Status</th>
-              <th>Run</th>
-              <th>Algorithm</th>
-              <th className="problem-column">Problem</th>
-              <th className="align-right">Islands</th>
-              <th className="align-right">Budget</th>
-              <th>Mode</th>
-              <th>Clustering Stages</th>
-              <th className="align-right">Duration</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {placeholder ? (
+      {compact ? (
+        placeholder ? (
+          <p className="card run-cards-state" role="status">
+            {placeholder}
+          </p>
+        ) : (
+          <ul className="run-card-list" aria-label="Run history">
+            {shown.map((run) => (
+              <RunCard key={run.run_id} run={run} />
+            ))}
+          </ul>
+        )
+      ) : (
+        <div className="card table-card slim-scrollbar" role="region" aria-label="Run history" tabIndex={0}>
+          <table className="table runs-table">
+            <thead>
               <tr>
-                <td colSpan={10} className="table-note">
-                  {placeholder}
-                </td>
+                <th className="status-column">Status</th>
+                <th>Run</th>
+                <th>Algorithm</th>
+                <th className="problem-column">Problem</th>
+                <th className="align-right">Islands</th>
+                <th className="align-right">Budget</th>
+                <th>Mode</th>
+                <th>Clustering Stages</th>
+                <th className="align-right">Duration</th>
+                <th />
               </tr>
-            ) : (
-              shown.map((run) => <RunRow key={run.run_id} run={run} />)
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {placeholder ? (
+                <tr>
+                  <td colSpan={10} className="table-note">
+                    {placeholder}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((run) => <RunRow key={run.run_id} run={run} />)
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="table-foot">
         {runs.isFetchNextPageError && <Unavailable />}
         {runs.hasNextPage ? (
