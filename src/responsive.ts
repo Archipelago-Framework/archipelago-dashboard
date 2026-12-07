@@ -14,3 +14,5 @@ function mediaQuery(query: string) {
 
 export const useCompactLayout = mediaQuery('(max-width: 960px)');
 export const usePhoneLayout = mediaQuery('(max-width: 640px)');
+
+export const useCoarsePointer = mediaQuery('(pointer: coarse)');
