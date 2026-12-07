@@ -7,12 +7,12 @@ import { arrowPath, DEFAULT_NODE_SIZE, fitnessScale, fitPlot, nodeRadius } from 
 const { nodes } = makeAttractors();
 
 describe('Attractor plot geometry', () => {
-  it('gives original coordinates an equal aspect ratio in a wide viewport', () => {
-    const layout = fitPlot(nodes, 800, 340, true);
+  it('gives the plot an equal aspect ratio in a wide viewport', () => {
+    const layout = fitPlot({ toFrame: { centreX: 1, centreY: 2, scale: 50 }, bounds: { x: 10, y: -5, width: 400, height: 300 } }, 800, 340);
 
     expect(layout.x(1) - layout.x(0)).toBeCloseTo(layout.y(2) - layout.y(3));
-    expect(layout.xValue(layout.x(1))).toBe(1);
-    expect(layout.yValue(layout.y(2))).toBe(2);
+    expect(layout.xValue(layout.x(1))).toBeCloseTo(1);
+    expect(layout.yValue(layout.y(2))).toBeCloseTo(2);
   });
 
   it('adds the same node area for each additional episode', () => {

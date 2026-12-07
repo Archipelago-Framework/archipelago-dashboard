@@ -185,7 +185,6 @@ export default function AttractorPlot({
     height,
     nodeSize: settings.nodeSize,
     logarithmic: settings.colourScale === 'log',
-    separate: true,
   });
   const hasLocations = scope.nodes.length > 0;
   const { camera, viewport, animate, pauseMotion, stopMotion, zoomBy, resetView, plotHandlers } = useAttractorCamera({

@@ -21,8 +21,7 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
   const width = size.width || 320;
   const height = size.height || 240;
   const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({ cx: width / 2, cy: height / 2, height, wheelEnabled: engaged });
-  // Too small a frame to nudge locations apart without losing the layout's shape, so they stay where they fall.
-  const { circles, scale, lanes } = usePlotModel(analysis, { width, height, nodeSize: DEFAULT_NODE_SIZE, logarithmic: true, separate: false });
+  const { circles, scale, lanes } = usePlotModel(analysis, { width, height, nodeSize: DEFAULT_NODE_SIZE, logarithmic: true });
   const openLocation = useCallback((location: string) => navigate(locationHref(runId, 'attractors', location)), [runId]);
 
   return (
