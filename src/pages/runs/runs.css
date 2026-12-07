@@ -355,7 +355,7 @@
 }
 .run-list-card-stats > span + span::before {
   margin-right: 9px;
-  color: var(--axis);
+  color: var(--muted);
   content: '·';
 }
 .run-cards-state {

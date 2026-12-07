@@ -53,8 +53,8 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
   const [hover, setHover] = useState<{ generation: number; nearRight: boolean } | null>(null);
   const width = compact ? Math.max(size.width, 640) : size.width;
   const scrolls = size.width < width;
-  // Fills the card when a taller card beside it sets the row's height.
-  const height = Math.max(220, size.height);
+  // Fills the card when a taller card beside it sets the row's height, leaving room under the axis for the scrollbar.
+  const height = Math.max(220, size.height) - (scrolls ? 16 : 0);
   const pad = { left: 40, right: 16, top: 12, bottom: 24 };
   const lines = [
     { key: 'within', label: 'Within islands', note: metric ?? 'Mean diversity', points: within, color: 'var(--ink)' },

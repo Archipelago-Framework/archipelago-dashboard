@@ -57,6 +57,16 @@ export function useAttractorCamera({
     latest.current = camera;
   });
 
+  // A moving plot is its own layer so pans and zooms stay smooth, but that layer keeps the resolution it started at, so it
+  // goes once the camera settles and the marks redraw sharp at the new zoom.
+  useEffect(() => {
+    const plot = viewport.current;
+    if (!plot) return;
+    plot.dataset.moving = '';
+    const settle = setTimeout(() => delete plot.dataset.moving, 250);
+    return () => clearTimeout(settle);
+  }, [camera]);
+
   // Every animated camera move runs through here, one at a time.
   // A newer move, a drag or a wheel zoom replaces the one in flight.
   const motion = useRef<Motion | null>(null);
