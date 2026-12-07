@@ -246,18 +246,25 @@
   flex-direction: column;
 }
 .group-result {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 16px;
   margin-top: auto;
   padding-top: 20px;
-  font-size: 13px;
 }
-.group-result strong {
+.group-result > strong {
+  grid-row: 1;
+  grid-column: 1;
   font-size: 28px;
   font-weight: 600;
+  line-height: 1.1;
   letter-spacing: -0.02em;
+}
+.group-result > .muted {
+  grid-row: 2;
+  grid-column: 1;
+  font-size: 13px;
 }
 .attribution-grid .coalition-meter {
   position: relative;
@@ -274,9 +281,20 @@
   transition: width 0.4s var(--ease);
 }
 .member-gap {
-  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 4px;
+  grid-row: 1 / span 2;
+  grid-column: 2;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
+  text-align: right;
+}
+.member-gap > b:first-child:not(.member-gap-credit) {
+  flex-basis: 100%;
+  font-size: 20px;
+  letter-spacing: -0.01em;
 }
 .member-gap b {
   font-weight: 600;
@@ -360,13 +378,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
-  .attribution-head > .segmented-control button {
-    height: auto;
-    min-height: 42px;
-    padding: 4px 7px;
-    line-height: 1.25;
-    white-space: normal;
-  }
   .attribution-head > .muted {
     width: 100%;
     margin-top: -2px;
@@ -393,37 +404,9 @@
 }
 
 @media (max-width: 640px) {
-  .group-result {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 2px 16px;
-  }
-  .group-result > strong {
-    grid-row: 1;
-    grid-column: 1;
-    line-height: 1.1;
-  }
-  .group-result > .muted {
-    grid-row: 2;
-    grid-column: 1;
-    font-size: 12px;
-  }
-  .group-result .member-gap {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 2px 4px;
-    grid-row: 1 / span 2;
-    grid-column: 2;
-    margin-left: 0;
-    font-size: 12px;
-    text-align: right;
-  }
-  .group-result .member-gap > b:first-child:not(.member-gap-credit) {
-    flex-basis: 100%;
-    font-size: 18px;
-    letter-spacing: -0.01em;
+  .group-result > .muted,
+  .member-gap {
+    font-size: 11px;
   }
   .attribution-orders .card-header > .segmented-control.card-header-end {
     display: grid;

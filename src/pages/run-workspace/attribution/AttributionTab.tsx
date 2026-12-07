@@ -416,8 +416,8 @@ function Attribution({ shapley, maximising, migrationEnabled }: { shapley: Shapl
           label="Players"
           value={view}
           options={[
-            { key: 'islands', label: 'Island attribution' },
-            { key: 'routes', label: 'Migration route attribution' },
+            { key: 'islands', label: 'Island' },
+            { key: 'routes', label: 'Migration Route' },
           ]}
           onChange={change}
         />
