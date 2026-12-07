@@ -78,20 +78,10 @@ export const ADVANCED: { key: AdvancedKey; label: string; stage: ClusteringStage
   { key: 'seed', label: 'Clustering seed', stage: null, rule: { int: true, min: 0, max: 2 ** 32 - 1 }, hint: 'Same seed, same result' },
 ];
 
-export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; hint: string }[] = [
-  {
-    key: 'min_stall_evaluations',
-    label: 'Minimum stall evaluations',
-    rule: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
-    hint: 'The evaluation gap that makes a stall count on an island.',
-  },
-  {
-    key: 'coordinate_epsilon',
-    label: 'Coordinate precision',
-    rule: { above: 0 },
-    hint: 'Matching tolerance per continuous coordinate.',
-  },
-];
+const ATTRACTOR_RULES: Record<AttractorKey, Rule> = {
+  min_stall_evaluations: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
+  coordinate_epsilon: { above: 0 },
+};
 
 const DEFAULT_ATTRACTORS = { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
 
@@ -216,7 +206,8 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   if (!STAGES.some((stage) => clustering[stage.key])) flag('stages', 'Enable at least one stage.');
   for (const field of ADVANCED)
     if (!field.stage || clustering[field.stage]) flag(`clustering.${field.key}`, numberError(clustering.text[field.key], field.rule));
-  for (const { key, rule } of ATTRACTOR_FIELDS) flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
+  for (const [key, rule] of Object.entries(ATTRACTOR_RULES) as [AttractorKey, Rule][])
+    flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
 
   return errors;
 }

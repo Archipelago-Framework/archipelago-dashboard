@@ -41,7 +41,6 @@ const findStart = () => button('Start Run');
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const runRequests = (fetchMock: Awaited<ReturnType<typeof renderPage>>) => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
-const gapButton = (gap: number) => document.querySelector<HTMLButtonElement>(`[aria-label="Set minimum stall evaluations to ${gap}"]`)!;
 const summary = (label: string) =>
   [...document.querySelectorAll('.new-run-summary dt')].find((dt) => dt.textContent === label)?.nextElementSibling?.textContent;
 
@@ -139,13 +138,13 @@ describe('NewRunPage request', () => {
     fireEvent.click(button('Tracks density over time and fades stale regions.'));
     fireEvent.change(control('LSH hashes'), { target: { value: '8' } });
     fireEvent.change(control('Detail'), { target: { value: '1.5' } });
-    fireEvent.click(gapButton(270));
-    fireEvent.change(control('Coordinate precision'), { target: { value: '2e-6' } });
+    fireEvent.change(control('Minimum stall length'), { target: { value: '270' } });
+    fireEvent.change(control('Location tolerance'), { target: { value: '2e-6' } });
     fireEvent.click(button('Final result only'));
     fireEvent.change(control('Run name'), { target: { value: 'my-run' } });
 
-    expect(summary('Minimum stall evaluations')).toBe('270 evaluations');
-    expect(summary('Coordinate precision')).toBe('0.000002');
+    expect(summary('Stall length')).toBe('≥ 270 evals');
+    expect(summary('Tolerance')).toBe('0.000002');
 
     fireEvent.click(start);
     await wait(400);
@@ -180,12 +179,12 @@ describe('NewRunPage request', () => {
   it('requires valid attractor inputs before launching', async () => {
     const fetchMock = await renderPage();
     const start = findStart();
-    const precision = control('Coordinate precision');
+    const precision = control('Location tolerance');
     fireEvent.change(precision, { target: { value: '0' } });
 
     expect(start.disabled).toBe(true);
     expect(precision.getAttribute('aria-invalid')).toBe('true');
-    expect(summary('Coordinate precision')).toBe('—');
+    expect(summary('Tolerance')).toBe('—');
 
     fireEvent.change(precision, { target: { value: '2e-6' } });
     expect(start.disabled).toBe(false);
@@ -200,28 +199,22 @@ describe('NewRunPage request', () => {
   it('keeps the attractor examples and fields in step', async () => {
     await renderPage();
     const section = within(screen.getByText('Attractors', { selector: 'h2' }).closest('section')!);
-    expect(gapButton(100).getAttribute('aria-pressed')).toBe('true');
-    expect(section.getByText('2 of 4 gaps qualify')).toBeTruthy();
-    expect(section.getByText('5 locations')).toBeTruthy();
+    expect(section.getByText('3 of 6 count as stalls')).toBeTruthy();
+    expect(section.getByText('10 locations')).toBeTruthy();
 
-    fireEvent.click(gapButton(270));
-    expect(gapButton(100).getAttribute('aria-pressed')).toBe('false');
-    expect(control('Minimum stall evaluations').value).toBe('270');
-    expect(section.getByText('1 of 4 gaps qualify')).toBeTruthy();
+    const stallRuler = screen.getByRole('slider', { name: 'Minimum stall length' });
+    fireEvent.keyDown(stallRuler, { key: 'ArrowRight' });
+    expect(control('Minimum stall length').value).toBe('105');
+    fireEvent.keyDown(stallRuler, { key: 'ArrowRight', shiftKey: true });
+    expect(control('Minimum stall length').value).toBe('155');
+    expect(section.getByText('2 of 6 count as stalls')).toBeTruthy();
 
-    const slider = document.querySelector<HTMLInputElement>('[aria-label="Adjust coordinate precision"]')!;
-    expect(slider.value).toBe('100');
-    fireEvent.change(slider, { target: { value: '0' } });
-    expect(section.getByText('8 locations')).toBeTruthy();
-    fireEvent.change(slider, { target: { value: '200' } });
-    expect(section.getByText('2 locations')).toBeTruthy();
-    expect(control('Coordinate precision').value).toBe('0.0001');
-
-    fireEvent.change(control('Coordinate precision'), { target: { value: '0.00004' } });
-    expect(section.getByText('3 locations')).toBeTruthy();
-    expect(slider.value).toBe('160');
-    fireEvent.change(control('Minimum stall evaluations'), { target: { value: '95' } });
-    expect(section.getByText('2 of 4 gaps qualify')).toBeTruthy();
+    const toleranceRuler = screen.getByRole('slider', { name: 'Location tolerance' });
+    fireEvent.keyDown(toleranceRuler, { key: 'ArrowRight' });
+    expect(control('Location tolerance').value).toBe('0.000013');
+    fireEvent.change(control('Location tolerance'), { target: { value: '0.00003' } });
+    expect(section.getByText('7 locations')).toBeTruthy();
+    expect(toleranceRuler.getAttribute('aria-valuetext')).toBe('± 0.00003');
   });
 });
 
@@ -264,7 +257,7 @@ describe('NewRunPage form', () => {
       'LSH → BIRCH → DenStream',
       'Live',
     ]);
-    expect([summary('Minimum stall evaluations'), summary('Coordinate precision')]).toEqual(['100 evaluations', '0.00001']);
+    expect([summary('Stall length'), summary('Tolerance')]).toEqual(['≥ 100 evals', '0.00001']);
 
     fireEvent.change(control('Evaluation budget'), { target: { value: 'lots' } });
     expect(summary('Budget')).toBe('—');

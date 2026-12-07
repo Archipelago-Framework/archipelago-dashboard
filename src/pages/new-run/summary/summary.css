@@ -53,6 +53,10 @@
   overflow-wrap: anywhere;
 }
 
+.new-run-summary dd.new-run-summary-stages {
+  white-space: nowrap;
+}
+
 .new-run-summary hr {
   margin: 16px 0;
   border: 0;

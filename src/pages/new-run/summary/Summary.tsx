@@ -80,14 +80,14 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
           </>
         )}
         <dt>Clustering</dt>
-        <dd>{stages.join(' → ') || '—'}</dd>
-        <dt>Minimum stall evaluations</dt>
+        <dd className="new-run-summary-stages">{stages.join(' → ') || '—'}</dd>
+        <dt title="Minimum stall length">Stall length</dt>
         <dd>
           {errors['clustering.attractors.min_stall_evaluations']
             ? '—'
-            : `${numberFormat.format(Number(form.clustering.attractors.min_stall_evaluations))} evaluations`}
+            : `≥ ${numberFormat.format(Number(form.clustering.attractors.min_stall_evaluations))} evals`}
         </dd>
-        <dt>Coordinate precision</dt>
+        <dt title="Location tolerance">Tolerance</dt>
         <dd>{errors['clustering.attractors.coordinate_epsilon'] ? '—' : Number(form.clustering.attractors.coordinate_epsilon)}</dd>
         <dt>Mode</dt>
         <dd>{form.stream ? 'Live' : 'Final only'}</dd>
