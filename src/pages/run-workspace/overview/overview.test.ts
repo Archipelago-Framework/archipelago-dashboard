@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { IslandHistory } from '@/pages/run-workspace/history.ts';
+import { makeAttractors, makeRun, resultWithAttractors } from '@/test/fixtures.ts';
 
-import { changeText, laneOf, progressCurve } from './overview.ts';
+import { changeText, laneOf, overviewData, progressCurve, runNotes } from './overview.ts';
 
 const island = (id: number, evaluations: number[], bestSoFar: number[]): IslandHistory => ({
   island: id,
@@ -54,4 +55,16 @@ it('changeText reads as a ratio only for large changes between positive values',
   expect(changeText(34015, 35413)).toBe('4.1% higher');
   expect(changeText(-10, -1000)).toBe('9900% lower');
   expect(changeText(-2, 3)).toBe('5 higher');
+});
+
+it('runNotes counts only the stall each island stopped in towards ending at the same location', () => {
+  const notes = (attractors: ReturnType<typeof makeAttractors>) =>
+    runNotes(overviewData(makeRun('run-1'), resultWithAttractors(attractors)), Infinity);
+  // Island 0 stalled at island 1's final location earlier on, but stopped somewhere else.
+  const apart = makeAttractors();
+  expect(notes(apart).filter((note) => note.includes('same location'))).toEqual([]);
+
+  const together = makeAttractors();
+  together.episodes[2] = { ...together.episodes[2]!, node_id: 'attractor-node-1' };
+  expect(notes(together)).toContain('2 of 3 islands ended stalled at the same location.');
 });
