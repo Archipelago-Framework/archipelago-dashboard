@@ -5,6 +5,7 @@ import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/sh
 import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import type { Graph, Run, RunResult } from '@/types.ts';
 
+import '@/pages/run-workspace/viewer/viewer.css';
 import './network.css';
 
 import type { Camera } from './camera.ts';

@@ -8,6 +8,7 @@ import type { Graph } from '@/types.ts';
 import type { TourState } from './renderer.ts';
 import type { Scene } from './scene.ts';
 
+import '@/pages/run-workspace/viewer/inspector.css';
 import './inspector.css';
 
 function BestList({

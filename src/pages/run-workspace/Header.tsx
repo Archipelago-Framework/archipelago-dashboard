@@ -11,6 +11,8 @@ import { ago, duration, longDateTime, TOPOLOGIES } from '@/format.ts';
 import { navigate, rerunHref, RUN_TAB_LABELS, RUN_TABS, runHref, runsHref, type RunTab } from '@/route.ts';
 import type { Run } from '@/types.ts';
 
+import './header.css';
+
 // Active runs count up every second. The header shows when the run started or was created.
 function RunTime({ run }: { run: Run }) {
   const counting = run.started_at !== null && run.finished_at === null && !isFinished(run.status);

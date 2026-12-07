@@ -4,6 +4,9 @@ import { HelpPanel, MenuButton, NodeSize, ToolButton } from '@/pages/run-workspa
 import { HEIGHTS, type HeightMode } from './scene.ts';
 import type { Change, Menu, Settings } from './settings.ts';
 
+import '@/pages/run-workspace/viewer/toolbar.css';
+import './toolbar.css';
+
 function HeightPanel({ settings, change }: { settings: Settings; change: Change }) {
   return (
     <>

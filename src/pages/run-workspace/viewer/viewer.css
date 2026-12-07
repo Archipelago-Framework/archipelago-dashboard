@@ -1,0 +1,265 @@
+.network-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+.network-workspace.network-workspace-full {
+  grid-template-rows: minmax(0, 1fr) auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.network-stage {
+  position: relative;
+  container-type: inline-size;
+  /* Room for the run header, the tabs and the replay bar, so the whole workspace fits on screen. */
+  --stage-height: clamp(480px, calc(100vh - 284px), 1000px);
+  height: var(--stage-height);
+  overflow: hidden;
+  background: #000;
+  outline: none;
+}
+
+.network-workspace-full .network-stage {
+  --stage-height: calc(100vh - 48px);
+  height: auto;
+}
+
+.network-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+}
+
+.network-canvas,
+.network-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.network-canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+.network-overlay {
+  pointer-events: none;
+}
+
+.network-glass {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.network-chip-button,
+.network-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.12s var(--ease);
+}
+
+.network-chip-button:hover,
+.network-menu-button:hover,
+.network-menu-button.network-menu-button-open {
+  color: var(--ink);
+}
+
+.network-chip-button:active,
+.network-menu-button:active {
+  transform: scale(0.97);
+}
+
+.network-menu-button svg:last-child:not(:first-child) {
+  transition: transform 0.25s var(--ease);
+}
+
+.network-menu-button.network-menu-button-open svg:last-child:not(:first-child) {
+  transform: rotate(180deg);
+}
+
+.network-zoom-level {
+  min-width: 44px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.network-tool,
+.network-help .network-menu-button,
+.network-icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--ink-2);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.network-tool:hover,
+.network-help .network-menu-button:hover,
+.network-help .network-menu-button.network-menu-button-open,
+.network-icon-button:hover {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.network-menu {
+  position: relative;
+}
+
+.network-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  width: 310px;
+  /* Menus open below the toolbar and stay inside the stage, which clips them. */
+  max-height: min(560px, calc(var(--stage-height) - 76px));
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 94%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  transform-origin: top left;
+  animation: network-pop 0.2s var(--ease);
+}
+
+.network-panel.network-panel-end {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+
+.network-toolbar:has(.network-panel),
+.network-layers:has(.network-panel) {
+  z-index: 6;
+}
+
+.network-layers .network-panel {
+  top: auto;
+  bottom: calc(100% + 8px);
+  width: 300px;
+  transform-origin: bottom left;
+}
+
+@keyframes network-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.network-panel hr {
+  margin: 6px 2px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.network-panel-title {
+  padding: 8px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.network-panel-hint {
+  margin: 6px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.network-workspace input[type='range'] {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.network-workspace input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--surface-3) var(--fill, 0%));
+}
+
+.network-workspace input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border: 2px solid var(--surface-2);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  transition: transform 0.15s var(--ease);
+}
+
+.network-workspace input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+.network-workspace input[type='range']::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+
+.network-workspace input[type='range']::-moz-range-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.network-workspace input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface-2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .network-panel {
+    animation: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .network-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

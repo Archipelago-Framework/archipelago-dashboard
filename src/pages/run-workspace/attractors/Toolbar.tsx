@@ -10,6 +10,8 @@ import type { AttractorAnalysis } from '@/types.ts';
 import { DEFAULT_NODE_SIZE, type Settings } from './plot.ts';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './useAttractorCamera.ts';
 
+import '@/pages/run-workspace/viewer/toolbar.css';
+
 const SHORTCUTS: [string, string][] = [
   ['Drag or arrow keys', 'Pan'],
   ['Scroll', 'Zoom toward the pointer'],

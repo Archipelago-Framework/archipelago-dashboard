@@ -12,8 +12,8 @@ import { saveAttractorImage } from './image.ts';
 import { fitPlot, locationLabel, locationTotals, usePlotModel, type Placed, type PlotScope, type Settings } from './plot.ts';
 import { MIN_ZOOM, useAttractorCamera, type AttractorCamera } from './useAttractorCamera.ts';
 
-import '@/pages/run-workspace/network/legend.css';
-import '@/pages/run-workspace/network/network.css';
+import '@/pages/run-workspace/viewer/legend.css';
+import '@/pages/run-workspace/viewer/viewer.css';
 import './plot.css';
 
 const TOUR_ZOOM = 2.25;

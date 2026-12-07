@@ -12,8 +12,8 @@ import LocationDetails from './LocationDetails.tsx';
 import { scopeOf, type Settings } from './plot.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 
-import '@/pages/run-workspace/network/inspector.css';
-import '@/pages/run-workspace/network/network.css';
+import '@/pages/run-workspace/viewer/inspector.css';
+import '@/pages/run-workspace/viewer/viewer.css';
 import './attractors.css';
 
 function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {

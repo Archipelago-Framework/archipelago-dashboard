@@ -10,6 +10,7 @@ import type { Layers } from './renderer.ts';
 import type { Scene } from './scene.ts';
 import type { Change, Menu, Settings } from './settings.ts';
 
+import '@/pages/run-workspace/viewer/legend.css';
 import './legend.css';
 
 const LAYERS: { key: keyof Layers; label: string; title: string }[] = [
