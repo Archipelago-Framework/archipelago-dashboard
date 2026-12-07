@@ -5,7 +5,9 @@ import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import { fitness, numberFormat } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import { EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { vars } from '@/style.ts';
 import type { Player, Run, ShapleyAttribution, ShapleyGame } from '@/types.ts';
 
 import { waterfallSlots } from './attribution.ts';
@@ -283,16 +285,18 @@ function Coalitions({ game, scale }: { game: ShapleyGame; scale: Scale }) {
 // One example order of players joining, as a waterfall: each bar is what that player adds when it joins.
 function Orders({ game, scale }: { game: ShapleyGame; scale: Scale }) {
   const [index, setIndex] = useState(0);
+  const [chart, size] = useSize();
   const steps = game.orders[Math.min(index, game.orders.length - 1)] ?? [];
   if (!steps.length) return null;
-  const width = 800;
-  const height = 240;
+  const slots = waterfallSlots(steps);
+  const compact = size.width > 0 && size.width < 540;
+  const width = compact ? Math.max(size.width, slots.length * 70) : 800;
+  const height = compact ? 166 : 240;
   const top = 26;
   const bottom = 46;
   const lo = Math.min(game.empty_value, ...steps.map((s) => Math.min(s.before, s.after)));
   const hi = Math.max(game.full_value, ...steps.map((s) => Math.max(s.before, s.after)));
   const sy = (v: number) => top + (1 - (v - lo) / (hi - lo || 1)) * (height - top - bottom);
-  const slots = waterfallSlots(steps);
   const slot = width / slots.length;
   const bar = Math.min(64, slot * 0.55);
   const noun = Array.isArray(steps[0]!.player) ? 'routes' : 'islands';
@@ -322,61 +326,71 @@ function Orders({ game, scale }: { game: ShapleyGame; scale: Scale }) {
           />
         )}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="waterfall" role="img" aria-label={`Order ${index + 1}, step by step`}>
-        <line className="waterfall-base" x1={0} x2={width} y1={sy(lo)} y2={sy(lo)} />
-        {slots.map((entry, i) => {
-          const x = slot * (i + 0.5);
-          const level = entry.kind === 'step' ? entry.step.after : entry.steps[0]!.after;
-          const next = i < slots.length - 1 && (
-            <line className="waterfall-link" x1={x + bar / 2} x2={slot * (i + 1.5) - bar / 2} y1={sy(level)} y2={sy(level)} />
-          );
-          if (entry.kind === 'zeros') {
-            const single = entry.steps.length === 1;
-            return (
-              <g key={i} className="waterfall-zeros">
-                <title>{entry.steps.map((step) => playerName(step.player)).join(', ')} added nothing</title>
-                {next}
-                <line x1={x - bar / 2} x2={x + bar / 2} y1={sy(level)} y2={sy(level)} />
-                <text className="waterfall-added" x={x} y={sy(level) - 8} textAnchor="middle">
-                  +0
-                </text>
-                <text className="waterfall-name" x={x} y={height - bottom + 20} textAnchor="middle">
-                  {single ? playerName(entry.steps[0]!.player) : `${entry.steps.length} ${noun}`}
-                </text>
-                <text className="waterfall-step" x={x} y={height - bottom + 36} textAnchor="middle">
-                  {single ? `step ${entry.first}` : `steps ${entry.first}–${entry.last}`}
-                </text>
-              </g>
-            );
-          }
-          const { step } = entry;
-          const y = sy(Math.max(step.before, step.after));
-          const added = step.after - step.before;
-          return (
-            <g key={i}>
-              {next}
-              <rect
-                x={x - bar / 2}
-                y={y}
-                width={bar}
-                height={Math.max(2, Math.abs(sy(step.after) - sy(step.before)))}
-                rx={4}
-                fill={playerColor(step.player)}
-              />
-              <text className="waterfall-added" x={x} y={y - 8} textAnchor="middle">
-                {added >= 0 ? '+' : '−'}
-                {credit(Math.abs(added))}
-              </text>
-              <text className="waterfall-name" x={x} y={height - bottom + 20} textAnchor="middle">
-                {playerName(step.player)}
-              </text>
-              <text className="waterfall-step" x={x} y={height - bottom + 36} textAnchor="middle">
-                step {entry.number}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+      <div ref={chart} className="waterfall-scroll">
+        <ScrollRegion label="Marginal contributions by step">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="waterfall"
+            role="img"
+            aria-label={`Order ${index + 1}, step by step`}
+            style={compact ? vars({ '--waterfall-width': `${width}px` }) : undefined}
+          >
+            <line className="waterfall-base" x1={0} x2={width} y1={sy(lo)} y2={sy(lo)} />
+            {slots.map((entry, i) => {
+              const x = slot * (i + 0.5);
+              const level = entry.kind === 'step' ? entry.step.after : entry.steps[0]!.after;
+              const next = i < slots.length - 1 && (
+                <line className="waterfall-link" x1={x + bar / 2} x2={slot * (i + 1.5) - bar / 2} y1={sy(level)} y2={sy(level)} />
+              );
+              if (entry.kind === 'zeros') {
+                const single = entry.steps.length === 1;
+                return (
+                  <g key={i} className="waterfall-zeros">
+                    <title>{entry.steps.map((step) => playerName(step.player)).join(', ')} added nothing</title>
+                    {next}
+                    <line x1={x - bar / 2} x2={x + bar / 2} y1={sy(level)} y2={sy(level)} />
+                    <text className="waterfall-added" x={x} y={sy(level) - 8} textAnchor="middle">
+                      +0
+                    </text>
+                    <text className="waterfall-name" x={x} y={height - bottom + 20} textAnchor="middle">
+                      {single ? playerName(entry.steps[0]!.player) : `${entry.steps.length} ${noun}`}
+                    </text>
+                    <text className="waterfall-step" x={x} y={height - bottom + 36} textAnchor="middle">
+                      {single ? `step ${entry.first}` : `steps ${entry.first}–${entry.last}`}
+                    </text>
+                  </g>
+                );
+              }
+              const { step } = entry;
+              const y = sy(Math.max(step.before, step.after));
+              const added = step.after - step.before;
+              return (
+                <g key={i}>
+                  {next}
+                  <rect
+                    x={x - bar / 2}
+                    y={y}
+                    width={bar}
+                    height={Math.max(2, Math.abs(sy(step.after) - sy(step.before)))}
+                    rx={4}
+                    fill={playerColor(step.player)}
+                  />
+                  <text className="waterfall-added" x={x} y={y - 8} textAnchor="middle">
+                    {added >= 0 ? '+' : '−'}
+                    {credit(Math.abs(added))}
+                  </text>
+                  <text className="waterfall-name" x={x} y={height - bottom + 20} textAnchor="middle">
+                    {playerName(step.player)}
+                  </text>
+                  <text className="waterfall-step" x={x} y={height - bottom + 36} textAnchor="middle">
+                    step {entry.number}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </ScrollRegion>
+      </div>
     </section>
   );
 }
