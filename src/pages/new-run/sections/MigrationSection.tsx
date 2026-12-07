@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { TOPOLOGIES } from '@/format.ts';
@@ -26,9 +26,80 @@ const sliderKeys = (key: ScheduleKey, step: Step) => (event: KeyboardEvent<Eleme
   step(key, delta);
 };
 
+// A finger swiping sideways across the calendar scrubs its squares, previewing each, and lifting picks the last one.
+// A swipe that starts up or down scrolls the page instead. Returns the square being scrubbed, or 0.
+function useCalendarScrub(calendar: RefObject<HTMLDivElement | null>, preview: (generation: number) => void, commit: (generation: number) => void) {
+  const [scrubbed, setScrubbed] = useState(0);
+  const onPreview = useEffectEvent((generation: number) => {
+    setScrubbed(generation);
+    preview(generation);
+  });
+  const onCommit = useEffectEvent(commit);
+  useEffect(() => {
+    const el = calendar.current;
+    if (!el) return;
+    let start: { x: number; y: number } | null = null;
+    let active = false;
+    let last = 0;
+    const generationAt = (touch: Touch) => {
+      const square = document.elementFromPoint(touch.clientX, touch.clientY)?.closest<HTMLElement>('[data-generation]');
+      return square && el.contains(square) ? Number(square.dataset.generation) : 0;
+    };
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || !touch) return;
+      start = { x: touch.clientX, y: touch.clientY };
+      last = generationAt(touch);
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!start || !touch) return;
+      if (!active) {
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dx) <= Math.abs(dy)) {
+          start = null;
+          return;
+        }
+        active = true;
+        onPreview(last);
+      }
+      if (event.cancelable) event.preventDefault();
+      const generation = generationAt(touch);
+      if (generation && generation !== last) {
+        last = generation;
+        onPreview(generation);
+      }
+    };
+    const onEnd = (event: TouchEvent) => {
+      start = null;
+      if (!active) return;
+      active = false;
+      // Stops the tap that would otherwise land on the square the finger started on.
+      if (event.cancelable) event.preventDefault();
+      if (event.type === 'touchend' && last) onCommit(last);
+      onPreview(0);
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd);
+    el.addEventListener('touchcancel', onEnd);
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onEnd);
+    };
+  }, [calendar]);
+  return scrubbed;
+}
+
 // The run as a calendar of generations: click the day of the first migration.
 function IntervalCalendar({ form, errors, setText, step }: ScheduleProps) {
   const [hovered, setHovered] = useState(0);
+  const calendar = useRef<HTMLDivElement>(null);
+  const scrubbed = useCalendarScrub(calendar, setHovered, (generation) => setText('migration.interval')(String(generation)));
 
   const target = Number(form.text.target_generations);
   const generations = errors.target_generations || !(target > 0) ? null : target;
@@ -82,6 +153,7 @@ function IntervalCalendar({ form, errors, setText, step }: ScheduleProps) {
         </span>
       </div>
       <div
+        ref={calendar}
         className="migration-calendar"
         role="slider"
         tabIndex={form.migration ? 0 : -1}
@@ -104,7 +176,8 @@ function IntervalCalendar({ form, errors, setText, step }: ScheduleProps) {
               tabIndex={-1}
               aria-label={`Generation ${lastGeneration}`}
               title={`Generation ${lastGeneration}`}
-              className={`migration-calendar-generation${migrates ? ' migration-calendar-event' : ''}${alone ? ' migration-calendar-solo' : ''}${first ? ' migration-calendar-first-event' : ''}`}
+              data-generation={lastGeneration}
+              className={`migration-calendar-generation${migrates ? ' migration-calendar-event' : ''}${alone ? ' migration-calendar-solo' : ''}${first ? ' migration-calendar-first-event' : ''}${scrubbed === lastGeneration ? ' migration-calendar-scrubbed' : ''}`}
               onPointerEnter={() => setHovered(lastGeneration)}
               onClick={() => setText('migration.interval')(String(lastGeneration))}
             />

@@ -215,6 +215,12 @@
   position: relative;
   z-index: 1;
 }
+.migration-calendar-generation.migration-calendar-scrubbed {
+  position: relative;
+  z-index: 2;
+  transform: scale(2.2);
+  box-shadow: 0 0 0 2px var(--bg);
+}
 
 .migration-control-legend {
   display: flex;
