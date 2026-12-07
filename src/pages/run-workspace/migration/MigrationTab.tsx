@@ -547,7 +547,7 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
       </section>
 
       <div ref={grid} className="migration-grid">
-        <section className="card">
+        <section className="card flow-card">
           <div className="card-header card-heading">
             <h3>Flow between islands</h3>
             <span className="muted">Arrow width ∝ Number of migrants</span>

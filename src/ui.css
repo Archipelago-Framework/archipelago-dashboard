@@ -1,4 +1,5 @@
 .app {
+  --content-max: 1400px;
   --sidebar-width: 248px;
   display: grid;
   grid-template-columns: var(--sidebar-collapsed-width, var(--sidebar-width)) minmax(0, 1fr);
@@ -11,7 +12,7 @@
   min-width: 0;
 }
 .page {
-  max-width: 1400px;
+  max-width: var(--content-max, 1400px);
   margin: 0 auto;
   padding: 36px 48px 96px;
 }
@@ -319,6 +320,12 @@
 @keyframes drawer-in {
   from {
     transform: translateY(100%);
+  }
+}
+
+@media (min-width: 1920px) {
+  .app {
+    --content-max: 2160px;
   }
 }
 

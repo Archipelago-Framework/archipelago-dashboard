@@ -364,6 +364,12 @@
   color: var(--ink-2);
 }
 
+@media (min-width: 1920px) {
+  .run-cell {
+    max-width: 380px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .runs-table tbody tr {
     animation: fade-in 0.5s ease backwards;

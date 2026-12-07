@@ -232,6 +232,13 @@
   }
 }
 
+@media (min-width: 1920px) {
+  .new-run-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 18vw, 432px);
+    gap: clamp(36px, 3vw, 72px);
+  }
+}
+
 @media (max-width: 960px) {
   .new-run-step .new-run-step-description {
     display: none;

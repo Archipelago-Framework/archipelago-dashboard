@@ -437,6 +437,13 @@
   }
 }
 
+@media (min-width: 1920px) {
+  .waterfall-scroll {
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+}
+
 @media (640px < width <= 960px) {
   .attribution-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));

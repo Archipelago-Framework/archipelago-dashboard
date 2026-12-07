@@ -11,6 +11,19 @@
   max-width: 400px;
   margin: 0 auto;
 }
+@media (width > 960px) {
+  .flow-card {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+  .flow-card .flow-diagram {
+    flex: 1 0 auto;
+    height: 0;
+    min-height: min(400px, 100cqw);
+    max-width: none;
+  }
+}
 .flow-route {
   cursor: pointer;
   transition: opacity 0.2s;
