@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import { numberFormat } from '@/format.ts';
+import { useTouchHold } from '@/gestures.ts';
 import { historyByIsland } from '@/pages/run-workspace/history.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import { budgetPerIsland, reasonPhrase, REASONS, stopText } from '@/pages/run-workspace/stops.ts';
@@ -56,6 +57,10 @@ export default function Budget({ run, result }: { run: Run; result: RunResult })
   const [hover, setHover] = useState<Hover | null>(null);
   // The cluster under the pointer, fanned out even between its dots.
   const [openCluster, setOpenCluster] = useState<number | null>(null);
+  const touch = useTouchHold(() => {
+    setHover(null);
+    setOpenCluster(null);
+  });
   const islands = islandUse(result);
   if (!islands.length) return null;
 
@@ -80,7 +85,8 @@ export default function Budget({ run, result }: { run: Run; result: RunResult })
   const dim = (island: number) => (hover && hover.island !== island ? ' budget-dim' : '');
   const hoverProps = (island: number, on: Hover['on']) => ({
     onPointerEnter: () => setHover({ island, on }),
-    onPointerLeave: () => setHover(null),
+    onPointerDown: (event: PointerEvent) => touch.hold(event, () => setHover({ island, on })),
+    onPointerLeave: (event: PointerEvent) => touch.leave(event, () => setHover(null)),
   });
   const tipTitle = (island: number) => (
     <b>
@@ -157,7 +163,8 @@ export default function Budget({ run, result }: { run: Run; result: RunResult })
                 className="budget-cluster"
                 style={{ left: `clamp(${half}px, ${width(cluster.at)}, 100% - ${half}px)`, width: half * 2 + 8 }}
                 onPointerEnter={() => setOpenCluster(index)}
-                onPointerLeave={() => setOpenCluster(null)}
+                onPointerDown={(event) => touch.hold(event, () => setOpenCluster(index))}
+                onPointerLeave={(event) => touch.leave(event, () => setOpenCluster(null))}
               >
                 {cluster.islands.map((island, position) => {
                   const offset = (position - (cluster.islands.length - 1) / 2) * step;

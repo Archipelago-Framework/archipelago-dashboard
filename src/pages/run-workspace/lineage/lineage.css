@@ -167,3 +167,109 @@
 .island-picker-best path {
   fill: currentColor;
 }
+
+@media (max-width: 640px) {
+  .lineage-card {
+    container-type: inline-size;
+  }
+  .lineage-card .card-header {
+    column-gap: 8px;
+  }
+  .lineage-card .card-header .lineage-toggle {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .lineage-card .card-header .lineage-toggle + .card-header-end {
+    margin-left: 0;
+  }
+}
+@container (max-width: 300px) {
+  .lineage-card .card-header .lineage-toggle {
+    order: 1;
+    margin-left: 0;
+  }
+  .lineage-card .card-header .lineage-toggle + .card-header-end {
+    margin-left: auto;
+  }
+}
+
+.island-sheet-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 16px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+.island-sheet-button b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.island-sheet-button > svg:last-child {
+  flex: none;
+  color: var(--muted);
+}
+.island-sheet-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.island-sheet-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+.island-sheet-list button.on {
+  background: var(--surface-3);
+}
+.island-sheet-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.island-sheet-text > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.island-sheet-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.island-sheet-list b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.island-sheet-check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--ink);
+}
+.island-sheet-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.island-sheet-value .tag {
+  position: relative;
+  top: 1px;
+  font-size: 10.5px;
+}

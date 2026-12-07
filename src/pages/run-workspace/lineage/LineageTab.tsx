@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import Icon from '@/components/Icon.tsx';
 import { fitness } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { Sheet } from '@/pages/run-workspace/viewer/controls.tsx';
+import { usePhoneLayout } from '@/responsive.ts';
 import { reducedMotion } from '@/style.ts';
 import type { IslandBest, Run, RunResult } from '@/types.ts';
 
@@ -44,18 +47,77 @@ function IslandPicker({ bests, lineages, runBest, selected, onSelect }: PickerPr
             Island {best.island_id}
             <b>{fitness(best.fitness)}</b>
             {lineage?.status === 'ready' && <small>{percent(foreignShare(lineage))} foreign</small>}
-            {runBest === best.island_id && (
-              <span className="tag island-picker-best">
-                <svg width={8} height={8} viewBox="-4 -4 8 8" aria-hidden>
-                  <path d="M0,-4 L4,0 L0,4 L-4,0 Z" />
-                </svg>
-                Run best
-              </span>
-            )}
+            {runBest === best.island_id && <RunBestTag />}
           </button>
         );
       })}
     </div>
+  );
+}
+
+function RunBestTag() {
+  return (
+    <span className="tag island-picker-best">
+      <svg width={8} height={8} viewBox="-4 -4 8 8" aria-hidden>
+        <path d="M0,-4 L4,0 L0,4 L-4,0 Z" />
+      </svg>
+      Run best
+    </span>
+  );
+}
+
+function foreignText(lineages: Lineages, island: number) {
+  const lineage = lineages[island];
+  return lineage?.status === 'ready' ? `${percent(foreignShare(lineage))} foreign` : null;
+}
+
+function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerProps) {
+  const [open, setOpen] = useState(false);
+  const best = bests.find((entry) => entry.island_id === selected);
+  return (
+    <>
+      <button className="island-sheet-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <IslandSwatch island={selected} />
+        <span className="island-sheet-text">
+          <span>Island {selected}</span>
+          <small>{foreignText(lineages, selected)}</small>
+        </span>
+        <span className="island-sheet-value">
+          {runBest === selected && <RunBestTag />}
+          {best && <b>{fitness(best.fitness)}</b>}
+        </span>
+        <Icon name="chevD" size={16} />
+      </button>
+      {open && (
+        <Sheet label="Island bests" onClose={() => setOpen(false)}>
+          <ul className="island-sheet-list">
+            {bests.map((entry) => (
+              <li key={entry.island_id}>
+                <button
+                  className={entry.island_id === selected ? 'on' : undefined}
+                  aria-pressed={entry.island_id === selected}
+                  onClick={() => {
+                    onSelect(entry.island_id);
+                    setOpen(false);
+                  }}
+                >
+                  <IslandSwatch island={entry.island_id} />
+                  <span className="island-sheet-text">
+                    <span>Island {entry.island_id}</span>
+                    <small>{foreignText(lineages, entry.island_id)}</small>
+                  </span>
+                  <span className="island-sheet-value">
+                    {runBest === entry.island_id && <RunBestTag />}
+                    <b>{fitness(entry.fitness)}</b>
+                  </span>
+                  <span className="island-sheet-check">{entry.island_id === selected && <Icon name="check" size={16} />}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -75,10 +137,11 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
   const lineage = lineages[island];
   const best = bests.find((entry) => entry.island_id === island);
   const title = result.run_best_island === island ? 'Run best' : `Island ${island} best`;
+  const Picker = usePhoneLayout() ? SheetPicker : IslandPicker;
 
   return (
     <>
-      <IslandPicker bests={bests} lineages={lineages} runBest={result.run_best_island} selected={island} onSelect={select} />
+      <Picker bests={bests} lineages={lineages} runBest={result.run_best_island} selected={island} onSelect={select} />
       {!lineage || !best || lineage.status === 'unavailable' ? (
         <EmptyState
           icon="alert"

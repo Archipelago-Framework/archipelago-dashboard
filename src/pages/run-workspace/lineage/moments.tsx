@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 
 import { fitness, numberFormat } from '@/format.ts';
 
@@ -45,15 +45,25 @@ function SymbolIcon({ kind }: { kind: Kind }) {
   );
 }
 
-type MarkProps = { moment: Moment; x: number; y: number; from: number; delay: string; onHover: (moment: Moment | null) => void };
+type MarkProps = {
+  moment: Moment;
+  x: number;
+  y: number;
+  from: number;
+  delay: string;
+  onHover: (moment: Moment | null) => void;
+  picked: boolean;
+  onPick: (event: MouseEvent) => void;
+};
 
-export function MomentMark({ moment, x, y, from, delay, onHover }: MarkProps) {
+export function MomentMark({ moment, x, y, from, delay, onHover, picked, onPick }: MarkProps) {
   return (
     <g
-      className="moment-mark"
+      className={`moment-mark${picked ? ' moment-mark-picked' : ''}`}
       style={{ '--delay': delay } as CSSProperties}
-      onPointerEnter={() => onHover(moment)}
-      onPointerLeave={() => onHover(null)}
+      onPointerEnter={(event) => event.pointerType !== 'touch' && onHover(moment)}
+      onPointerLeave={(event) => event.pointerType !== 'touch' && onHover(null)}
+      onClick={onPick}
     >
       <line className="moment-stem" x1={x} x2={x} y1={from} y2={y} pathLength={1} />
       <circle className="moment-ripple" cx={x} cy={y} r={8} />
