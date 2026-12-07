@@ -5,6 +5,7 @@ import Icon from '@/components/Icon.tsx';
 import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import { useCompactLayout } from '@/responsive.ts';
+import { reducedMotion } from '@/style.ts';
 import type { Graph, Run, RunResult } from '@/types.ts';
 
 import '@/pages/run-workspace/viewer/viewer.css';
@@ -64,7 +65,12 @@ function Network({
   const [hover] = useState(hoverStore);
   const selected = selectedId === null ? -1 : (scene.index.get(selectedId) ?? -1);
 
-  const selectNode = useEffectEvent((node: number) => setSelectedId(node >= 0 ? scene.ids[node]! : null));
+  // Stacked, centring on a cluster tucks its details sheet away so the graph shows; choosing a cluster brings it back.
+  const [sheetHidden, setSheetHidden] = useState(false);
+  const selectNode = useEffectEvent((node: number) => {
+    setSheetHidden(false);
+    setSelectedId(node >= 0 ? scene.ids[node]! : null);
+  });
   const readInsets = useEffectEvent(() => (stacked ? { top: 20, bottom: 36, side: 32, right: 64 } : undefined));
   useEffect(() => {
     const created = createRenderer(
@@ -114,19 +120,33 @@ function Network({
     const island = scene.islands[scene.slot[node]!]!;
     if (settings.hiddenIslands.includes(island)) change({ hiddenIslands: settings.hiddenIslands.filter((other) => other !== island) });
     if (scene.reveal[node]! > progress) setProgress(1);
+    setSheetHidden(false);
     setSelectedId(scene.ids[node]!);
     renderer.current?.flyTo(node);
   };
-  const detailsSheet = stacked && selected >= 0;
+  const detailsSheet = stacked && selected >= 0 && !sheetHidden;
+  // Stacked, the inspector sits below the graph, so sending the camera somewhere from it brings the graph into view.
+  const showStage = () => {
+    if (stacked) stage.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
   const inspector = {
     scene,
     graph,
     hiddenIslands: settings.hiddenIslands,
     tour,
-    onTour: () => toggleTour(),
+    onTour: () => {
+      if (!tour) showStage();
+      toggleTour();
+    },
     onPauseTour: () => renderer.current?.pauseTour(),
-    onPick: pick,
-    onFly: (node: number) => renderer.current?.flyTo(node),
+    onPick: (node: number) => {
+      pick(node);
+      showStage();
+    },
+    onFly: (node: number) => {
+      renderer.current?.flyTo(node);
+      setSheetHidden(true);
+    },
     onClose: () => setSelectedId(null),
   };
   const toggleTour = () => {

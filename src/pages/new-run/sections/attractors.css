@@ -43,6 +43,7 @@
   width: 100%;
   height: auto;
   overflow: visible;
+  touch-action: pan-y;
 }
 
 .attractor-setup-figure figcaption {
@@ -136,13 +137,11 @@
   stroke-width: 2;
   outline: none;
   cursor: ew-resize;
-  touch-action: none;
 }
 
 .attractor-setup-ruler-grip {
   fill: transparent;
   cursor: ew-resize;
-  touch-action: none;
 }
 
 .attractor-setup-ruler-handle:focus-visible {

@@ -381,7 +381,8 @@ export function createRenderer(
   };
 
   const onPointerDown = (event: PointerEvent) => {
-    stopMotion();
+    // A touch may only be scrolling the page, so it stops the tour and glides once it moves the camera or taps.
+    if (event.pointerType !== 'touch') stopMotion();
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('network-dragging');
     setHover(-1, 0, 0);
@@ -403,6 +404,7 @@ export function createRenderer(
       touches.set(event.pointerId, [x, y]);
       const next = gesture();
       if (pinch && next && next.distance > 0 && pinch.distance > 0) {
+        stopMotion();
         pan(next.x - pinch.x, next.y - pinch.y);
         const dist = Math.max(0.05, Math.min(16, cam.dist * (pinch.distance / next.distance)));
         zoomTo((next.x / canvas.clientWidth) * 2 - 1, 1 - (next.y / canvas.clientHeight) * 2, -1, dist);
@@ -417,6 +419,7 @@ export function createRenderer(
       return;
     }
     if (event.pointerId !== drag.pointer) return;
+    if (event.pointerType === 'touch') stopMotion();
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     drag = { ...drag, x: event.clientX, y: event.clientY, travel: drag.travel + Math.abs(dx) + Math.abs(dy) };
@@ -432,6 +435,7 @@ export function createRenderer(
     const ended = drag;
     drag = null;
     if (event.type === 'pointercancel' || ended.travel > 5 || ended.mode === 'pan') return;
+    stopMotion();
     const [x, y] = local(event);
     events.onSelect(pick(x, y));
   };

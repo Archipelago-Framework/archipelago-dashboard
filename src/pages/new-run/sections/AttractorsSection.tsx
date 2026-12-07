@@ -255,6 +255,7 @@ export default function AttractorsSection({ attractors, errors, setAttractorText
               onChange={setMinimum}
               onStep={(delta) => setMinimum(String(Math.max(1, (minimum ?? 0) + delta)))}
               invalid={Boolean(stallError)}
+              minLength={String(TOTAL).length}
             />{' '}
             evaluations.
           </p>
@@ -271,6 +272,7 @@ export default function AttractorsSection({ attractors, errors, setAttractorText
               onChange={setTolerance}
               onStep={(delta) => setTolerance(String(Number(((tolerance ?? 1e-5) * 10 ** (delta / 10)).toPrecision(2))))}
               invalid={Boolean(toleranceError)}
+              minLength={'0.0000012'.length}
             />{' '}
             of each other in every coordinate as one location.
           </p>

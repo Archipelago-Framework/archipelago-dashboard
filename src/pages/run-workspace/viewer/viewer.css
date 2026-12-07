@@ -255,6 +255,7 @@
 @media (max-width: 960px) {
   .network-workspace > .network-stage {
     --stage-height: max(230px, 46dvh);
+    scroll-margin-top: 72px;
     display: flex;
     flex-direction: column;
     min-height: 0;
