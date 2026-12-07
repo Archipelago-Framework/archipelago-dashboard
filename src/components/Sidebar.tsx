@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useHealth, useRecentRuns } from '@/api/queries.ts';
 import { ago } from '@/format.ts';
 import { newRunHref, runHref, runsHref, type Route } from '@/route.ts';
+import { useCompactLayout } from '@/responsive.ts';
 import { reducedMotion } from '@/style.ts';
 import type { Health, Run } from '@/types.ts';
 
@@ -24,16 +25,20 @@ function backendState(health: Health | undefined, failing: boolean): { dot: stri
 }
 
 export default function Sidebar({ route }: { route: Route }) {
+  const compact = useCompactLayout();
   const recent = useRecentRuns();
   const health = useHealth();
   const [dialog, setDialog] = useState<{ kind: 'rename' | 'delete'; run: Run } | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const rail = collapsed && !compact;
   // Opening shows the full sidebar over the page at once and wipes it into view; closing wipes it back first.
   const [peek, setPeek] = useState<'off' | 'open' | 'closing'>('off');
   const [opening, setOpening] = useState(false);
   const peekTimer = useRef<number>(undefined);
   const panelId = useId();
   const sidebar = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   const list = useRef<HTMLElement>(null);
   const [fit, setFit] = useState<number | null>(null);
@@ -41,7 +46,7 @@ export default function Sidebar({ route }: { route: Route }) {
 
   useEffect(() => {
     const nav = list.current;
-    if (!nav || !hasRuns) return;
+    if (!nav || !hasRuns || compact) return;
     const observer = new ResizeObserver(() => {
       const row = nav.querySelector('a');
       if (!row?.offsetHeight) return;
@@ -50,7 +55,37 @@ export default function Sidebar({ route }: { route: Route }) {
     });
     observer.observe(nav);
     return () => observer.disconnect();
-  }, [hasRuns]);
+  }, [hasRuns, compact]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const layout = window.matchMedia('(max-width: 960px)');
+    layout.addEventListener('change', close);
+    const main = document.querySelector('main');
+    main?.setAttribute('inert', '');
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!sidebar.current?.contains(target) && !target.closest('[role="menu"], [role="dialog"]')) setExpanded(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || (event.target as Element | null)?.closest?.('[role="menu"], [role="dialog"]')) return;
+      setExpanded(false);
+      menuButton.current?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('popstate', close);
+    function close() {
+      setExpanded(false);
+    }
+    return () => {
+      main?.removeAttribute('inert');
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('popstate', close);
+      layout.removeEventListener('change', close);
+    };
+  }, [expanded]);
 
   useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   // Its menus and dialogs sit outside the sidebar, so it stays open while one of them is.
@@ -63,7 +98,7 @@ export default function Sidebar({ route }: { route: Route }) {
   };
   // A mouse resting on the rail opens the full sidebar over the page, and leaving closes it.
   const hover = (event: React.PointerEvent, over: boolean) => {
-    if (!collapsed || event.pointerType !== 'mouse') return;
+    if (!rail || event.pointerType !== 'mouse') return;
     window.clearTimeout(peekTimer.current);
     if (over) {
       peekTimer.current = window.setTimeout(() => setPeek('open'), 120);
@@ -80,7 +115,7 @@ export default function Sidebar({ route }: { route: Route }) {
   };
   // Keyboard focus opens it the same way, since a mouse rail has no button to open it with.
   const focus = (event: React.FocusEvent, into: boolean) => {
-    if (!collapsed) return;
+    if (!rail) return;
     if (into) {
       if (peek === 'off' && (event.target as Element).matches(':focus-visible')) {
         window.clearTimeout(peekTimer.current);
@@ -115,23 +150,30 @@ export default function Sidebar({ route }: { route: Route }) {
       });
   };
 
-  const runs = fit === null ? recent.data?.runs : recent.data?.runs.slice(0, fit);
+  const runs = compact || fit === null ? recent.data?.runs : recent.data?.runs.slice(0, fit);
 
   // The run list polls more often than /health, so a failed req there indicates backend being down.
   const failing = health.isError || recent.isLoadingError || recent.isRefetchError;
   const state = backendState(health.data, failing);
 
-  const shown = collapsed && peek !== 'off';
+  const shown = rail && peek !== 'off';
   return (
     <aside
       ref={sidebar}
-      className={`sidebar${collapsed ? ' sidebar-rail' : ''}${collapsed && !shown ? ' sidebar-collapsed' : ''}${shown ? ' sidebar-peek' : ''}${shown && peek === 'closing' ? ' sidebar-peek-closing' : ''}${opening ? ' sidebar-opening' : ''}`}
+      className={`sidebar${rail ? ' sidebar-rail' : ''}${rail && !shown ? ' sidebar-collapsed' : ''}${shown ? ' sidebar-peek' : ''}${shown && peek === 'closing' ? ' sidebar-peek-closing' : ''}${opening ? ' sidebar-opening' : ''}${route.name === 'run' ? ' sidebar-run' : ''}`}
       onPointerEnter={(event) => hover(event, true)}
       onPointerLeave={(event) => hover(event, false)}
       onFocus={(event) => focus(event, true)}
       onBlur={(event) => focus(event, false)}
+      onClickCapture={(event) => {
+        if (expanded && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && (event.target as Element).closest('a'))
+          setExpanded(false);
+      }}
     >
       <Link className="brand" href={runsHref} aria-label="Archipelago runs" title="All runs">
+        <span className="brand-back" aria-hidden="true">
+          <Icon name="chevR" size={16} />
+        </span>
         <img src="/favicon.svg" alt="" width="30" height="30" />
         <span>Archipelago</span>
       </Link>
@@ -150,7 +192,28 @@ export default function Sidebar({ route }: { route: Route }) {
         <Icon name="plus" size={15} stroke={2} />
         <span>New Run</span>
       </Link>
-      <div id={panelId} className="sidebar-panel">
+      <button
+        ref={menuButton}
+        type="button"
+        className="button sidebar-toggle"
+        aria-label={expanded ? 'Close navigation' : 'Open navigation'}
+        aria-controls={panelId}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <Icon name={expanded ? 'x' : 'menu'} size={19} />
+      </button>
+      {expanded && compact && (
+        <div
+          className="sidebar-scrim"
+          aria-hidden="true"
+          onPointerDown={() => {
+            setExpanded(false);
+            menuButton.current?.focus();
+          }}
+        />
+      )}
+      <div id={panelId} className={`sidebar-panel${expanded ? ' sidebar-panel-open' : ''}`}>
         <div className="sidebar-section-title">
           <span>Recent runs</span>
           <Link className={`view-all${route.name === 'runs' ? ' view-all-on' : ''}`} href={runsHref}>
@@ -158,7 +221,7 @@ export default function Sidebar({ route }: { route: Route }) {
             <Icon name="arrowR" size={12} stroke={2} />
           </Link>
         </div>
-        <nav ref={list} className="recent" aria-label="Recent runs">
+        <nav ref={list} className="recent slim-scrollbar" aria-label="Recent runs">
           {runs?.map((run) => (
             <div key={run.run_id} className="recent-row">
               <Link
@@ -199,6 +262,12 @@ export default function Sidebar({ route }: { route: Route }) {
           )}
         </nav>
         <div className="sidebar-footer">
+          {compact && (
+            <Link className="button button-primary sidebar-new-run" href={newRunHref} aria-current={route.name === 'new' ? 'page' : undefined}>
+              <Icon name="plus" />
+              New run
+            </Link>
+          )}
           <div className="backend-line">
             <span className={`dot ${state.dot}`} />
             <span>{state.label}</span>

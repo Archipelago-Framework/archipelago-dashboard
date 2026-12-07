@@ -1,5 +1,6 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
+import { useLayoutEffect, useRef } from 'react';
 
 import './theme.css';
 import './ui.css';
@@ -15,10 +16,15 @@ if (window.location.pathname === '/') window.history.replaceState(null, '', runs
 
 export default function App() {
   const route = useRoute();
+  const main = useRef<HTMLElement>(null);
+  const { pathname, search } = window.location;
+  useLayoutEffect(() => {
+    if (main.current && window.innerWidth <= 960) main.current.scrollTop = 0;
+  }, [pathname, search]);
   return (
     <div className="app">
       <Sidebar route={route} />
-      <main className="main">
+      <main ref={main} className="main">
         {route.name === 'runs' && <RunsPage />}
         {route.name === 'new' && <NewRunPage sourceId={route.sourceId} />}
         {route.name === 'run' && <RunWorkspace key={route.id} id={route.id} tab={route.tab} location={route.location} />}

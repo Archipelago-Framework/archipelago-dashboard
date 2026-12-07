@@ -211,7 +211,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
+  padding: var(--card-padding, 20px);
   min-width: 0;
 }
 
@@ -297,6 +297,69 @@
   font-size: 13px;
 }
 
+.drawer-grip {
+  display: none;
+  height: 22px;
+  margin: -8px 0 2px;
+  touch-action: none;
+  cursor: grab;
+}
+.drawer-grip::before {
+  content: '';
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 10px auto 0;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+@keyframes drawer-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (max-width: 960px) {
+  .app {
+    --page-gutter: clamp(16px, 4.9vw, 32px);
+    --gutter-fade: linear-gradient(to right, transparent, #000 var(--page-gutter), #000 calc(100% - var(--page-gutter)), transparent);
+    --card-padding: clamp(16px, 4.6vw, 22px);
+    --radius: 14px;
+    --surface: #101010;
+    --surface-2: #161616;
+    --surface-3: #212121;
+    -webkit-tap-highlight-color: rgba(255, 255, 255, 0.1);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .page {
+    padding: 28px var(--page-gutter) 56px;
+  }
+  .page-state,
+  .not-found {
+    min-height: max(200px, calc(100dvh - 180px));
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .not-found-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .input:not([type='range']),
+  .inline-number-input {
+    font-size: 16px;
+  }
+  .page-header {
+    margin-bottom: 20px;
+  }
+  .page-header h1 {
+    font-size: clamp(30px, 8vw, 38px);
+    letter-spacing: -0.05em;
+  }
+}
+
 @keyframes enter {
   from {
     opacity: 0;
@@ -321,5 +384,79 @@
 @media (prefers-reduced-motion: reduce) {
   .dot {
     animation: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --touch-slop: 8px;
+  }
+  .analysis-info-trigger,
+  .overview-card-link,
+  .network-tool,
+  .network-island-dot,
+  .network-play,
+  .network-speed,
+  .cluster-link,
+  .menu-trigger,
+  .copy-run-id,
+  .search-setting-quick-picks button,
+  .detail-slider-ticks button,
+  .network-menu-button,
+  .run-crumbs a,
+  .network-hash,
+  .network-text-button {
+    position: relative;
+  }
+  .analysis-info-trigger::before,
+  .overview-card-link::before,
+  .network-tool::before,
+  .network-island-dot::before,
+  .network-play::before,
+  .network-speed::before,
+  .cluster-link::before,
+  .menu-trigger::before,
+  .copy-run-id::before,
+  .search-setting-quick-picks button::before,
+  .detail-slider-ticks button::before,
+  .run-crumbs a::before,
+  .network-hash::before,
+  .network-text-button::before,
+  .network-menu-button:not(.network-layer-filter .network-menu-button)::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--touch-slop));
+  }
+  .segmented-control button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .inline-number-input {
+    min-height: 32px;
+  }
+}
+
+.slim-scrollbar {
+  --scrollbar-thumb: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.slim-scrollbar:hover,
+.slim-scrollbar:focus-visible {
+  --scrollbar-thumb: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+.slim-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.slim-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--scrollbar-thumb);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .slim-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 }
