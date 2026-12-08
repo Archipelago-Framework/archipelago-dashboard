@@ -1,7 +1,6 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 
 import { numberFormat } from '@/format.ts';
-import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { arrivalsOf } from '@/pages/run-workspace/migration/migration.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 
@@ -61,7 +60,17 @@ export default function Migration({ data }: { data: OverviewData }) {
   };
 
   return (
-    <OverviewCard title="Migration" runId={data.run.run_id} tab="migration">
+    <OverviewCard
+      title="Migration"
+      info={
+        <p>
+          Each migration link compares the best fitness of the cluster migrants left with the one they arrived in, accounting for whether the run
+          maximises or minimises. Same covers tied bests and links where either best is missing.
+        </p>
+      }
+      runId={data.run.run_id}
+      tab="migration"
+    >
       {!all ? (
         <p className="hint">No migrant arrivals were clustered.</p>
       ) : (
@@ -122,12 +131,6 @@ export default function Migration({ data }: { data: OverviewData }) {
               {label}
             </span>
           ))}
-        <AnalysisInfo title="Migration">
-          <p>
-            Each migration link compares the best fitness of the cluster migrants left with the one they arrived in, accounting for whether the run
-            maximises or minimises. Same covers tied bests and links where either best is missing.
-          </p>
-        </AnalysisInfo>
       </div>
     </OverviewCard>
   );

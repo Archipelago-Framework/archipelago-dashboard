@@ -1,0 +1,10 @@
+.overview-lineage-mix .lineage-mix {
+  height: 10px;
+  margin: 0;
+  border-radius: 4px;
+}
+.overview-lineage-mix .overview-legend b {
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

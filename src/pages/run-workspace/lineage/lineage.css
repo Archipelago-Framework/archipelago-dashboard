@@ -1,0 +1,169 @@
+.lineage-card {
+  margin-top: 16px;
+}
+
+.lineage-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.lineage-toggle i {
+  width: 16px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.lineage-toggle:hover {
+  color: var(--ink-2);
+}
+.lineage-toggle[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--ink) 55%, transparent);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.lineage-card .card-header .lineage-toggle {
+  margin-left: auto;
+}
+.lineage-card .card-header .lineage-toggle + .card-header-end {
+  margin-left: 10px;
+}
+.lineage-tip {
+  min-width: 220px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lineage-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.lineage-tip-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.lineage-tip-hero small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.lineage-mix {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.lineage-mix i {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.lineage-tip-section {
+  margin: 8px 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.lineage-tip-island {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lineage-fade {
+    animation: lineage-fade 0.5s var(--ease) backwards;
+  }
+}
+@keyframes lineage-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.lineage-founder-case {
+  margin: 0;
+  padding: 28px 0 20px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.island-picker {
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px 16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}
+.island-picker button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+.island-picker button:hover {
+  background: var(--surface-2);
+}
+.island-picker button.on {
+  border-color: color-mix(in srgb, var(--ink) 55%, transparent);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.island-picker b {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.island-picker small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-picker-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.island-picker-best path {
+  fill: currentColor;
+}

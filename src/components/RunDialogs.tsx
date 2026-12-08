@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { useDeleteRun, useRenameRun } from '@/api/queries.ts';
+import { useCancelRun, useDeleteRun, useRenameRun } from '@/api/queries.ts';
 import { isFinished, NAME_MAX } from '@/api/runs.ts';
 import { navigate, runsHref, useRoute } from '@/route.ts';
 import type { Run } from '@/types.ts';
@@ -78,6 +78,27 @@ export function DeleteRunDialog({ run, onClose }: { run: Run; onClose: () => voi
         <button className="button button-destructive" disabled={remove.isPending} onClick={onDelete}>
           {remove.isPending && <span className="button-spinner" />}
           {remove.isPending ? 'Deleting' : 'Delete run'}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function CancelRunDialog({ run, onClose }: { run: Run; onClose: () => void }) {
+  const cancel = useCancelRun(run.run_id);
+  return (
+    <Dialog title="Cancel run?" busy={cancel.isPending} onClose={onClose}>
+      <p className="dialog-text">
+        <strong>{run.run_name}</strong> will stop and can&apos;t be resumed. You can re-run it with the same settings later.
+      </p>
+      {cancel.isError && <p className="dialog-error">{cancel.error.message}</p>}
+      <div className="dialog-actions">
+        <button autoFocus className="button" disabled={cancel.isPending} onClick={onClose}>
+          Keep running
+        </button>
+        <button className="button button-destructive" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: onClose })}>
+          {cancel.isPending && <span className="button-spinner" />}
+          {cancel.isPending ? 'Cancelling' : 'Cancel run'}
         </button>
       </div>
     </Dialog>

@@ -185,6 +185,7 @@ export default function RunsPage() {
         {runs.isFetchNextPageError && <Unavailable />}
         {runs.hasNextPage ? (
           <button className="button" disabled={runs.isFetchingNextPage} onClick={() => runs.fetchNextPage()}>
+            {runs.isFetchingNextPage && <span className="button-spinner" />}
             {runs.isFetchingNextPage ? 'Loading…' : 'Load more'}
           </button>
         ) : (

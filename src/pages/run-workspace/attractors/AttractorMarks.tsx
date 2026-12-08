@@ -2,49 +2,55 @@ import { memo, useId, type KeyboardEvent } from 'react';
 
 import { fitness, numberFormat } from '@/format.ts';
 
-import { arrowPath, FITNESS_COLORS, FITNESS_GRADIENT, locationLabel, type fitnessScale, type fitPlot, type PlotScope } from './plot.ts';
+import { arrowPath, FITNESS_COLORS, FITNESS_GRADIENT, locationLabel, type fitnessScale, type Placed, type PlotScope } from './plot.ts';
 
-type Layout = ReturnType<typeof fitPlot>;
+import './marks.css';
+
+// How far the selection ring sits outside its location.
+const RING_GAP = 3;
 
 // Panning and zooming transform this layer as a group, so thousands of marks can keep their geometry during a gesture.
 const AttractorMarks = memo(function AttractorMarks({
-  nodes,
+  circles,
   edges,
-  layout,
-  radiusFor,
   fitnessIndex,
   lanes,
   selected = null,
   toured = null,
+  ringShown = false,
   hoveredIsland = null,
   onSelect,
+  onHover,
   showTransitions = true,
   showFinalStalls = true,
-}: Pick<PlotScope, 'nodes' | 'edges'> & {
-  layout: Layout;
-  radiusFor: (count: number) => number;
+}: {
+  circles: Placed[];
+  edges: PlotScope['edges'];
   fitnessIndex: (fitness: number) => number;
   lanes: Map<string, number>;
   selected?: string | null;
+  // The tour's current stop, around which the rest of the plot eases back.
+  // Its ring shows only while the tour holds there.
   toured?: string | null;
+  ringShown?: boolean;
   hoveredIsland?: number | null;
   onSelect: (id: string) => void;
+  onHover?: (id: string | null) => void;
   showTransitions?: boolean;
   showFinalStalls?: boolean;
 }) {
   const id = useId();
-  const circles = nodes
-    .map((location) => ({ ...location, x: layout.x(location.node.x), y: layout.y(location.node.y), radius: radiusFor(location.count) }))
-    .sort((a, b) => b.radius - a.radius);
   const byId = new Map(circles.map((circle) => [circle.node.id, circle]));
-  const neighbours = new Set<string>();
+  const related = new Set<string>();
   if (selected !== null) {
+    related.add(selected);
     for (const edge of edges) {
-      if (edge.source_node_id === selected) neighbours.add(edge.target_node_id);
-      if (edge.target_node_id === selected) neighbours.add(edge.source_node_id);
+      if (edge.source_node_id === selected) related.add(edge.target_node_id);
+      if (edge.target_node_id === selected) related.add(edge.source_node_id);
     }
-    neighbours.delete(selected);
   }
+  const rings = [...new Set([selected, toured])].flatMap((ringed) => (ringed === null ? [] : (byId.get(ringed) ?? [])));
+  const faded = (id: string) => id === toured && id !== selected && !ringShown;
   const onNodeKey = (event: KeyboardEvent<SVGGElement>, node: string) => {
     if (event.key === 'Enter' || event.key === ' ') onSelect(node);
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -65,10 +71,12 @@ const AttractorMarks = memo(function AttractorMarks({
       {showTransitions &&
         edges.map((edge) => {
           if (edge.source_node_id === edge.target_node_id) return null;
-          const related = selected === edge.source_node_id || selected === edge.target_node_id;
           const source = byId.get(edge.source_node_id);
           const target = byId.get(edge.target_node_id);
           if (!source || !target) return null;
+          const lane = lanes.get(edge.id) ?? 0;
+          // An arrow into the ringed location stops outside the ring, so the ring never hides its head.
+          const ringed = edge.target_node_id === selected || edge.target_node_id === toured;
           return (
             <path
               key={edge.id}
@@ -78,8 +86,8 @@ const AttractorMarks = memo(function AttractorMarks({
               data-dimmed={hoveredIsland !== null && edge.island_id !== hoveredIsland ? true : undefined}
               data-tour-muted={toured !== null && edge.source_node_id !== toured && edge.target_node_id !== toured ? true : undefined}
               data-short={Math.hypot(source.x - target.x, source.y - target.y) < 16}
-              data-related={selected === null ? undefined : related}
-              d={arrowPath(source, target, lanes.get(edge.id) ?? 0)}
+              data-related={selected === null ? undefined : selected === edge.source_node_id || selected === edge.target_node_id}
+              d={arrowPath(source, target, lane, ringed ? RING_GAP + 4 : undefined)}
               markerEnd={`url(#${id}-arrow)`}
             >
               <title>
@@ -89,7 +97,6 @@ const AttractorMarks = memo(function AttractorMarks({
           );
         })}
       {circles.map(({ node, count, islands, usage, x, y, radius }, index) => {
-        const shared = islands.length > 1;
         const finalStall = showFinalStalls && usage.some((entry) => entry.censored_count > 0);
         const fill = FITNESS_COLORS[fitnessIndex(node.representative_fitness)];
         const label = `${locationLabel(node.id)} · ${numberFormat.format(count)} ${count === 1 ? 'episode' : 'episodes'} · fitness ${fitness(node.representative_fitness)}${finalStall ? ' · final stall' : ''}`;
@@ -103,23 +110,33 @@ const AttractorMarks = memo(function AttractorMarks({
             aria-pressed={selected === node.id}
             data-location={node.id}
             data-dimmed={hoveredIsland !== null && !islands.includes(hoveredIsland) ? true : undefined}
-            data-neighbour={neighbours.has(node.id) || undefined}
+            data-related={selected === null ? undefined : related.has(node.id)}
             data-toured={toured === node.id || undefined}
             data-tour-muted={toured !== null && toured !== node.id ? true : undefined}
             onClick={() => onSelect(node.id)}
             onKeyDown={(event) => onNodeKey(event, node.id)}
+            onPointerEnter={() => onHover?.(node.id)}
+            onPointerLeave={() => onHover?.(null)}
+            onFocus={() => onHover?.(node.id)}
+            onBlur={() => onHover?.(null)}
           >
-            <circle className="attractor-dot" data-node-id={node.id} data-shared={shared} cx={x} cy={y} r={radius} fill={fill} />
-            {finalStall && <circle className="attractor-final-stall-mark" cx={x} cy={y} r={radius + 1.5} />}
-            <circle className="attractor-selection" cx={x} cy={y} r={radius + (finalStall ? 3.5 : 2.5)} />
+            <circle className="attractor-dot" data-node-id={node.id} cx={x} cy={y} r={radius} fill={fill} />
+            {finalStall && <circle className="attractor-final-stall-mark" cx={x} cy={y} r={Math.max(1.5, radius * 0.4)} />}
           </g>
         );
       })}
+      {/* Drawn over every location, so a neighbour can never cover the selection. */}
+      {rings.map(({ node, x, y, radius }) => (
+        <g key={node.id} className="attractor-ring" aria-hidden="true" data-faded={faded(node.id) || undefined}>
+          <circle className="attractor-ring-halo" cx={x} cy={y} r={radius + RING_GAP} />
+          <circle className="attractor-ring-line" cx={x} cy={y} r={radius + RING_GAP} />
+        </g>
+      ))}
     </>
   );
 });
 
-export function FitnessLegend({ low, high, middle, index, label, maximising }: ReturnType<typeof fitnessScale> & { maximising: boolean }) {
+export function FitnessLegend({ low, high, middle, index, maximising }: ReturnType<typeof fitnessScale> & { maximising: boolean }) {
   const constant = low === high;
   const exact = !constant && fitness(low) === fitness(high);
   const middleLabel = fitness(middle);
@@ -129,7 +146,6 @@ export function FitnessLegend({ low, high, middle, index, label, maximising }: R
     <div className="attractor-fitness" role="group" aria-label="Representative fitness scale">
       <div className="attractor-fitness-heading">
         <strong>Fitness</strong>
-        <small>{label}</small>
       </div>
       {constant ? (
         <span className="attractor-fitness-constant" title={String(low)}>

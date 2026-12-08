@@ -1,20 +1,43 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { numberFormat } from '@/format.ts';
-import type { AttractorAnalysis, Run } from '@/types.ts';
+import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
+import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
+import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import type { AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
 
-import TourControls from '../network/TourControls.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
-import AttractorEmptyState, { AttractorSettingsList } from './AttractorEmptyState.tsx';
 import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
-import { scopeOf } from './plot.ts';
-import { ATTRACTORS_DISABLED, ATTRACTORS_NOT_RECORDED } from './status.ts';
+import { scopeOf, type Settings } from './plot.ts';
+import type { AttractorCamera } from './useAttractorCamera.ts';
 
-import '../network/network.css';
-import '../network/inspector.css';
+import '@/pages/run-workspace/network/inspector.css';
+import '@/pages/run-workspace/network/network.css';
 import './attractors.css';
+
+function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
+  return (
+    <dl className="key-value-list" aria-label="Attractor settings">
+      <div title="How many evaluations an island’s best must hold to count as a stall">
+        <dt>Minimum stall length</dt>
+        <dd>{numberFormat.format(settings.min_stall_evaluations)} evaluations</dd>
+      </div>
+      <div title="Continuous solutions closer than this in every coordinate share a location">
+        <dt>Location tolerance</dt>
+        <dd>{settings.coordinate_epsilon}</dd>
+      </div>
+    </dl>
+  );
+}
+
+export function AttractorEmptyState({ settings, unlocated = false }: { settings: AttractorSettings; unlocated?: boolean }) {
+  return (
+    <EmptyState icon="islands" title={unlocated ? 'No stall locations could be plotted' : 'No stalls met the selected threshold'}>
+      <AttractorSettingsList settings={settings} />
+    </EmptyState>
+  );
+}
 
 function StallOverview({
   analysis,
@@ -31,24 +54,16 @@ function StallOverview({
 }) {
   const { summary, island_summaries: islands, settings } = analysis;
   return (
-    <section className="network-inspector-section">
+    <section className="network-inspector-section attractor-overview">
       <h3>Stall episodes</h3>
-      <div className="network-badges" role="group" aria-label="Run totals">
-        <span className="tag attractor-total-badge">
-          <span title="Stalls across all islands that met the minimum stall gap.">
-            <strong>{numberFormat.format(summary.episode_count)}</strong> total
-          </span>
-          <span title="Stalls that ended when the island found a better candidate.">
-            <strong>{numberFormat.format(summary.completed_count)}</strong> improved
-          </span>
-          <span title="Stalls that lasted through the island’s last logged evaluation.">
-            <strong>{numberFormat.format(summary.censored_count)}</strong> final
-          </span>
-          <span title="Distinct locations shown as nodes in the plot.">
-            <strong>{numberFormat.format(summary.location_count)}</strong> {summary.location_count === 1 ? 'location' : 'locations'}
-          </span>
+      <p className="attractor-summary">
+        <b>{numberFormat.format(summary.episode_count)}</b> {summary.episode_count === 1 ? 'stall' : 'stalls'} at{' '}
+        <b>{numberFormat.format(summary.location_count)}</b> {summary.location_count === 1 ? 'location' : 'locations'} ·{' '}
+        <b>{numberFormat.format(summary.completed_count)}</b> improved ·{' '}
+        <span title="Lasted to the island’s last logged evaluation">
+          <b>{numberFormat.format(summary.censored_count)}</b> final
         </span>
-      </div>
+      </p>
       <ul className="network-best-list attractor-island-list" role="list" aria-label="Island stall counts">
         {islands.map(({ island_id, episode_count, completed_count, censored_count }) =>
           island_id === null ? null : (
@@ -66,7 +81,7 @@ function StallOverview({
         )}
       </ul>
       <TourControls
-        tour={tour && { paused: tour.paused, progress: tour.step / tour.total }}
+        tour={tour && { paused: tour.paused, progress: Math.max(0, tour.step) / tour.total }}
         startLabel="Tour final stalls"
         startTitle={canTour ? 'Visit each visible island’s final stall' : 'No final stall locations on the visible islands'}
         disabled={!canTour}
@@ -80,24 +95,33 @@ function StallOverview({
   );
 }
 
-function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalysis; requestedLocation: string | null }) {
-  const [islands, setIslands] = useState(() => new Set(analysis.coverage.included_islands));
-  const [selected, setSelected] = useState<string | null>(null);
-  const [playback, setPlayback] = useState<TourPlayback | null>(null);
-  const [previousLocation, setPreviousLocation] = useState<string | null>(null);
-  const tourSession = useRef(0);
-  const stopTour = useCallback(() => setPlayback(null), []);
+// The settings and camera live in the workspace, so they outlast a visit to another tab.
+type ViewProps = {
+  settings: Settings;
+  onSettingsChange: Dispatch<SetStateAction<Settings>>;
+  savedCamera: AttractorCamera | null;
+  onSaveCamera: (camera: AttractorCamera) => void;
+};
 
-  // The plot stays mounted behind Overview, so a preview link can select a different location.
-  if (requestedLocation !== previousLocation) {
-    setPreviousLocation(requestedLocation);
-    if (requestedLocation && analysis.nodes.some((node) => node.id === requestedLocation)) {
-      const contributing = analysis.node_usage.filter(({ node_id }) => node_id === requestedLocation).map(({ island_id }) => island_id);
-      if (!contributing.some((island) => islands.has(island))) setIslands(new Set([...islands, ...contributing]));
-      setSelected(requestedLocation);
-      setPlayback(null);
-    }
-  }
+function Attractors({
+  run,
+  analysis,
+  initialLocation,
+  settings,
+  onSettingsChange,
+  savedCamera,
+  onSaveCamera,
+}: { run: Run; analysis: AttractorAnalysis; initialLocation: string | null } & ViewProps) {
+  const { hiddenIslands } = settings;
+  const islands = useMemo(
+    () => new Set(analysis.coverage.included_islands.filter((island) => !hiddenIslands.includes(island))),
+    [analysis, hiddenIslands]
+  );
+  const [selected, setSelected] = useState(() => (analysis.nodes.some((node) => node.id === initialLocation) ? initialLocation : null));
+  const [playback, setPlayback] = useState<TourPlayback | null>(null);
+  const tourSession = useRef(0);
+  const { workspace, fullScreen, toggleFullScreen } = useFullScreen<HTMLElement>();
+  const stopTour = useCallback(() => setPlayback(null), []);
 
   const scope = useMemo(() => scopeOf(analysis, islands), [analysis, islands]);
   const stops = useMemo(() => finalStallStops(analysis, scope, islands), [analysis, scope, islands]);
@@ -111,15 +135,23 @@ function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalys
     [stopTour]
   );
   const chooseIsland = (island: number | null) => {
-    const next = new Set(island === null ? analysis.coverage.included_islands : islands);
-    if (island !== null && !next.delete(island)) next.add(island);
+    const hidden = island === null ? [] : hiddenIslands.includes(island) ? hiddenIslands.filter((id) => id !== island) : [...hiddenIslands, island];
     stopTour();
-    setIslands(next);
-    if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && next.has(usage.island_id))) setSelected(null);
+    onSettingsChange((current) => ({ ...current, hiddenIslands: hidden }));
+    if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && !hidden.includes(usage.island_id))) setSelected(null);
   };
   return (
-    <section className="card network-workspace attractor-workspace" aria-label="Attractor analysis">
+    <section
+      ref={workspace}
+      // Escape clears the selection from anywhere in the card; open menus handle their own Escape first.
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) selectLocation(null);
+      }}
+      className={`card network-workspace attractor-workspace${fullScreen ? ' network-workspace-full' : ''}`}
+      aria-label="Attractor analysis"
+    >
       <AttractorPlot
+        run={run}
         analysis={analysis}
         scope={scope}
         islands={islands}
@@ -127,8 +159,15 @@ function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalys
         selected={location?.node.id ?? null}
         onSelect={selectLocation}
         tour={tour}
+        tourStops={stops}
         onTourStop={stopTour}
         onTourAdvance={() => setPlayback((current) => (current && current.step < stops.length ? { ...current, step: current.step + 1 } : null))}
+        settings={settings}
+        onSettingsChange={onSettingsChange}
+        savedCamera={savedCamera}
+        onSaveCamera={onSaveCamera}
+        fullScreen={fullScreen}
+        onFullScreen={() => void toggleFullScreen()}
       />
       <aside className="network-inspector" aria-label="Attractor inspector">
         {location ? (
@@ -140,7 +179,7 @@ function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalys
             canTour={stops.length > 0}
             onTour={() => {
               if (tour) stopTour();
-              else if (stops.length) setPlayback({ session: ++tourSession.current, step: 0, paused: false });
+              else if (stops.length) setPlayback({ session: ++tourSession.current, step: -1, paused: false });
             }}
             onPause={() => setPlayback((current) => current && { ...current, paused: !current.paused })}
           />
@@ -150,24 +189,18 @@ function Attractors({ analysis, requestedLocation }: { analysis: AttractorAnalys
   );
 }
 
-export default function AttractorsTab({ run, result, requestedLocation }: { run: Run; result: ResultQuery; requestedLocation: string | null }) {
-  if (!result.data) return <NoResult run={run} result={result} waitingMessage="Available when the run finishes." />;
+export default function AttractorsTab({ run, result, location, ...view }: { run: Run; result: ResultQuery; location: string | null } & ViewProps) {
+  if (!result.data) return <NoResult run={run} result={result} />;
 
   const { attractors } = result.data.explainability;
-  if (!attractors || (attractors.status === 'unavailable' && attractors.detail === ATTRACTORS_NOT_RECORDED)) {
-    return <EmptyState icon="islands" title="Attractor analysis was not recorded" />;
-  }
-  if (attractors.status === 'unavailable') {
-    if (attractors.detail === ATTRACTORS_DISABLED) return <EmptyState icon="islands" title={ATTRACTORS_DISABLED} />;
+  if (attractors.status === 'unavailable')
     return (
       <EmptyState icon="alert" title="No attractor analysis for this run">
         <p>{attractors.detail}</p>
-        <AttractorSettingsList settings={run.clustering.attractors} />
       </EmptyState>
     );
-  }
 
   if (attractors.summary.episode_count === 0) return <AttractorEmptyState settings={attractors.settings} />;
 
-  return <Attractors analysis={attractors} requestedLocation={requestedLocation} />;
+  return <Attractors run={run} analysis={attractors} initialLocation={location} {...view} />;
 }
