@@ -1,6 +1,7 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 
 import { numberFormat } from '@/format.ts';
+import { useTouchHold } from '@/gestures.ts';
 import { arrivalsOf } from '@/pages/run-workspace/migration/migration.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 
@@ -22,6 +23,7 @@ const KINDS: { kind: Kind; label: string }[] = [
 // Hovering an island's row shows its migrants, and the island most of them came from, above the rows.
 export default function Migration({ data }: { data: OverviewData }) {
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
+  const touch = useTouchHold(() => setFocusIsland(null));
   const maximising = data.result.run.maximising;
   const arrivals = useMemo(() => arrivalsOf(data.result.graph), [data]);
   const kindOf = (from: number | null, to: number | null): Kind => {
@@ -85,7 +87,12 @@ export default function Migration({ data }: { data: OverviewData }) {
                 <i key={i} className={`arrivals-${kind}`} style={{ animationDelay: `${i * 6}ms` }} />
               ))}
             </div>
-            <div className="arrivals-islands" onPointerMove={onRows} onPointerLeave={() => setFocusIsland(null)}>
+            <div
+              className="arrivals-islands"
+              onPointerMove={onRows}
+              onPointerDown={(event) => touch.hold(event, () => onRows(event))}
+              onPointerLeave={(event) => touch.leave(event, () => setFocusIsland(null))}
+            >
               <span className="arrivals-islands-head">
                 {focused && mainSource ? (
                   <>
@@ -123,15 +130,16 @@ export default function Migration({ data }: { data: OverviewData }) {
           </div>
         </>
       )}
-      <div className="overview-legend arrivals-legend">
-        {all > 0 &&
-          KINDS.map(({ kind, label }) => (
+      {all > 0 && (
+        <div className="overview-legend arrivals-legend">
+          {KINDS.map(({ kind, label }) => (
             <span key={kind}>
               <i className={`overview-key arrivals-${kind}`} />
               {label}
             </span>
           ))}
-      </div>
+        </div>
+      )}
     </OverviewCard>
   );
 }

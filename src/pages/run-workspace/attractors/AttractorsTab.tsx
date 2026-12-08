@@ -1,22 +1,23 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { numberFormat } from '@/format.ts';
-import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
+import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { useCompactLayout } from '@/responsive.ts';
 import type { AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
 
 import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
-import { scopeOf, type Settings } from './plot.ts';
+import { locationLabel, scopeOf, type Settings } from './plot.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 
-import '@/pages/run-workspace/network/inspector.css';
-import '@/pages/run-workspace/network/network.css';
+import '@/pages/run-workspace/viewer/inspector.css';
+import '@/pages/run-workspace/viewer/viewer.css';
 import './attractors.css';
 
-function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
+function AttractorSettingsList({ settings, layout }: { settings: AttractorSettings; layout?: AttractorAnalysis['layout'] }) {
   return (
     <dl className="key-value-list" aria-label="Attractor settings">
       <div title="How many evaluations an island’s best must hold to count as a stall">
@@ -27,6 +28,14 @@ function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
         <dt>Location tolerance</dt>
         <dd>{settings.coordinate_epsilon}</dd>
       </div>
+      {layout?.variance_kept != null && (
+        <div title="How much of the locations’ variation the plot’s two axes keep; the rest is lost in projecting them to two dimensions">
+          <dt className="attractor-variance">
+            Variance kept in 2D<span className="tag">{layout.method.toUpperCase()}</span>
+          </dt>
+          <dd>{Math.round(layout.variance_kept * 100)}%</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -89,7 +98,7 @@ function StallOverview({
         onPause={onPause}
       />
       <div className="attractor-settings">
-        <AttractorSettingsList settings={settings} />
+        <AttractorSettingsList settings={settings} layout={analysis.layout} />
       </div>
     </section>
   );
@@ -127,6 +136,7 @@ function Attractors({
   const stops = useMemo(() => finalStallStops(analysis, scope, islands), [analysis, scope, islands]);
   const tour = playback && stops.length ? { ...playback, stop: stops[playback.step] ?? null, total: stops.length } : null;
   const location = scope.nodes.find(({ node }) => node.id === selected);
+  const detailsSheet = useCompactLayout() && location !== undefined;
   const selectLocation = useCallback(
     (id: string | null) => {
       stopTour();
@@ -170,7 +180,7 @@ function Attractors({
         onFullScreen={() => void toggleFullScreen()}
       />
       <aside className="network-inspector" aria-label="Attractor inspector">
-        {location ? (
+        {location && !detailsSheet ? (
           <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
         ) : (
           <StallOverview
@@ -185,6 +195,13 @@ function Attractors({
           />
         )}
       </aside>
+      {detailsSheet && (
+        <Sheet label={locationLabel(location.node.id)} className="network-details-sheet" onClose={() => setSelected(null)}>
+          <div className="network-inspector">
+            <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
+          </div>
+        </Sheet>
+      )}
     </section>
   );
 }

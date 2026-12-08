@@ -23,7 +23,6 @@ const STEPS = PLATEAUS.map((length, i) => {
   return { length, from: LEFT + start * EVALUATION_PX, to: LEFT + (start + length) * EVALUATION_PX, y: 20 + i * 10 };
 });
 const TRACE = `M${STEPS.map(({ from, to, y }) => `${from},${y}H${to}`).join('L')}`;
-const BASELINE = 82;
 
 // Sample continuous solutions, one pixel for each millionth of a coordinate unit, so the ruler is drawn to the figure's scale.
 const POINTS: [number, number][] = [
@@ -80,6 +79,16 @@ function Ruler({
     return Math.min(max, Math.max(0, ((event.clientX - svg.left) * WIDTH) / svg.width - LEFT));
   };
   const end = LEFT + Math.min(length, max);
+  const drag = {
+    onPointerDown: (event: PointerEvent<SVGElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      dragging.current = true;
+    },
+    onPointerMove: (event: PointerEvent<SVGElement>) => dragging.current && onLength(lengthAt(event)),
+    onPointerUp: () => (dragging.current = false),
+    onPointerCancel: () => (dragging.current = false),
+    onLostPointerCapture: () => (dragging.current = false),
+  };
   return (
     <g className="attractor-setup-ruler">
       <line className="attractor-setup-ruler-track" x1={LEFT} x2={LEFT + max} y1={RULER_Y} y2={RULER_Y} />
@@ -88,6 +97,7 @@ function Ruler({
       <text x={Math.min(Math.max(end, LEFT + 34), RIGHT - 34)} y={RULER_Y - 13}>
         {valueText}
       </text>
+      <circle className="attractor-setup-ruler-grip" cx={end} cy={RULER_Y} r={6} aria-hidden="true" {...drag} />
       <circle
         className="attractor-setup-ruler-handle"
         cx={end}
@@ -97,14 +107,7 @@ function Ruler({
         role="slider"
         aria-label={label}
         aria-valuetext={valueText ?? 'Not set'}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          dragging.current = true;
-        }}
-        onPointerMove={(event) => dragging.current && onLength(lengthAt(event))}
-        onPointerUp={() => (dragging.current = false)}
-        onPointerCancel={() => (dragging.current = false)}
-        onLostPointerCapture={() => (dragging.current = false)}
+        {...drag}
         onKeyDown={(event) => {
           const delta = arrowStep(event, true);
           if (!delta) return;
@@ -125,7 +128,7 @@ function StallFigure({ minimum, onChange }: { minimum: number | null; onChange: 
           const counts = minimum !== null && length >= minimum;
           return (
             <g key={from} className="attractor-setup-stall" data-counts={counts}>
-              <rect x={from} y={y} width={to - from} height={BASELINE - y} />
+              <rect x={from} y={y} width={to - from} height={82 - y} />
               <text x={(from + to) / 2} y={y - 5}>
                 {length}
               </text>
@@ -155,7 +158,7 @@ function StallFigure({ minimum, onChange }: { minimum: number | null; onChange: 
         />
       </svg>
       <figcaption>
-        <span>Sample best fitness, evaluations per step</span>
+        <span>Sample best fitness</span>
         {minimum !== null && (
           <strong key={counted}>
             {counted} of {PLATEAUS.length} count as stalls
@@ -251,6 +254,7 @@ export default function AttractorsSection({ attractors, errors, setAttractorText
               onChange={setMinimum}
               onStep={(delta) => setMinimum(String(Math.max(1, (minimum ?? 0) + delta)))}
               invalid={Boolean(stallError)}
+              minLength={String(TOTAL).length}
             />{' '}
             evaluations.
           </p>
@@ -267,6 +271,7 @@ export default function AttractorsSection({ attractors, errors, setAttractorText
               onChange={setTolerance}
               onStep={(delta) => setTolerance(String(Number(((tolerance ?? 1e-5) * 10 ** (delta / 10)).toPrecision(2))))}
               invalid={Boolean(toleranceError)}
+              minLength={'0.0000012'.length}
             />{' '}
             of each other in every coordinate as one location.
           </p>

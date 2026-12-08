@@ -83,7 +83,7 @@
   color: var(--critical);
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1279px) {
   .new-run-summary {
     position: static;
   }

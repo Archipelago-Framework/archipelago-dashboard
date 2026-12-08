@@ -1,8 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 
 import { isNotFound } from '@/api/client.ts';
 import { useCreateRun, usePresets, useRun } from '@/api/queries.ts';
+import Icon from '@/components/Icon.tsx';
 import Unavailable from '@/components/Unavailable.tsx';
+import { CLUSTERING_STAGES, numberFormat, TOPOLOGIES } from '@/format.ts';
+import { useCompactLayout } from '@/responsive.ts';
 import { navigate, runHref, type RunTab } from '@/route.ts';
 import type { Preset, Presets, Run } from '@/types.ts';
 
@@ -26,6 +29,7 @@ import {
 } from './form.ts';
 import AttractorsSection from './sections/AttractorsSection.tsx';
 import ClusteringSection from './sections/ClusteringSection.tsx';
+import { Switch } from './sections/fields.tsx';
 import MigrationSection from './sections/MigrationSection.tsx';
 import ModeSection from './sections/ModeSection.tsx';
 import ProblemSection from './sections/ProblemSection.tsx';
@@ -33,8 +37,56 @@ import SearchSection from './sections/SearchSection.tsx';
 import type { StartPhase } from './summary/StartButton.tsx';
 import Summary from './summary/Summary.tsx';
 
+function FormFold({
+  compact,
+  label,
+  preview,
+  invalid,
+  action,
+  expandable = true,
+  children,
+}: {
+  compact: boolean;
+  label: string;
+  preview: string;
+  invalid?: boolean;
+  action?: ReactNode;
+  expandable?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  if (!compact) return children;
+  const expanded = expandable && open;
+  return (
+    <section className="new-run-fold">
+      <div className="new-run-fold-header">
+        <h2>
+          <button
+            type="button"
+            className="new-run-fold-trigger"
+            aria-expanded={expandable ? expanded : undefined}
+            aria-controls={expandable ? id : undefined}
+            disabled={!expandable}
+            onClick={() => setOpen(!open)}
+          >
+            <span>{label}</span>
+            <small className={invalid ? 'new-run-fold-invalid' : undefined}>{invalid ? 'Needs attention' : preview}</small>
+            <Icon name="chevD" size={16} />
+          </button>
+        </h2>
+        {action}
+      </div>
+      <div id={id} className="new-run-fold-content" hidden={!expanded}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Preset; source?: Run }) {
   const createRun = useCreateRun();
+  const compact = useCompactLayout();
   const [form, setForm] = useState<Form>(() => ({
     ...presetSettings(preset, source?.run_settings),
     clustering: source ? clusteringSettings(source.clustering) : DEFAULT_CLUSTERING,
@@ -67,6 +119,12 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
     setForm((prev) => ({ ...prev, clustering: { ...prev.clustering, attractors: { ...prev.clustering.attractors, [key]: value } } }));
 
   const errors = validate(form, presets.overrides);
+  const invalidFields = Object.keys(errors);
+  const searchPreview = `${form.islands} islands · ${numberFormat.format(Number(form.text.evaluation_budget))} evals · ${form.text.target_generations} generations`;
+  const interval = form.text['migration.interval'].trim();
+  const migrationPreview = form.migration
+    ? `${TOPOLOGIES[form.topology] ?? form.topology} · ${form.text['migration.num_migrants'].trim()} every ${interval} generation${Number(interval) === 1 ? '' : 's'}`
+    : 'Off';
 
   const start = async () => {
     setSubmit({ phase: 'busy', error: '', runId: '' });
@@ -96,11 +154,68 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
     <div className="new-run-layout">
       <div className="new-run-steps">
         <ProblemSection presets={presets.presets} form={form} patch={patch} />
-        <SearchSection form={form} errors={errors} overrides={presets.overrides} patch={patch} setText={setText} />
-        <MigrationSection form={form} errors={errors} overrides={presets.overrides} patch={patch} setText={setText} step={step} />
-        <ClusteringSection clustering={form.clustering} errors={errors} patchCluster={patchCluster} setClusterText={setClusterText} />
-        <AttractorsSection attractors={form.clustering.attractors} errors={errors} setAttractorText={setAttractorText} />
-        <ModeSection stream={form.stream} setStream={(stream) => patch({ stream })} />
+        <div className="new-run-settings">
+          <FormFold
+            compact={compact}
+            label="Search"
+            preview={searchPreview}
+            invalid={['evaluation_budget', 'target_generations', 'termination.stagnation_generations', 'seed'].some((key) => errors[key])}
+          >
+            <SearchSection form={form} errors={errors} overrides={presets.overrides} patch={patch} setText={setText} />
+          </FormFold>
+          <FormFold
+            compact={compact}
+            label="Migration"
+            preview={migrationPreview}
+            invalid={invalidFields.some((key) => key === 'topology' || key.startsWith('migration.'))}
+            expandable={form.migration}
+            action={
+              compact && (
+                <button
+                  type="button"
+                  className="new-run-fold-switch"
+                  role="switch"
+                  aria-label="Migration"
+                  aria-checked={form.migration}
+                  onClick={() => patch({ migration: !form.migration })}
+                >
+                  <Switch on={form.migration} />
+                </button>
+              )
+            }
+          >
+            <MigrationSection
+              form={form}
+              errors={errors}
+              overrides={presets.overrides}
+              patch={patch}
+              setText={setText}
+              step={step}
+              toggleInHeader={compact}
+            />
+          </FormFold>
+          <FormFold
+            compact={compact}
+            label="Clustering"
+            preview={CLUSTERING_STAGES.filter(({ key }) => form.clustering[key])
+              .map(({ label }) => label)
+              .join(' · ')}
+            invalid={invalidFields.some((key) => key === 'stages' || (key.startsWith('clustering.') && !key.startsWith('clustering.attractors.')))}
+          >
+            <ClusteringSection clustering={form.clustering} errors={errors} patchCluster={patchCluster} setClusterText={setClusterText} />
+          </FormFold>
+          <FormFold
+            compact={compact}
+            label="Attractors"
+            preview={`≥ ${form.clustering.attractors.min_stall_evaluations} evals · ± ${form.clustering.attractors.coordinate_epsilon}`}
+            invalid={invalidFields.some((key) => key.startsWith('clustering.attractors.'))}
+          >
+            <AttractorsSection attractors={form.clustering.attractors} errors={errors} setAttractorText={setAttractorText} />
+          </FormFold>
+          <FormFold compact={compact} label="Mode" preview={form.stream ? 'Live updates' : 'Final result only'}>
+            <ModeSection stream={form.stream} setStream={(stream) => patch({ stream })} />
+          </FormFold>
+        </div>
       </div>
       <Summary form={form} errors={errors} submit={submit} patch={patch} onLaunch={start} />
     </div>

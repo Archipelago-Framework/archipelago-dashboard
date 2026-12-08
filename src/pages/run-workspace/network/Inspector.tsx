@@ -8,6 +8,7 @@ import type { Graph } from '@/types.ts';
 import type { TourState } from './renderer.ts';
 import type { Scene } from './scene.ts';
 
+import '@/pages/run-workspace/viewer/inspector.css';
 import './inspector.css';
 
 function BestList({
@@ -191,8 +192,9 @@ function ClusterDetails({
             <button key={k} className="network-cluster-link" onClick={() => onPick(other)}>
               <span className="network-cluster-link-direction">{out ? 'To' : 'From'}</span>
               <IslandSwatch island={nodes.island[other]!} />
-              Cluster #{nodes.id[other]}
-              <span className="muted">· island {nodes.island[other]}</span>
+              <span className="network-cluster-link-name">
+                <span className="nowrap">Cluster #{nodes.id[other]}</span> <span className="muted nowrap">· island {nodes.island[other]}</span>
+              </span>
               <b>
                 {count} {count === 1 ? 'migrant' : 'migrants'}
               </b>
@@ -232,7 +234,7 @@ export default function Inspector({
   onClose: () => void;
 }) {
   return (
-    <aside className="network-inspector">
+    <aside className="network-inspector slim-scrollbar">
       {selected >= 0 ? (
         <ClusterDetails scene={scene} graph={graph} node={selected} onPick={onPick} onFly={() => onFly(selected)} onClose={onClose} />
       ) : (

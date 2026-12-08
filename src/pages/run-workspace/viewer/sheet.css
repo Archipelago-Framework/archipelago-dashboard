@@ -1,0 +1,47 @@
+.network-sheet,
+.network-panel.network-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 90;
+  width: auto;
+  max-width: none;
+  max-height: min(78dvh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px calc(12px + env(safe-area-inset-bottom));
+  border: 1px solid var(--border-strong);
+  border-width: 1px 0 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface-2);
+  backdrop-filter: none;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+  transform: none;
+  animation: drawer-in 0.28s var(--ease);
+}
+.network-sheet > .drawer-grip {
+  display: block;
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: -8px -10px 0;
+  background: var(--surface-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .network-sheet,
+  .network-panel.network-sheet {
+    animation: none;
+  }
+}
+.network-details-sheet > .network-inspector {
+  contain: none;
+  overflow: visible;
+  padding: 6px 8px 0;
+  border: 0;
+  background: none;
+}
+.network-details-sheet {
+  background: var(--surface);
+}
+.network-details-sheet > .drawer-grip {
+  background: var(--surface);
+}

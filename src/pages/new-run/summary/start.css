@@ -28,7 +28,7 @@
 }
 
 .start-button.start-button-phase-busy:disabled {
-  opacity: 0.85;
+  opacity: 0.7;
   cursor: progress;
 }
 

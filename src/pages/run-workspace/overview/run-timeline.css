@@ -4,7 +4,6 @@
 }
 .run-timeline svg {
   display: block;
-  overflow: visible;
 }
 .run-timeline text {
   fill: var(--muted);
@@ -81,6 +80,23 @@
   stroke: var(--ink-2);
   stroke-width: 1.5;
   fill: none;
+}
+
+@media (max-width: 640px) {
+  .run-timeline-keys {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    gap: 8px 10px;
+    margin-top: 9px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .run-timeline-key {
+    align-items: flex-start;
+  }
+  .run-timeline-key svg {
+    margin-top: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

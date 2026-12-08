@@ -2,24 +2,8 @@ import { fitness } from '@/format.ts';
 import { FONT, saveViewerImage } from '@/pages/run-workspace/viewer/image.ts';
 import type { Run } from '@/types.ts';
 
+import { drawMarks, type MarksFrame } from './marks.ts';
 import { FITNESS_STOPS, type fitnessScale } from './plot.ts';
-
-const SVG = 'http://www.w3.org/2000/svg';
-// The computed styles a standalone copy of the plot needs, since the page's stylesheets do not travel with it.
-const STYLES = [
-  'fill',
-  'stroke',
-  'stroke-width',
-  'stroke-opacity',
-  'fill-opacity',
-  'opacity',
-  'stroke-dasharray',
-  'vector-effect',
-  'visibility',
-  'font-size',
-  'font-weight',
-  'font-family',
-];
 
 function inlined<T extends Element>(source: T): T {
   const copy = source.cloneNode(true) as T;
@@ -27,59 +11,37 @@ function inlined<T extends Element>(source: T): T {
   const to = [copy, ...copy.querySelectorAll('*')];
   from.forEach((element, i) => {
     const style = getComputedStyle(element);
-    to[i]!.setAttribute('style', STYLES.map((name) => `${name}:${style.getPropertyValue(name)}`).join(';'));
+    to[i]!.setAttribute(
+      'style',
+      ['fill', 'stroke', 'stroke-width', 'font-size', 'font-weight', 'font-family'].map((name) => `${name}:${style.getPropertyValue(name)}`).join(';')
+    );
   });
-  copy.querySelectorAll('title').forEach((title) => title.remove());
   return copy;
 }
 
-// Draws the plot as it is framed now: the axes when it has them, then the marks with the camera applied.
-async function drawPlot(plot: HTMLElement, scale: number) {
+// Draws the plot as it is framed now: the axes when it has them, then the marks with the same renderer as the screen.
+async function drawPlot(plot: HTMLElement, frame: Omit<MarksFrame, 'highlighted'>, scale: number) {
   const box = plot.getBoundingClientRect();
-  const out = document.createElementNS(SVG, 'svg');
-  out.setAttribute('xmlns', SVG);
-  out.setAttribute('width', String(box.width));
-  out.setAttribute('height', String(box.height));
-  const background = document.createElementNS(SVG, 'rect');
-  background.setAttribute('width', '100%');
-  background.setAttribute('height', '100%');
-  background.setAttribute('fill', '#000');
-  out.append(background);
+  const image = document.createElement('canvas');
+  image.width = Math.round(box.width * scale);
+  image.height = Math.round(box.height * scale);
+  const ctx = image.getContext('2d')!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, image.width, image.height);
 
   const grid = plot.querySelector<SVGSVGElement>('.attractor-grid');
   if (grid) {
     const axes = inlined(grid);
+    axes.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     axes.setAttribute('width', String(box.width));
     axes.setAttribute('height', String(box.height));
-    out.append(axes);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(axes)], { type: 'image/svg+xml' }));
+    const picture = new Image();
+    picture.src = url;
+    await picture.decode().finally(() => URL.revokeObjectURL(url));
+    ctx.drawImage(picture, 0, 0, image.width, image.height);
   }
-  const marks = plot.querySelector<SVGSVGElement>('.attractor-marks')!;
-  const clip = plot.querySelector('.attractor-clip')!.getBoundingClientRect();
-  const drawn = marks.getBoundingClientRect();
-  const { width } = marks.viewBox.baseVal;
-  const clipPath = document.createElementNS(SVG, 'clipPath');
-  clipPath.id = 'attractor-clip';
-  clipPath.innerHTML = `<rect x="${clip.left - box.left}" y="${clip.top - box.top}" width="${clip.width}" height="${clip.height}" />`;
-  out.append(clipPath);
-  const layer = document.createElementNS(SVG, 'g');
-  layer.setAttribute('clip-path', 'url(#attractor-clip)');
-  const camera = document.createElementNS(SVG, 'g');
-  camera.setAttribute(
-    'transform',
-    `translate(${drawn.left - box.left + drawn.width / 2},${drawn.top - box.top + drawn.height / 2}) scale(${drawn.width / width})`
-  );
-  camera.append(...inlined(marks).childNodes);
-  layer.append(camera);
-  out.append(layer);
-
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)], { type: 'image/svg+xml' }));
-  const picture = new Image();
-  picture.src = url;
-  await picture.decode().finally(() => URL.revokeObjectURL(url));
-  const image = document.createElement('canvas');
-  image.width = Math.round(box.width * scale);
-  image.height = Math.round(box.height * scale);
-  image.getContext('2d')!.drawImage(picture, 0, 0, image.width, image.height);
+  drawMarks(ctx, scale, { ...frame, highlighted: new Set() });
   return image;
 }
 
@@ -107,9 +69,15 @@ function drawLegend(image: HTMLCanvasElement, scale: number, key: ReturnType<typ
   ctx.shadowBlur = 0;
 }
 
-export async function saveAttractorImage(plot: HTMLElement, run: Run, key: ReturnType<typeof fitnessScale>, maximising: boolean) {
+export async function saveAttractorImage(
+  plot: HTMLElement,
+  frame: Omit<MarksFrame, 'highlighted'>,
+  run: Run,
+  key: ReturnType<typeof fitnessScale>,
+  maximising: boolean
+) {
   const scale = Math.max(2, window.devicePixelRatio);
-  const image = await drawPlot(plot, scale);
+  const image = await drawPlot(plot, frame, scale);
   drawLegend(image, scale, key, maximising);
   await saveViewerImage({ image, scale }, run, 'Attractor Network', 'attractors');
 }

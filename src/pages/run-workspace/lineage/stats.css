@@ -22,6 +22,46 @@
   }
 }
 
+@media (max-width: 640px) {
+  section.card.stat-strip.lineage-summary {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  section.lineage-summary > div {
+    grid-column: auto;
+    border-left: 0;
+  }
+  section.lineage-summary > div + div {
+    border-top: 1px solid var(--border);
+  }
+  section.lineage-summary > div:not(:has(.cohort-strip)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  section.lineage-summary > div:not(:has(.cohort-strip)) > .muted {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  section.lineage-summary > div:not(:has(.cohort-strip)) > strong {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    line-height: 1;
+    text-align: right;
+    white-space: nowrap;
+  }
+  section.lineage-summary > div:not(:has(.cohort-strip)) > strong small {
+    display: block;
+    margin: 4px 0 0;
+    line-height: 1.2;
+  }
+  section.lineage-summary > div:not(:has(.cohort-strip)) > .stat-note {
+    grid-row: 2;
+    grid-column: 1;
+  }
+}
+
 .cohort-strip {
   display: flex;
   align-items: center;

@@ -10,6 +10,8 @@ import type { AttractorAnalysis } from '@/types.ts';
 import { DEFAULT_NODE_SIZE, type Settings } from './plot.ts';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './useAttractorCamera.ts';
 
+import '@/pages/run-workspace/viewer/toolbar.css';
+
 const SHORTCUTS: [string, string][] = [
   ['Drag or arrow keys', 'Pan'],
   ['Scroll', 'Zoom toward the pointer'],
@@ -18,10 +20,26 @@ const SHORTCUTS: [string, string][] = [
   ['F', 'Full screen'],
   ['Esc', 'Clear the selection'],
 ];
+const FULLSCREEN_TOUCH_SHORTCUTS: [string, string][] = [
+  ['Drag', 'Pan'],
+  ['Pinch', 'Zoom'],
+  ['Tap', 'Inspect a location'],
+];
+const TOUCH_SHORTCUTS: [string, string][] = [
+  ['Drag sideways', 'Pan sideways'],
+  ['Drag with two fingers', 'Pan'],
+  ['Pinch', 'Zoom'],
+  ['Swipe up or down', 'Scroll the page'],
+  ['Tap', 'Inspect a location'],
+];
 
-function Help({ original }: { original: boolean }) {
+function Help({ original, fullScreen, canFullScreen }: { original: boolean; fullScreen: boolean; canFullScreen: boolean }) {
   return (
-    <HelpPanel title="Attractor network" shortcuts={SHORTCUTS}>
+    <HelpPanel
+      title="Attractor network"
+      shortcuts={SHORTCUTS.filter(([keys]) => canFullScreen || keys !== 'F')}
+      touchShortcuts={fullScreen ? FULLSCREEN_TOUCH_SHORTCUTS : TOUCH_SHORTCUTS}
+    >
       <p className="network-panel-hint">
         A stall is a stretch in which an island’s best fitness stopped improving for at least the minimum stall length. Each node is a location where
         stalls happened; its area grows with the number of stalls there and its colour shows the location’s fitness. Arrows join an island’s
@@ -30,9 +48,48 @@ function Help({ original }: { original: boolean }) {
       <p className="network-panel-hint">
         {original
           ? 'Positions are the solutions’ own coordinates.'
-          : 'Positions come from projecting the solutions onto two dimensions, so nearby nodes hold similar solutions. Nodes that would overlap are nudged apart for ease of use.'}
+          : 'Positions come from projecting the solutions onto two dimensions, so nearby nodes hold similar solutions. Every node sits at its projected position, so close ones overlap until you zoom in, which spreads them while they keep their size.'}
       </p>
     </HelpPanel>
+  );
+}
+
+export function ZoomControl({
+  zoom,
+  hasLocations,
+  onZoom,
+  corner = false,
+}: {
+  zoom: number;
+  hasLocations: boolean;
+  onZoom: (factor: number) => void;
+  corner?: boolean;
+}) {
+  const iconSize = corner ? 14 : 16;
+  return (
+    <div className={`network-glass ${corner ? 'network-zoom' : 'network-zoom-group'}`} role="group" aria-label="Zoom">
+      <button
+        className="network-tool"
+        aria-label="Zoom out"
+        title="Zoom out"
+        disabled={!hasLocations || zoom <= MIN_ZOOM}
+        onClick={() => onZoom(1 / ZOOM_STEP)}
+      >
+        <Icon name="minus" size={iconSize} />
+      </button>
+      <span className="network-zoom-level" title="Zoom, against the view a reset frames">
+        {Math.round(zoom * 100)}%
+      </span>
+      <button
+        className="network-tool"
+        aria-label="Zoom in"
+        title="Zoom in"
+        disabled={!hasLocations || zoom >= MAX_ZOOM}
+        onClick={() => onZoom(ZOOM_STEP)}
+      >
+        <Icon name="plus" size={iconSize} />
+      </button>
+    </div>
   );
 }
 
@@ -69,13 +126,13 @@ export default function Toolbar({
   ref: Ref<HTMLDivElement>;
   settings: Settings;
   change: (patch: Partial<Settings>) => void;
-  zoom: number;
+  zoom: number | null;
   hasLocations: boolean;
   onZoom: (factor: number) => void;
   onReset: () => void;
   onSave: () => void;
   fullScreen: boolean;
-  onFullScreen: () => void;
+  onFullScreen: (() => void) | null;
   original: boolean;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
@@ -84,39 +141,19 @@ export default function Toolbar({
       <FitnessScaleControl value={settings.colourScale} onChange={(colourScale) => change({ colourScale })} />
       <NodeSize value={settings.nodeSize} resetValue={DEFAULT_NODE_SIZE} onChange={(nodeSize) => change({ nodeSize })} />
       <div className="network-view-controls attractor-view-tools">
-        <div className="network-glass network-zoom-group" role="group" aria-label="Zoom">
-          <button
-            className="network-tool"
-            aria-label="Zoom out"
-            title="Zoom out"
-            disabled={!hasLocations || zoom <= MIN_ZOOM}
-            onClick={() => onZoom(1 / ZOOM_STEP)}
-          >
-            <Icon name="minus" size={16} />
-          </button>
-          <span className="network-zoom-level" title="Zoom, against the view a reset frames">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            className="network-tool"
-            aria-label="Zoom in"
-            title="Zoom in"
-            disabled={!hasLocations || zoom >= MAX_ZOOM}
-            onClick={() => onZoom(ZOOM_STEP)}
-          >
-            <Icon name="plus" size={16} />
-          </button>
-        </div>
+        {zoom !== null && <ZoomControl zoom={zoom} hasLocations={hasLocations} onZoom={onZoom} />}
         <div className="network-tools network-glass" role="group" aria-label="Plot controls">
           <button className="network-tool" aria-label="Reset view" title="Reset view (R)" disabled={!hasLocations} onClick={onReset}>
             <Icon name="reset" size={16} />
           </button>
           {hasLocations && <ToolButton icon="download" label="Save an image of this view" onClick={onSave} />}
-          <ToolButton
-            icon={fullScreen ? 'shrink' : 'expand'}
-            label={fullScreen ? 'Leave full screen (F)' : 'Full screen (F)'}
-            onClick={onFullScreen}
-          />
+          {onFullScreen && (
+            <ToolButton
+              icon={fullScreen ? 'shrink' : 'expand'}
+              label={fullScreen ? 'Leave full screen (F)' : 'Full screen (F)'}
+              onClick={onFullScreen}
+            />
+          )}
           <MenuButton
             open={helpOpen}
             onOpen={() => setHelpOpen(true)}
@@ -126,7 +163,7 @@ export default function Toolbar({
             align="end"
             button={<Icon name="help" size={16} />}
           >
-            <Help original={original} />
+            <Help original={original} fullScreen={fullScreen} canFullScreen={onFullScreen !== null} />
           </MenuButton>
         </div>
       </div>
@@ -156,6 +193,7 @@ export function PlotLayers({
 }) {
   return (
     <div className="network-glass network-layers attractor-filters">
+      <span className="network-island-label">Islands</span>
       <div className="network-island-row" role="group" aria-label="Filter by island">
         {summaries.map(({ island_id, episode_count }) => {
           if (island_id === null) return null;
@@ -181,25 +219,28 @@ export function PlotLayers({
         })}
       </div>
       <span className="network-layers-divider" />
-      <button
-        className={`network-layer attractor-transition-toggle${showTransitions ? '' : ' network-layer-off'}`}
-        aria-pressed={showTransitions}
-        onClick={onToggleTransitions}
-      >
-        <Icon name="arrowR" size={15} /> Transitions
-      </button>
-      <button
-        className={`network-layer${showFinalStalls ? '' : ' network-layer-off'}`}
-        aria-pressed={showFinalStalls}
-        title="Mark stalls that lasted to the island’s last logged evaluation"
-        onClick={onToggleFinalStalls}
-      >
-        <svg className="network-glyph" width={15} height={15} viewBox="0 0 15 15" aria-hidden="true">
-          <circle className="attractor-final-stall-glyph" cx={7.5} cy={7.5} r={5.5} />
-          <circle className="attractor-final-stall-mark" cx={7.5} cy={7.5} r={2.2} />
-        </svg>
-        Final stalls
-      </button>
+      <span className="network-layers-label">Layers</span>
+      <div className="network-layer-options">
+        <button
+          className={`network-layer attractor-transition-toggle${showTransitions ? '' : ' network-layer-off'}`}
+          aria-pressed={showTransitions}
+          onClick={onToggleTransitions}
+        >
+          <Icon name="arrowR" size={15} /> Transitions
+        </button>
+        <button
+          className={`network-layer${showFinalStalls ? '' : ' network-layer-off'}`}
+          aria-pressed={showFinalStalls}
+          title="Mark stalls that lasted to the island’s last logged evaluation"
+          onClick={onToggleFinalStalls}
+        >
+          <svg className="network-glyph" width={15} height={15} viewBox="0 0 15 15" aria-hidden="true">
+            <circle className="attractor-final-stall-glyph" cx={7.5} cy={7.5} r={5.5} />
+            <circle cx={7.5} cy={7.5} r={2.2} />
+          </svg>
+          Final stalls
+        </button>
+      </div>
     </div>
   );
 }

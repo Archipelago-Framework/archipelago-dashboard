@@ -1,5 +1,6 @@
-import { islandColor } from '@/colors.ts';
-import { reducedMotion } from '@/style.ts';
+import { hexChannels, islandColor } from '@/colors.ts';
+import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
+import { canvasPixelRatio, reducedMotion } from '@/style.ts';
 
 import { basis, between, type Camera, eyeOf, fitOnScreen, FOV, GROUPED, HOME, multiply, perspective, TOP_DOWN, viewMatrix } from './camera.ts';
 import { ARC_ATTRIBUTES, arcVertices, type Glide, GRAPH_ATTRIBUTES, graphVertices, islandRing, type Offsets } from './geometry.ts';
@@ -70,13 +71,19 @@ function coreGrowth(pointScale: number, size: number, depth: number, nodeSize: n
 
 // Grouped islands are each a small patch, so their heights shrink with them.
 const GROUPED_HEIGHT = 0.3;
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 type Vec3 = [number, number, number];
+type FrameInsets = Parameters<typeof fitOnScreen>[3];
 
 // Draws a run's search network with WebGL2, markers and labels on a 2D canvas above. Opens at the `start` camera, or
 // swings in without one. Null when the browser has no WebGL2.
-export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement, events: RendererEvents, start?: Camera): Renderer | null {
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  overlay: HTMLCanvasElement,
+  events: RendererEvents,
+  start?: Camera,
+  readInsets?: () => FrameInsets | undefined
+): Renderer | null {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
   const ctx = overlay.getContext('2d');
   if (!gl || !ctx) return null;
@@ -241,6 +248,9 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
   }
 
   /* ── camera ─────────────────────────────────────────────────── */
+  const fitStage = (points: Vec3[], angle: Camera) =>
+    fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, readInsets?.() ?? { top: 60, bottom: 66, side: 56 }, angle);
+
   // The camera at `angle` that frames the graph as the current settings will lay it out once every glide ends.
   function fitGraph(angle: Camera): Camera {
     const current = scene;
@@ -265,7 +275,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
       points.push(...islandRing(current.islands.length, radius).map(([x, z]): Vec3 => [x, 0, z]));
     }
     // Centre in the space between the toolbar, the bottom bar and the height scale.
-    return fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, { top: 60, bottom: 66, side: 56 }, angle) ?? angle;
+    return fitStage(points, angle) ?? angle;
   }
 
   // Reset view: top down for a flat ungrouped graph, otherwise tilted.
@@ -347,47 +357,84 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
   }
 
   /* ── pointer ────────────────────────────────────────────────── */
-  let drag: { mode: 'orbit' | 'pan'; x: number; y: number; travel: number } | null = null;
+  let drag: { pointer: number; mode: 'orbit' | 'pan'; x: number; y: number; travel: number } | null = null;
+  const touches = new Map<number, [number, number]>();
+  let pinch: { x: number; y: number; distance: number } | null = null;
   const local = (event: PointerEvent | WheelEvent | MouseEvent): [number, number] => {
     const box = canvas.getBoundingClientRect();
     return [event.clientX - box.left, event.clientY - box.top];
   };
+  const gesture = () => {
+    const [a, b] = touches.values();
+    return a && b ? { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, distance: Math.hypot(a[0] - b[0], a[1] - b[1]) } : null;
+  };
+  const pan = (dx: number, dy: number) => {
+    const { right, up } = basis(cam);
+    const k = cam.dist * 0.0022;
+    cam = {
+      ...cam,
+      tx: cam.tx - (right[0] * dx - up[0] * dy) * k,
+      ty: cam.ty - (right[1] * dx - up[1] * dy) * k,
+      tz: cam.tz - (right[2] * dx - up[2] * dy) * k,
+    };
+  };
 
   const onPointerDown = (event: PointerEvent) => {
-    stopMotion();
-    const mode = event.button === 1 || event.button === 2 || event.shiftKey ? 'pan' : 'orbit';
-    drag = { mode, x: event.clientX, y: event.clientY, travel: 0 };
+    // A touch may only be scrolling the page, so it stops the tour and glides once it moves the camera or taps.
+    if (event.pointerType !== 'touch') stopMotion();
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add('network-dragging');
     setHover(-1, 0, 0);
+    if (event.pointerType === 'touch') {
+      touches.set(event.pointerId, local(event));
+      pinch = gesture();
+      if (pinch) {
+        drag = null;
+        return;
+      }
+    }
+    const mode = event.button === 1 || event.button === 2 || event.shiftKey ? 'pan' : 'orbit';
+    drag = { pointer: event.pointerId, mode, x: event.clientX, y: event.clientY, travel: 0 };
   };
 
   const onPointerMove = (event: PointerEvent) => {
     const [x, y] = local(event);
-    if (!drag) return setHover(pick(x, y), x, y);
+    if (touches.has(event.pointerId)) {
+      touches.set(event.pointerId, [x, y]);
+      const next = gesture();
+      if (pinch && next && next.distance > 0 && pinch.distance > 0) {
+        stopMotion();
+        pan(next.x - pinch.x, next.y - pinch.y);
+        const dist = Math.max(0.05, Math.min(16, cam.dist * (pinch.distance / next.distance)));
+        zoomTo((next.x / canvas.clientWidth) * 2 - 1, 1 - (next.y / canvas.clientHeight) * 2, -1, dist);
+        pinch = next;
+        invalidate();
+        return;
+      }
+      pinch = next;
+    }
+    if (!drag) {
+      if (event.pointerType !== 'touch') setHover(pick(x, y), x, y);
+      return;
+    }
+    if (event.pointerId !== drag.pointer) return;
+    if (event.pointerType === 'touch') stopMotion();
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     drag = { ...drag, x: event.clientX, y: event.clientY, travel: drag.travel + Math.abs(dx) + Math.abs(dy) };
     if (drag.mode === 'orbit') cam = { ...cam, az: cam.az - dx * 0.006, el: Math.max(-1.45, Math.min(TOP_DOWN.el, cam.el + dy * 0.005)) };
-    else {
-      const { right, up } = basis(cam);
-      const k = cam.dist * 0.0022;
-      cam = {
-        ...cam,
-        tx: cam.tx - (right[0] * dx - up[0] * dy) * k,
-        ty: cam.ty - (right[1] * dx - up[1] * dy) * k,
-        tz: cam.tz - (right[2] * dx - up[2] * dy) * k,
-      };
-    }
+    else pan(dx, dy);
     invalidate();
   };
 
   const onPointerUp = (event: PointerEvent) => {
-    if (!drag) return;
+    if (touches.delete(event.pointerId)) pinch = gesture();
+    if (!touches.size) canvas.classList.remove('network-dragging');
+    if (drag?.pointer !== event.pointerId) return;
     const ended = drag;
     drag = null;
-    canvas.classList.remove('network-dragging');
-    if (ended.travel > 5 || ended.mode === 'pan') return;
+    if (event.type === 'pointercancel' || ended.travel > 5 || ended.mode === 'pan') return;
+    stopMotion();
     const [x, y] = local(event);
     events.onSelect(pick(x, y));
   };
@@ -478,7 +525,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
       target = { ...tour.overview, az: tour.overview.az + k * 0.42, tx, ty, tz, dist: Math.min(tour.overview.dist, 0.55) };
     }
     tour.start = now;
-    glide(target, 1600);
+    glide(target, TOUR_TIMING.flight);
     events.onTour(tourState());
   }
 
@@ -492,7 +539,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
     if (!bests.length) return;
     stopMotion();
     const origin = { ...cam };
-    const overview = fitOnScreen(bests.map(worldOf), canvas.clientWidth, canvas.clientHeight, { top: 60, bottom: 66, side: 56 }, cam) ?? origin;
+    const overview = fitStage(bests.map(worldOf), cam) ?? origin;
     tour = { stops: [null, ...bests.map((node) => current.ids[node]!), null], index: 0, start: 0, paused: null, overview, origin };
     beginTourStop(performance.now());
   }
@@ -560,7 +607,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
         events.onZoom(percent);
       }
     }
-    if (tour && tour.paused === null && now - tour.start >= 1600 + (tourNode() >= 0 ? 2600 : 900)) {
+    if (tour && tour.paused === null && now - tour.start >= TOUR_TIMING.flight + (tourNode() >= 0 ? TOUR_TIMING.stop : TOUR_TIMING.overview)) {
       tour.index++;
       // Bests that went away in a live update are skipped.
       while (tour.index < tour.stops.length - 1 && tourNode() < 0) tour.index++;
@@ -574,8 +621,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
     // The comets move all the time.
     if (flow > 0 && arcCount) busy = true;
 
-    // Resize to the element, at up to 2 device pixels per CSS pixel.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = canvasPixelRatio();
     const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     for (const element of [canvas, overlay])
@@ -601,7 +647,12 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
     const edgeGain = edgeCount >= 200000 ? 1 : Math.min(12, Math.sqrt(250000 / Math.max(edgeCount, 1)));
     const nodeGain = Math.min(4, edgeGain);
     const colours = new Float32Array(MAX_ISLANDS * 3);
-    scene.islands.forEach((island, k) => colours.set(rgb(islandColor(island)), k * 3));
+    scene.islands.forEach((island, k) =>
+      colours.set(
+        hexChannels(islandColor(island)).map((channel) => channel / 255),
+        k * 3
+      )
+    );
     const alphas = shown.alpha.map((a, k) => a * shown.focus[k]!);
     const t = seconds();
 
@@ -713,7 +764,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
             node: tourNode(),
             step: tour.index,
             steps: tour.stops.length - 2,
-            alpha: Math.max(0, Math.min(1, ((tour.paused ?? now) - tour.start - (reducedMotion() ? 0 : 1600)) / 250)),
+            alpha: Math.max(0, Math.min(1, ((tour.paused ?? now) - tour.start - (reducedMotion() ? 0 : TOUR_TIMING.flight)) / 250)),
           }
         : null,
       focus: shown.focus,

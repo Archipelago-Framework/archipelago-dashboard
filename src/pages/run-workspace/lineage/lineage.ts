@@ -13,6 +13,18 @@ export const easeOut = (t: number) => 1 - (1 - Math.max(0, t)) ** 3;
 
 export const foreignShare = (lineage: BestLineage) => 1 - (lineage.founders.find((founder) => founder.island_id === lineage.island_id)?.share ?? 0);
 
+type MigrantOrigin = { arrivedAt: number; from: number; foundOn: number; originId: string };
+
+// Where a best that arrived by migration came from: the island it last left, and the island it was created on.
+export function migrantOrigin(lineage: BestLineage): MigrantOrigin | null {
+  const steps = lineage.dominant_lineage;
+  const best = steps.at(-1);
+  if (!best || best.operator !== 'migration_arrival' || steps.length < 2) return null;
+  let created = steps.length - 2;
+  while (created > 0 && steps[created]!.operator === 'migration_arrival') created--;
+  return { arrivedAt: best.generation, from: steps.at(-2)!.island_id, foundOn: steps[created]!.island_id, originId: steps[created]!.individual_id };
+}
+
 // The best's share on each island at every column, read from the flows leaving it or, for the last, entering it.
 export function presence(lineage: BestLineage): Map<number, number>[] {
   const columns = lineage.columns.map(() => new Map<number, number>());
@@ -89,4 +101,22 @@ export function spreadLabels(centres: number[], gap: number, bottom: number) {
   for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i]!, ys[i - 1]! + gap);
   for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i]!, i < ys.length - 1 ? ys[i + 1]! - gap : bottom);
   return ys;
+}
+
+// How many leading columns of flows every island's best shares, each flow within one percentage point.
+export function sharedSteps(lineages: BestLineage[]) {
+  if (lineages.length < 2) return 0;
+  const steps = Math.min(...lineages.map((lineage) => lineage.columns.length - 1));
+  const flowsAt = (lineage: BestLineage, step: number) =>
+    new Map(lineage.flows.filter((flow) => flow.step === step).map((flow) => [`${flow.source}-${flow.destination}-${flow.founder}`, flow.share]));
+  for (let step = 0; step < steps; step++) {
+    const all = lineages.map((lineage) => flowsAt(lineage, step));
+    const keys = new Set(all.flatMap((flows) => [...flows.keys()]));
+    const differs = [...keys].some((key) => {
+      const shares = all.map((flows) => flows.get(key) ?? 0);
+      return Math.max(...shares) - Math.min(...shares) > 0.01;
+    });
+    if (differs) return step;
+  }
+  return steps;
 }

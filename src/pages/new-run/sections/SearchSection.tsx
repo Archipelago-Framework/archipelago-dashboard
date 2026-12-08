@@ -161,13 +161,13 @@ export default function SearchSection({ form, errors, overrides, patch, setText 
             <button onClick={() => setText('seed')(String(seedMin + Math.floor(Math.random() * (seedMax - seedMin + 1))))}>Roll one</button>
           </div>
         </NumberTile>
+        <StagnationLimit
+          form={form}
+          error={errors['termination.stagnation_generations']}
+          setText={setText}
+          picks={chipButtons('termination.stagnation_generations', stagnationPicks)}
+        />
       </div>
-      <StagnationLimit
-        form={form}
-        error={errors['termination.stagnation_generations']}
-        setText={setText}
-        picks={chipButtons('termination.stagnation_generations', stagnationPicks)}
-      />
     </section>
   );
 }
