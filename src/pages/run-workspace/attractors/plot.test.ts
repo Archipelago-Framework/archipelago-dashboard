@@ -1,8 +1,9 @@
+import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { makeAttractors } from '@/test/fixtures.ts';
 
-import { arrowPath, DEFAULT_NODE_SIZE, fitnessScale, fitPlot, nodeRadius } from './plot.ts';
+import { arrowCurve, DEFAULT_NODE_SIZE, fitnessScale, fitPlot, nodeRadius, scopeOf, usePlotModel } from './plot.ts';
 
 const { nodes } = makeAttractors();
 
@@ -15,6 +16,22 @@ describe('Attractor plot geometry', () => {
     expect(layout.yValue(layout.y(2))).toBeCloseTo(2);
   });
 
+  it('keeps every location in place when islands are hidden, sized by its stalls on the visible ones', () => {
+    const analysis = makeAttractors();
+    const { result, rerender } = renderHook(
+      ({ islands }) =>
+        usePlotModel(analysis, { visible: scopeOf(analysis, new Set(islands)).nodes, width: 400, height: 300, nodeSize: 1, logarithmic: true }),
+      { initialProps: { islands: [0, 1] } }
+    );
+    const shared = () => result.current.circles.find(({ node }) => node.id === 'attractor-node-0')!;
+    const before = shared();
+
+    rerender({ islands: [1] });
+    expect(result.current.circles).toHaveLength(1);
+    expect([shared().x, shared().y]).toEqual([before.x, before.y]);
+    expect(shared().radius).toBeLessThan(before.radius);
+  });
+
   it('adds the same node area for each additional episode', () => {
     expect(nodeRadius(nodes)(1) * DEFAULT_NODE_SIZE).toBe(5.625);
     const area = (count: number) => Math.PI * nodeRadius(nodes)(count) ** 2;
@@ -23,15 +40,15 @@ describe('Attractor plot geometry', () => {
   });
 
   it('keeps a transition between nearby locations inside their short span', () => {
-    const path = arrowPath({ x: 0, y: 0, radius: 6 }, { x: 10, y: 0, radius: 6 }, 0);
+    const curve = arrowCurve({ x: 0, y: 0, radius: 6 }, { x: 10, y: 0, radius: 6 }, 0);
 
-    expect(path).toBe('M4,0 Q5,0 6,0');
+    expect(curve).toEqual({ start: { x: 4, y: 0 }, controls: [{ x: 5, y: 0 }], end: { x: 6, y: 0 } });
   });
 
   it('leaves room for the arrowhead on a transition between coincident locations', () => {
-    const path = arrowPath({ x: 0, y: 0, radius: 6 }, { x: 0, y: 0, radius: 3 }, 0);
+    const curve = arrowCurve({ x: 0, y: 0, radius: 6 }, { x: 0, y: 0, radius: 3 }, 0);
 
-    expect(path).toMatch(/ 0,-9$/);
+    expect(curve.end).toEqual({ x: 0, y: -9 });
   });
 
   it('places the geometric midpoint halfway through the logarithmic colour scale', () => {

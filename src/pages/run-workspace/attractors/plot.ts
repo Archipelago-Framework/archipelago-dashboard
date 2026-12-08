@@ -69,11 +69,13 @@ export const locationLabel = (id: string) => `Location #${id.replace(/^attractor
 // A violet-to-yellow fitness ramp, with a lighter violet for visibility on the dark stage.
 export const FITNESS_STOPS = ['#644ad4', '#9634ba', '#cc477b', '#f5894b', '#f8db4d'];
 export const FITNESS_GRADIENT = `linear-gradient(var(--ramp-direction, to top) in srgb, ${FITNESS_STOPS.join(', ')})`;
+// The ramp's stops mixed in sRGB as plain rgb(), which a canvas fill accepts.
 export const FITNESS_COLORS = Array.from({ length: 65 }, (_, index) => {
   const position = (index / 64) * (FITNESS_STOPS.length - 1);
   const stop = Math.min(FITNESS_STOPS.length - 2, Math.floor(position));
-  const first = (1 - (position - stop)) * 100;
-  return `color-mix(in srgb, ${FITNESS_STOPS[stop]} ${first}%, ${FITNESS_STOPS[stop + 1]})`;
+  const t = position - stop;
+  const [from, to] = [FITNESS_STOPS[stop]!, FITNESS_STOPS[stop + 1]!].map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+  return `rgb(${from!.map((channel, i) => +(channel + (to![i]! - channel) * t).toFixed(2)).join(' ')})`;
 });
 
 export function fitnessBounds(nodes: Node[]) {
@@ -143,15 +145,14 @@ export function fitPlot({ toFrame, bounds }: Pick<ReturnType<typeof drawLocation
 }
 
 // The visible locations scaled into the plot, largest first so small ones stay on top.
-// A spread above 1 moves them that much further apart while their sizes stay put.
-function placeLocations(nodes: PlotScope['nodes'], drawing: ReturnType<typeof drawLocations>, zoom: number, spread = 1): Placed[] {
+function placeLocations(nodes: PlotScope['nodes'], drawing: ReturnType<typeof drawLocations>, zoom: number): Placed[] {
   return nodes
     .map((location) => {
       const { x, y } = drawing.positions.get(location.node.id)!;
       return {
         ...location,
-        x: (x - drawing.bounds.x) * zoom * spread,
-        y: (y - drawing.bounds.y) * zoom * spread,
+        x: (x - drawing.bounds.x) * zoom,
+        y: (y - drawing.bounds.y) * zoom,
         radius: drawing.radiusFor(location.count) * zoom,
       };
     })
@@ -194,34 +195,35 @@ function edgeLanes(edges: Edge[]) {
 type Circle = { x: number; y: number; radius: number };
 const ARROW_END_PADDING = 3;
 
-type Curve = { start: Point; control: Point; end: Point };
+// The curve an edge follows from rim to rim: a quadratic bent onto its lane, or a cubic loop when both locations sit at
+// one spot.
+export type ArrowCurve = { start: Point; controls: [Point] | [Point, Point]; end: Point };
 
-// The quadratic an edge follows from rim to rim, bent onto its lane; null when both locations sit at one spot.
-function edgeCurve(source: Circle, target: Circle, lane: number, endPadding = ARROW_END_PADDING): Curve | null {
+export function arrowCurve(source: Circle, target: Circle, lane: number, endPadding = ARROW_END_PADDING): ArrowCurve {
   const dx = target.x - source.x;
   const dy = target.y - source.y;
   const distance = Math.hypot(dx, dy);
-  if (distance === 0) return null;
+  if (distance === 0) {
+    // A small loop keeps a transition drawable when distinct locations have identical projected positions.
+    const side = lane < 0 ? -1 : 1;
+    const core = Math.max(source.radius, target.radius);
+    const reach = core + 7 + 2 * Math.abs(lane);
+    return {
+      start: { x: source.x + side * core, y: source.y },
+      controls: [
+        { x: source.x + side * reach, y: source.y - reach },
+        { x: target.x - side * reach, y: target.y - reach },
+      ],
+      end: { x: target.x, y: target.y - core - ARROW_END_PADDING },
+    };
+  }
   const bend = Math.min(18, distance / 5) * lane;
   const control = { x: (source.x + target.x) / 2 - (dy / distance) * bend, y: (source.y + target.y) / 2 + (dx / distance) * bend };
   const toward = ({ x, y, radius }: Circle, padding: number) => {
     const portion = Math.min(0.8, (radius + padding) / Math.hypot(control.x - x, control.y - y));
     return { x: x + portion * (control.x - x), y: y + portion * (control.y - y) };
   };
-  return { start: toward(source, 1), control, end: toward(target, endPadding) };
-}
-
-const curvePath = ({ start, control, end }: Curve) => `M${start.x},${start.y} Q${control.x},${control.y} ${end.x},${end.y}`;
-
-export function arrowPath(source: Circle, target: Circle, lane: number, endPadding = ARROW_END_PADDING) {
-  const curve = edgeCurve(source, target, lane, endPadding);
-  if (curve) return curvePath(curve);
-  // A small loop keeps a transition drawable when distinct locations have identical projected positions.
-  const side = lane < 0 ? -1 : 1;
-  const core = Math.max(source.radius, target.radius);
-  const reach = core + 7 + 2 * Math.abs(lane);
-  const endY = target.y - core - ARROW_END_PADDING;
-  return `M${source.x + side * core},${source.y} C${source.x + side * reach},${source.y - reach} ${target.x - side * reach},${target.y - reach} ${target.x},${endY}`;
+  return { start: toward(source, 1), controls: [control], end: toward(target, endPadding) };
 }
 
 // What both attractor plots draw from: the fit, node sizes, positions, colour scale and edge lanes.
@@ -234,15 +236,7 @@ export function usePlotModel(
     height,
     nodeSize,
     logarithmic,
-    cameraZoom = 1,
-  }: {
-    visible?: PlotScope['nodes'];
-    width: number;
-    height: number;
-    nodeSize: number;
-    logarithmic: boolean;
-    cameraZoom?: number;
-  }
+  }: { visible?: PlotScope['nodes']; width: number; height: number; nodeSize: number; logarithmic: boolean }
 ) {
   const original = analysis.layout.method === 'original';
   const every = useMemo(() => scopeOf(analysis, new Set(analysis.coverage.included_islands)).nodes, [analysis]);
@@ -253,14 +247,7 @@ export function usePlotModel(
   const layout = useMemo(() => fitPlot(drawing, width, height), [drawing, width, height]);
   const shown = visible ?? every;
   const circles = useMemo(() => placeLocations(shown, drawing, layout.zoom), [shown, drawing, layout.zoom]);
-  // Zoomed in, the marks spread with the camera while nodes keep their size on screen, so overlapping locations part.
-  // Zoomed out, the whole picture shrinks.
-  const spread = Math.max(1, cameraZoom);
-  const marks = useMemo(
-    () => (spread === 1 ? circles : placeLocations(shown, drawing, layout.zoom, spread)),
-    [spread, circles, shown, drawing, layout.zoom]
-  );
   const scale = useMemo(() => fitnessScale(fitnessBounds(analysis.nodes), logarithmic), [analysis.nodes, logarithmic]);
   const lanes = useMemo(() => edgeLanes(analysis.edges), [analysis.edges]);
-  return { original, layout, circles, marks, spread, scale, lanes };
+  return { original, layout, circles, scale, lanes };
 }

@@ -31,10 +31,10 @@ function threeIslandResult() {
     node_usage: [...original.node_usage, { ...original.node_usage[1]!, island_id: 2, node_id: location.id }],
   });
 }
-const node = (id: string) => document.querySelector(`[data-node-id="${id}"]`);
+const node = (id: string) => document.querySelector<HTMLElement>(`[data-location="${id}"]`);
+const camera = () => document.querySelector('.attractor-canvas')?.getAttribute('data-camera');
 const islandButton = (island: number) =>
   within(screen.getByRole('group', { name: 'Filter by island' })).getByRole('button', { name: `Island ${island}` });
-const arrows = () => [...document.querySelectorAll('[data-edge-id]')].map((edge) => edge.getAttribute('data-island'));
 const totals = () => document.querySelector('.attractor-summary')?.textContent;
 const islandStalls = () => within(screen.getByRole('list', { name: 'Island stall counts' })).getAllByRole('listitem');
 
@@ -60,29 +60,20 @@ describe('AttractorsTab', () => {
     expect(screen.getByText(message)).toBeTruthy();
   });
 
-  it('combines visible islands, deduplicates the shared location and keeps fitness and positions fixed', async () => {
+  it('combines visible islands and deduplicates the shared location', async () => {
     await renderWorkspace('attractors', { result: threeIslandResult() });
 
     const shared = node('attractor-node-0')!;
-    const position = () => ['cx', 'cy'].map((attribute) => shared.getAttribute(attribute));
-    const originalPosition = position();
-    const originalFill = shared.getAttribute('fill');
-    expect(originalFill).toMatch(/^color-mix\(in srgb,/);
-    expect(originalFill).not.toEqual(node('attractor-node-1')!.getAttribute('fill'));
+    const episodes = () => shared.getAttribute('aria-label')?.match(/(\d+) episodes?/)?.[1];
     const scale = within(screen.getByRole('group', { name: 'Representative fitness scale' }));
+    expect(episodes()).toBe('2');
     expect(scale.getByText('4')).toBeTruthy();
     expect(scale.getByText('5.65685')).toBeTruthy();
     expect(scale.getByText('8')).toBeTruthy();
     expect(scale.getByText('Lower is better')).toBeTruthy();
     expect(screen.queryByText('MDS 1')).toBeNull();
     expect(screen.queryByText('MDS 2')).toBeNull();
-    const combinedRadius = Number(shared.getAttribute('r'));
     expect(totals()).toBe('4 stalls at 3 locations · 1 improved · 3 final');
-    expect(arrows()).toEqual(['0']);
-    expect(document.querySelector('[data-edge-id]')?.hasAttribute('stroke')).toBe(false);
-    const markers = shared.closest('svg')?.querySelectorAll('marker');
-    expect(markers).toHaveLength(1);
-    expect(markers?.[0]?.getAttribute('refX')).toBe('4');
     expect(screen.queryByRole('button', { name: 'All islands' })).toBeNull();
     expect(islandButton(0).getAttribute('aria-pressed')).toBe('true');
     expect(islandButton(1).getAttribute('aria-pressed')).toBe('true');
@@ -90,28 +81,21 @@ describe('AttractorsTab', () => {
     fireEvent.click(islandButton(2));
     expect(islandButton(2).getAttribute('aria-pressed')).toBe('false');
     expect(node('attractor-node-2')).toBeNull();
-    expect(Number(shared.getAttribute('r'))).toBe(combinedRadius);
-    expect(arrows()).toEqual(['0']);
+    expect(episodes()).toBe('2');
     expect(scale.getByText('8')).toBeTruthy();
 
     fireEvent.click(islandButton(0));
-    const islandRadius = Number(shared.getAttribute('r'));
-    expect(islandRadius).toBeLessThan(combinedRadius);
-    expect(position()).toEqual(originalPosition);
-    expect(shared.getAttribute('fill')).toBe(originalFill);
+    expect(episodes()).toBe('1');
     expect(node('attractor-node-0')).toBe(shared);
     expect(node('attractor-node-1')).toBeNull();
-    expect(arrows()).toEqual([]);
 
     fireEvent.click(islandButton(1));
     expect(screen.getByText('Select islands to show their stalls')).toBeTruthy();
     expect(totals()).toBe('4 stalls at 3 locations · 1 improved · 3 final');
 
     [0, 1, 2].forEach((island) => fireEvent.click(islandButton(island)));
-    expect(Number(node('attractor-node-0')!.getAttribute('r'))).toBe(combinedRadius);
-    expect(position()).toEqual(originalPosition);
+    expect(node('attractor-node-0')!.getAttribute('aria-label')).toMatch(/· 2 episodes ·/);
     expect(node('attractor-node-2')).toBeTruthy();
-    expect(arrows()).toEqual(['0']);
   });
 
   it('lists each island’s total, improved and final stalls independently of plot filters', async () => {
@@ -142,13 +126,12 @@ describe('AttractorsTab', () => {
     expect(within(settings).getByText('Location tolerance')).toBeTruthy();
   });
 
-  it('highlights a hovered island’s locations and transitions without changing the filter', async () => {
+  it('highlights a hovered island’s locations without changing the filter', async () => {
     await renderWorkspace('attractors', { result: threeIslandResult() });
 
-    const shared = node('attractor-node-0')!.parentElement!;
-    const onlyZero = node('attractor-node-1')!.parentElement!;
-    const onlyTwo = node('attractor-node-2')!.parentElement!;
-    const edge = document.querySelector('[data-edge-id]')!;
+    const shared = node('attractor-node-0')!;
+    const onlyZero = node('attractor-node-1')!;
+    const onlyTwo = node('attractor-node-2')!;
     const islandOne = islandButton(1);
     const summary = totals();
 
@@ -156,7 +139,6 @@ describe('AttractorsTab', () => {
     expect(shared.hasAttribute('data-dimmed')).toBe(false);
     expect(onlyZero.getAttribute('data-dimmed')).toBe('true');
     expect(onlyTwo.getAttribute('data-dimmed')).toBe('true');
-    expect(edge.getAttribute('data-dimmed')).toBe('true');
     expect(totals()).toEqual(summary);
     expect(islandOne.getAttribute('aria-pressed')).toBe('true');
 
@@ -167,7 +149,6 @@ describe('AttractorsTab', () => {
     fireEvent.pointerEnter(islandZero);
     expect(shared.hasAttribute('data-dimmed')).toBe(false);
     expect(onlyZero.hasAttribute('data-dimmed')).toBe(false);
-    expect(edge.hasAttribute('data-dimmed')).toBe(false);
     expect(onlyTwo.getAttribute('data-dimmed')).toBe('true');
 
     fireEvent.click(islandZero);
@@ -182,37 +163,28 @@ describe('AttractorsTab', () => {
     await renderWorkspace('attractors', { result: readyResult() });
 
     const plot = screen.getByRole('group', { name: 'Attractor network plotted by x1 and x2' });
-    const marks = node('attractor-node-0')!.closest('svg')!;
-    const dot = () => node('attractor-node-0')!;
-    const view = () => `${marks.style.transform} ${dot().getAttribute('cx')}`;
-    const home = view();
-    const [x, radius] = [Number(dot().getAttribute('cx')), dot().getAttribute('r')];
+    const home = camera();
+    expect(home).toBe('1 0 0');
 
     fireEvent.keyDown(plot, { key: 'ArrowRight' });
-    const panned = view();
-    expect(panned).not.toBe(home);
+    const panned = camera();
+    expect(panned).toBe('1 -24 0');
 
     fireEvent.click(screen.getByLabelText('Zoom in'));
-    const zoomed = view();
-    expect(marks.style.transform).toContain('scale(1)');
-    expect(Number(dot().getAttribute('cx'))).toBeCloseTo(x * 1.3);
-    expect(dot().getAttribute('r')).toBe(radius);
-    expect(zoomed).not.toBe(panned);
+    const zoomed = camera();
+    expect(zoomed).toMatch(/^1\.3 /);
 
     fireEvent.click(islandButton(1));
-    expect(view()).toBe(zoomed);
+    expect(camera()).toBe(zoomed);
 
     fireEvent.click(screen.getByLabelText('Reset view'));
-    expect(view()).toBe(home);
+    expect(camera()).toBe(home);
     expect(screen.queryByLabelText('Fit visible locations')).toBeNull();
   });
 
   it('configures node size and fitness above the plot and transitions beside the islands', async () => {
     await renderWorkspace('attractors', { result: threeIslandResult() });
 
-    const mark = node('attractor-node-0')!;
-    const radius = Number(mark.getAttribute('r'));
-    const fill = mark.getAttribute('fill');
     const size = screen.getByRole<HTMLInputElement>('slider', { name: 'Node size' });
     const transitions = screen.getByRole('button', { name: 'Transitions' });
     const scale = within(screen.getByRole('group', { name: 'Fitness scale' }));
@@ -221,24 +193,25 @@ describe('AttractorsTab', () => {
     expect(size.closest('.network-size')).toBeTruthy();
     expect(size.value).toBe('1.5');
     fireEvent.change(size, { target: { value: '1' } });
-    expect(Number(mark.getAttribute('r'))).toBeCloseTo(radius / 1.5);
+    expect(size.value).toBe('1');
     fireEvent.doubleClick(size);
     expect(size.value).toBe('1.5');
     fireEvent.change(size, { target: { value: '1.2' } });
     expect(transitions.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(transitions);
     expect(transitions.getAttribute('aria-pressed')).toBe('false');
-    expect(arrows()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /^Location #0/ }));
-    expect(arrows()).toEqual([]);
-    expect(node('attractor-node-1')?.parentElement?.getAttribute('data-related')).toBe('true');
-    expect(node('attractor-node-2')?.parentElement?.getAttribute('data-related')).toBe('false');
+    expect(node('attractor-node-1')?.getAttribute('data-related')).toBe('true');
+    expect(node('attractor-node-2')?.getAttribute('data-related')).toBe('false');
 
+    // The key's midpoint is the geometric mean of 4 and 8 on the log scale, and their average on the linear one.
+    const key = within(screen.getByRole('group', { name: 'Representative fitness scale' }));
+    expect(key.getByText('5.65685')).toBeTruthy();
     fireEvent.click(scale.getByRole('button', { name: 'Linear' }));
-    expect(mark.getAttribute('fill')).not.toBe(fill);
+    expect(key.getByText('6')).toBeTruthy();
     fireEvent.click(log);
     expect(log.getAttribute('aria-pressed')).toBe('true');
-    expect(mark.getAttribute('fill')).toBe(fill);
+    expect(key.getByText('5.65685')).toBeTruthy();
   });
 
   it('toggles final-stall outlines and only marks stalls from visible islands', async () => {
@@ -246,38 +219,35 @@ describe('AttractorsTab', () => {
 
     const shared = node('attractor-node-0')!;
     const onlyZero = node('attractor-node-1')!;
-    const outline = (mark: Element) => mark.parentElement?.querySelector('.attractor-final-stall-mark');
-    const fill = shared.getAttribute('fill');
+    const outline = (mark: Element) => mark.hasAttribute('data-final-stall');
     const toggle = screen.getByRole('button', { name: 'Final stalls' });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(outline(shared)).toBeTruthy();
-    expect(outline(onlyZero)).toBeTruthy();
+    expect(outline(shared)).toBe(true);
+    expect(outline(onlyZero)).toBe(true);
 
     fireEvent.click(islandButton(1));
-    expect(outline(shared)).toBeNull();
-    expect(outline(onlyZero)).toBeTruthy();
+    expect(outline(shared)).toBe(false);
+    expect(outline(onlyZero)).toBe(true);
     expect(node('attractor-node-0')).toBe(shared);
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    expect(outline(onlyZero)).toBeNull();
-    expect(shared.getAttribute('fill')).toBe(fill);
-    expect(arrows()).toEqual(['0']);
+    expect(outline(onlyZero)).toBe(false);
+    expect(shared.getAttribute('aria-label')).not.toMatch(/final stall/);
 
     fireEvent.click(toggle);
     fireEvent.click(islandButton(1));
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(outline(shared)).toBeTruthy();
-    expect(outline(onlyZero)).toBeTruthy();
+    expect(outline(shared)).toBe(true);
+    expect(outline(onlyZero)).toBe(true);
   });
 
   it('tours final stalls with their own fitness and duration, pauses, and returns to the original camera', async () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
     await renderWorkspace('attractors', { result: readyResult() });
     const tick = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
-    const marks = document.querySelector<SVGSVGElement>('.attractor-marks')!;
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    const initialCamera = marks.style.transform;
+    const initialCamera = camera();
     const annotation = () => within(screen.getByRole('status', { name: 'Final stall tour stop' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Tour final stalls' }));
@@ -290,8 +260,8 @@ describe('AttractorsTab', () => {
     expect(annotation().getByText('1 of 2')).toBeTruthy();
     expect(annotation().getByText('150')).toBeTruthy();
     expect(annotation().getByText('101–251')).toBeTruthy();
-    expect(node('attractor-node-1')?.parentElement?.getAttribute('data-toured')).toBe('true');
-    expect(marks.style.transform).not.toBe(initialCamera);
+    expect(node('attractor-node-1')?.getAttribute('data-toured')).toBe('true');
+    expect(camera()).not.toBe(initialCamera);
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause tour' }));
     await tick(5000);
@@ -307,7 +277,7 @@ describe('AttractorsTab', () => {
     await tick(32);
     expect(screen.queryByRole('status', { name: 'Final stall tour stop' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Tour final stalls' })).toBeTruthy();
-    expect(marks.style.transform).toBe(initialCamera);
+    expect(camera()).toBe(initialCamera);
   });
 
   it('scopes the tour to visible islands and cancels it when filters change', async () => {
@@ -331,7 +301,6 @@ describe('AttractorsTab', () => {
 
     const shared = screen.getByRole('button', { name: /^Location #0/ });
     const inspector = within(screen.getByRole('complementary', { name: 'Attractor inspector' }));
-    expect(shared.querySelector('title')).toBeNull();
     expect(inspector.queryByRole('button', { name: 'About Attractor analysis' })).toBeNull();
     fireEvent.click(shared);
     expect(shared.getAttribute('aria-pressed')).toBe('true');

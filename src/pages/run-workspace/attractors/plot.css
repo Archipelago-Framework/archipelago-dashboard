@@ -135,11 +135,6 @@
   height: 100%;
 }
 
-.attractor-clip {
-  position: absolute;
-  overflow: hidden;
-}
-
 .attractor-axes text {
   fill: var(--muted);
   font-size: 11px;

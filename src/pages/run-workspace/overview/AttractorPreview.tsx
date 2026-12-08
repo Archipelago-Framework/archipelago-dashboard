@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import Icon from '@/components/Icon.tsx';
 import { numberFormat } from '@/format.ts';
 import { AttractorEmptyState } from '@/pages/run-workspace/attractors/AttractorsTab.tsx';
-import AttractorMarks, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorMarks.tsx';
+import AttractorCanvas, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorCanvas.tsx';
 import { DEFAULT_NODE_SIZE, usePlotModel } from '@/pages/run-workspace/attractors/plot.ts';
 import { useAttractorCamera } from '@/pages/run-workspace/attractors/useAttractorCamera.ts';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
@@ -24,19 +24,14 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
   // The graph fits in the space left of the floating fitness key, so the reset view never puts it underneath.
   const [legendBox, legend] = useSize();
   const inset = legend.width ? legend.width + 24 : 0;
+  const centre = { x: (width - inset) / 2, y: height / 2 };
   const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({
-    cx: width / 2,
-    cy: height / 2,
+    cx: centre.x,
+    cy: centre.y,
     height,
     wheelEnabled: engaged,
   });
-  const { marks, spread, scale, lanes } = usePlotModel(analysis, {
-    width: width - inset,
-    height,
-    nodeSize: DEFAULT_NODE_SIZE,
-    logarithmic: true,
-    cameraZoom: camera.scale,
-  });
+  const { circles, scale, lanes } = usePlotModel(analysis, { width: width - inset, height, nodeSize: DEFAULT_NODE_SIZE, logarithmic: true });
   const openLocation = useCallback((location: string) => navigate(locationHref(runId, 'attractors', location)), [runId]);
 
   return (
@@ -55,13 +50,26 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
           aria-description="Drag or use the arrow keys to pan. Click to enable scroll zoom. Press R to reset."
           {...plotHandlers}
         >
-          <svg
-            className="attractor-marks"
-            viewBox={`${(inset - width) / 2} ${-height / 2} ${width} ${height}`}
-            style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale / spread})` }}
-          >
-            <AttractorMarks circles={marks} edges={analysis.edges} lanes={lanes} fitnessIndex={scale.index} onSelect={openLocation} />
-          </svg>
+          <AttractorCanvas
+            width={width}
+            height={height}
+            frame={{
+              circles,
+              edges: analysis.edges,
+              lanes,
+              fitnessIndex: scale.index,
+              camera,
+              centre,
+              clip: null,
+              selected: null,
+              toured: null,
+              ringShown: false,
+              hoveredIsland: null,
+              showTransitions: true,
+              showFinalStalls: true,
+            }}
+            onSelect={openLocation}
+          />
         </div>
       </div>
       <div ref={legendBox} className="network-glass overview-attractor-legend">
