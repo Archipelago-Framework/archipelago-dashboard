@@ -17,7 +17,7 @@ import '@/pages/run-workspace/viewer/inspector.css';
 import '@/pages/run-workspace/viewer/viewer.css';
 import './attractors.css';
 
-function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
+function AttractorSettingsList({ settings, layout }: { settings: AttractorSettings; layout?: AttractorAnalysis['layout'] }) {
   return (
     <dl className="key-value-list" aria-label="Attractor settings">
       <div title="How many evaluations an island’s best must hold to count as a stall">
@@ -28,6 +28,14 @@ function AttractorSettingsList({ settings }: { settings: AttractorSettings }) {
         <dt>Location tolerance</dt>
         <dd>{settings.coordinate_epsilon}</dd>
       </div>
+      {layout?.variance_kept != null && (
+        <div title="How much of the locations’ variation the plot’s two axes keep; the rest is lost in projecting them to two dimensions">
+          <dt className="attractor-variance">
+            Variance kept in 2D<span className="tag">{layout.method.toUpperCase()}</span>
+          </dt>
+          <dd>{Math.round(layout.variance_kept * 100)}%</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -90,7 +98,7 @@ function StallOverview({
         onPause={onPause}
       />
       <div className="attractor-settings">
-        <AttractorSettingsList settings={settings} />
+        <AttractorSettingsList settings={settings} layout={analysis.layout} />
       </div>
     </section>
   );
