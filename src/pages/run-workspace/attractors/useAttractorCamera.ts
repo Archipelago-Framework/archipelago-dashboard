@@ -7,6 +7,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type RefObject,
   type SetStateAction,
 } from 'react';
 
@@ -14,7 +15,7 @@ import { reducedMotion } from '@/style.ts';
 
 const HOME = { scale: 1, x: 0, y: 0 };
 export const MIN_ZOOM = 0.5;
-export const MAX_ZOOM = 8;
+export const MAX_ZOOM = 64;
 export const ZOOM_STEP = 1.3;
 
 export type AttractorCamera = typeof HOME;
@@ -33,6 +34,22 @@ function zoom(camera: AttractorCamera, factor: number, x = 0, y = 0): AttractorC
   if (scale === camera.scale) return camera;
   const ratio = scale / camera.scale;
   return { scale, x: x + (camera.x - x) * ratio, y: y + (camera.y - y) * ratio };
+}
+
+type Glide = { scale: number; x: number; y: number; frame: number };
+
+function runGlide(glide: RefObject<Glide | null>, latest: RefObject<AttractorCamera>, setView: (camera: AttractorCamera) => void) {
+  const step = () => {
+    const target = glide.current;
+    if (!target) return;
+    const ratio = target.scale / latest.current.scale;
+    const done = reducedMotion() || Math.abs(Math.log(ratio)) < 0.001;
+    latest.current = zoom(latest.current, done ? ratio : ratio ** 0.22, target.x, target.y);
+    setView(latest.current);
+    if (done) glide.current = null;
+    else target.frame = requestAnimationFrame(step);
+  };
+  glide.current!.frame = requestAnimationFrame(step);
 }
 
 export function useAttractorCamera({
@@ -77,6 +94,12 @@ export function useAttractorCamera({
     motion.current = null;
   };
   useEffect(() => () => stopMotion(), []);
+  const glide = useRef<Glide | null>(null);
+  const stopGlide = () => {
+    if (glide.current) cancelAnimationFrame(glide.current.frame);
+    glide.current = null;
+  };
+  useEffect(() => () => stopGlide(), []);
   const run = (move: Motion) => {
     const tick = (now: number) => {
       move.elapsed = now - move.begin;
@@ -94,6 +117,7 @@ export function useAttractorCamera({
   // Moves the camera along `path` (from t = 0 to 1) over `duration`, then calls onDone.
   const animate = (path: (t: number) => AttractorCamera, duration: number, onDone?: () => void): Motion => {
     stopMotion();
+    stopGlide();
     const move: Motion = { path, to: path(1), duration, elapsed: 0, begin: 0, frame: 0, onDone };
     if (duration <= 0 || reducedMotion()) {
       setView(move.to);
@@ -127,6 +151,7 @@ export function useAttractorCamera({
   }, [opening]);
   const setCamera = (next: SetStateAction<AttractorCamera>) => {
     stopMotion();
+    stopGlide();
     setView(next);
   };
   const queued = useRef<((view: AttractorCamera) => AttractorCamera)[]>([]);
@@ -154,13 +179,20 @@ export function useAttractorCamera({
       onMove?.();
       stopMotion();
       const rect = plot.getBoundingClientRect();
-      const distance = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1);
-      const factor = Math.exp(-distance * 0.002);
-      follow((view) => zoom(view, factor, event.clientX - rect.left - cx, event.clientY - rect.top - cy));
+      // Lines and pages become pixels, and a touchpad pinch, which arrives as ctrl+wheel in small steps, gets more gain.
+      const distance = Math.max(-240, Math.min(240, event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1)));
+      const from = glide.current?.scale ?? latest.current.scale;
+      const scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, from * Math.exp(-distance * (event.ctrlKey ? 0.012 : 0.0022))));
+      const anchor = { scale, x: event.clientX - rect.left - cx, y: event.clientY - rect.top - cy };
+      if (glide.current) Object.assign(glide.current, anchor);
+      else {
+        glide.current = { ...anchor, frame: 0 };
+        runGlide(glide, latest, setView);
+      }
     };
     plot.addEventListener('wheel', onWheel, { passive: false });
     return () => plot.removeEventListener('wheel', onWheel);
-  }, [wheelEnabled, cx, cy, height, onMove, follow]);
+  }, [wheelEnabled, cx, cy, height, onMove]);
 
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ x: number; y: number; distance: number } | null>(null);
@@ -192,6 +224,7 @@ export function useAttractorCamera({
       if (from && to && from.distance > 0 && to.distance > 0) {
         onMove?.();
         stopMotion();
+        stopGlide();
         follow((view) => zoom({ ...view, x: view.x + to.x - from.x, y: view.y + to.y - from.y }, to.distance / from.distance, to.x - cx, to.y - cy));
         return;
       }
@@ -207,6 +240,7 @@ export function useAttractorCamera({
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
     onMove?.();
     stopMotion();
+    stopGlide();
     follow((view) => ({ ...view, x: view.x + dx, y: view.y + dy }));
   };
   const stopPan = (event: PointerEvent<HTMLDivElement>) => {
