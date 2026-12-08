@@ -74,7 +74,7 @@ const tipAt = ({ x, y }: Point, width: number) => (x > width * 0.65 ? { right: w
 // A column per sampled generation, a node per island holding some of the best, and bands coloured by founder island.
 export default function Sankey({ lineage, dominant, shared }: { lineage: BestLineage; dominant?: Dominant; shared?: number }) {
   const [ref, { width: measured }] = useSize();
-  const width = usePhoneLayout() && measured > 0 ? Math.max(measured, 640) : measured;
+  const width = usePhoneLayout() && measured > 0 ? Math.max(measured, 960) : measured;
   const [focus, setFocus] = useState<number | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [marked, setMarked] = useState<(Point & { moment: Moment }) | null>(null);
