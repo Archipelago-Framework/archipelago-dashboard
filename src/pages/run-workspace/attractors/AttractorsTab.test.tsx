@@ -183,8 +183,10 @@ describe('AttractorsTab', () => {
 
     const plot = screen.getByRole('group', { name: 'Attractor network plotted by x1 and x2' });
     const marks = node('attractor-node-0')!.closest('svg')!;
-    const view = () => marks.style.transform;
+    const dot = () => node('attractor-node-0')!;
+    const view = () => `${marks.style.transform} ${dot().getAttribute('cx')}`;
     const home = view();
+    const [x, radius] = [Number(dot().getAttribute('cx')), dot().getAttribute('r')];
 
     fireEvent.keyDown(plot, { key: 'ArrowRight' });
     const panned = view();
@@ -192,7 +194,9 @@ describe('AttractorsTab', () => {
 
     fireEvent.click(screen.getByLabelText('Zoom in'));
     const zoomed = view();
-    expect(zoomed).toContain('scale(1.3)');
+    expect(marks.style.transform).toContain('scale(1)');
+    expect(Number(dot().getAttribute('cx'))).toBeCloseTo(x * 1.3);
+    expect(dot().getAttribute('r')).toBe(radius);
     expect(zoomed).not.toBe(panned);
 
     fireEvent.click(islandButton(1));

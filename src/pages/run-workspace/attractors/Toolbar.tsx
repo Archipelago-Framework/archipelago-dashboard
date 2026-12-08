@@ -48,7 +48,7 @@ function Help({ original, fullScreen, canFullScreen }: { original: boolean; full
       <p className="network-panel-hint">
         {original
           ? 'Positions are the solutions’ own coordinates.'
-          : 'Positions come from projecting the solutions onto two dimensions, so nearby nodes hold similar solutions. Nodes that would overlap are nudged apart for ease of use.'}
+          : 'Positions come from projecting the solutions onto two dimensions, so nearby nodes hold similar solutions. Every node sits at its projected position, so close ones overlap until you zoom in, which spreads them while they keep their size.'}
       </p>
     </HelpPanel>
   );

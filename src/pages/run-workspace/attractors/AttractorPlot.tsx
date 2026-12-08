@@ -179,13 +179,6 @@ export default function AttractorPlot({
   const height = Math.max(1, (measured.height || 340) - margin.top - margin.bottom);
   const cx = margin.left + width / 2;
   const cy = margin.top + height / 2;
-  const { layout, circles, scale, lanes } = usePlotModel(analysis, {
-    visible: scope.nodes,
-    width,
-    height,
-    nodeSize: settings.nodeSize,
-    logarithmic: settings.colourScale === 'log',
-  });
   const hasLocations = scope.nodes.length > 0;
   const { camera, viewport, animate, pauseMotion, stopMotion, zoomBy, resetView, plotHandlers } = useAttractorCamera({
     cx,
@@ -197,6 +190,16 @@ export default function AttractorPlot({
     onLeave: onSaveCamera,
     intro: true,
   });
+  const { layout, circles, marks, spread, scale, lanes } = usePlotModel(analysis, {
+    visible: scope.nodes,
+    width,
+    height,
+    nodeSize: settings.nodeSize,
+    logarithmic: settings.colourScale === 'log',
+    cameraZoom: camera.scale,
+  });
+  // Zoomed in, the marks already sit apart by the zoom, so the transform only shrinks them when zoomed out.
+  const magnify = camera.scale / spread;
   const stopId = tour?.stop?.node_id;
   const toured = useMemo(() => (stopId ? circles.find(({ node }) => node.id === stopId) : undefined), [circles, stopId]);
   const plotWidth = width + margin.left + margin.right;
@@ -236,10 +239,10 @@ export default function AttractorPlot({
   const [shown, setShown] = useState<{ step: number; stop: NonNullable<StallTour['stop']>; total: number } | null>(null);
   if (arrived && tour?.stop && shown?.step !== tour.step) setShown({ step: tour.step, stop: tour.stop, total: tour.total });
   if (!tour && shown) setShown(null);
-  const shownCircle = shown ? circles.find(({ node }) => node.id === shown.stop.node_id) : undefined;
+  const shownCircle = shown ? marks.find(({ node }) => node.id === shown.stop.node_id) : undefined;
   const atStop = arrived || (shown !== null && tour?.stop?.node_id === shown.stop.node_id);
-  const onScreen = ({ x, y }: { x: number; y: number }) => ({ x: cx + camera.x + x * camera.scale, y: cy + camera.y + y * camera.scale });
-  const hoveredCircle = hovered === null || tour ? undefined : circles.find(({ node }) => node.id === hovered);
+  const onScreen = ({ x, y }: { x: number; y: number }) => ({ x: cx + camera.x + x * magnify, y: cy + camera.y + y * magnify });
+  const hoveredCircle = hovered === null || tour ? undefined : marks.find(({ node }) => node.id === hovered);
 
   const change = (patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch }));
   const save = () => {
@@ -298,11 +301,11 @@ export default function AttractorPlot({
                 viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
                 style={{
                   ...(!original && { left: margin.left, top: margin.top, width, height }),
-                  transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
+                  transform: `translate(${camera.x}px, ${camera.y}px) scale(${magnify})`,
                 }}
               >
                 <AttractorMarks
-                  circles={circles}
+                  circles={marks}
                   edges={scope.edges}
                   fitnessIndex={scale.index}
                   lanes={lanes}
@@ -320,7 +323,7 @@ export default function AttractorPlot({
             {hoveredCircle &&
               (() => {
                 const { x, y } = onScreen(hoveredCircle);
-                const gap = hoveredCircle.radius * camera.scale + 10;
+                const gap = hoveredCircle.radius * magnify + 10;
                 const flip = x > plotWidth * 0.62;
                 return <LocationTip location={hoveredCircle} x={flip ? x - gap : x + gap} y={y} flip={flip} />;
               })()}
@@ -333,7 +336,7 @@ export default function AttractorPlot({
                 beside={beside}
                 leaving={fadingOut || !atStop}
                 {...onScreen(shownCircle)}
-                gap={shownCircle.radius * camera.scale + 20}
+                gap={shownCircle.radius * magnify + 20}
               />
             )}
           </div>

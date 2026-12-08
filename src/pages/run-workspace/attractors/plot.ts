@@ -105,16 +105,18 @@ type Point = { x: number; y: number };
 
 // Every location's spot and size in one fixed frame, where the run's longest side is 500 units.
 // Each plot scales this same picture to fit, so locations keep their places among each other at any size.
-// A projected layout's positions are only approximate, so overlapping locations there are nudged apart.
-function drawLocations(nodes: Node[], every: PlotScope['nodes'], radiusFor: (count: number) => number, separate: boolean) {
+function drawLocations(nodes: Node[], every: PlotScope['nodes'], radiusFor: (count: number) => number) {
   const xs = nodes.map((node) => node.x);
   const ys = nodes.map((node) => node.y);
   const [minX, maxX, minY, maxY] = nodes.length ? [minOf(xs), maxOf(xs), minOf(ys), maxOf(ys)] : [0, 0, 0, 0];
   const scale = 500 / (Math.max(maxX - minX, maxY - minY) || 1);
   const centreX = (minX + maxX) / 2;
   const centreY = (minY + maxY) / 2;
-  const circles = every.map(({ node, count }) => ({ x: (node.x - centreX) * scale, y: (centreY - node.y) * scale, radius: radiusFor(count) }));
-  if (separate) separateCircles(circles);
+  const circles = every.map(({ node, count }) => ({
+    x: (node.x - centreX) * scale,
+    y: (centreY - node.y) * scale,
+    radius: radiusFor(count),
+  }));
   const [left, right, top, bottom] = circles.length
     ? [minOf(circles.map(({ x }) => x)), maxOf(circles.map(({ x }) => x)), minOf(circles.map(({ y }) => y)), maxOf(circles.map(({ y }) => y))]
     : [0, 0, 0, 0];
@@ -141,70 +143,19 @@ export function fitPlot({ toFrame, bounds }: Pick<ReturnType<typeof drawLocation
 }
 
 // The visible locations scaled into the plot, largest first so small ones stay on top.
-function placeLocations(nodes: PlotScope['nodes'], drawing: ReturnType<typeof drawLocations>, zoom: number): Placed[] {
+// A spread above 1 moves them that much further apart while their sizes stay put.
+function placeLocations(nodes: PlotScope['nodes'], drawing: ReturnType<typeof drawLocations>, zoom: number, spread = 1): Placed[] {
   return nodes
     .map((location) => {
       const { x, y } = drawing.positions.get(location.node.id)!;
-      return { ...location, x: (x - drawing.bounds.x) * zoom, y: (y - drawing.bounds.y) * zoom, radius: drawing.radiusFor(location.count) * zoom };
+      return {
+        ...location,
+        x: (x - drawing.bounds.x) * zoom * spread,
+        y: (y - drawing.bounds.y) * zoom * spread,
+        radius: drawing.radiusFor(location.count) * zoom,
+      };
     })
     .sort((a, b) => b.radius - a.radius);
-}
-
-const SEPARATION_GAP = 1.5;
-const SEPARATION_ROUNDS = 80;
-
-// Pushes overlapping circles apart (the smaller one moves more) while a fading pull keeps each near its own spot.
-function separateCircles(circles: (Point & { radius: number })[]) {
-  const anchors = circles.map(({ x, y }) => ({ x, y }));
-  const cell =
-    2 *
-      maxOf(
-        circles.map((circle) => circle.radius),
-        1
-      ) +
-    SEPARATION_GAP;
-  for (let round = 0; round < SEPARATION_ROUNDS; round++) {
-    const pull = 0.04 * (1 - round / SEPARATION_ROUNDS);
-    circles.forEach((circle, i) => {
-      circle.x += (anchors[i]!.x - circle.x) * pull;
-      circle.y += (anchors[i]!.y - circle.y) * pull;
-    });
-    const grid = new Map<string, number[]>();
-    circles.forEach((circle, i) => {
-      const key = `${Math.floor(circle.x / cell)},${Math.floor(circle.y / cell)}`;
-      const members = grid.get(key);
-      if (members) members.push(i);
-      else grid.set(key, [i]);
-    });
-    let overlapping = false;
-    circles.forEach((a, i) => {
-      const column = Math.floor(a.x / cell);
-      const row = Math.floor(a.y / cell);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++)
-          for (const j of grid.get(`${column + dx},${row + dy}`) ?? []) {
-            if (j <= i) continue;
-            const b = circles[j]!;
-            const least = a.radius + b.radius + SEPARATION_GAP;
-            let ux = b.x - a.x;
-            let uy = b.y - a.y;
-            const distance = Math.hypot(ux, uy);
-            if (distance >= least) continue;
-            overlapping = true;
-            // Locations at the same spot part along a golden-angle direction, which differs for each pair.
-            const angle = distance > 1e-6 ? Math.atan2(uy, ux) : (i * 2.399963 + j) % (2 * Math.PI);
-            ux = Math.cos(angle);
-            uy = Math.sin(angle);
-            const push = (least - distance) * 0.5;
-            const share = b.radius ** 2 / (a.radius ** 2 + b.radius ** 2);
-            a.x -= ux * push * 2 * share;
-            a.y -= uy * push * 2 * share;
-            b.x += ux * push * 2 * (1 - share);
-            b.y += uy * push * 2 * (1 - share);
-          }
-    });
-    if (!overlapping) break;
-  }
 }
 
 export function nodeRadius(nodes: Node[]) {
@@ -283,18 +234,33 @@ export function usePlotModel(
     height,
     nodeSize,
     logarithmic,
-  }: { visible?: PlotScope['nodes']; width: number; height: number; nodeSize: number; logarithmic: boolean }
+    cameraZoom = 1,
+  }: {
+    visible?: PlotScope['nodes'];
+    width: number;
+    height: number;
+    nodeSize: number;
+    logarithmic: boolean;
+    cameraZoom?: number;
+  }
 ) {
   const original = analysis.layout.method === 'original';
   const every = useMemo(() => scopeOf(analysis, new Set(analysis.coverage.included_islands)).nodes, [analysis]);
   const drawing = useMemo(() => {
     const radius = nodeRadius(analysis.nodes);
-    return drawLocations(analysis.nodes, every, (count) => nodeSize * radius(count), !original);
-  }, [analysis.nodes, every, nodeSize, original]);
+    return drawLocations(analysis.nodes, every, (count) => nodeSize * radius(count));
+  }, [analysis.nodes, every, nodeSize]);
   const layout = useMemo(() => fitPlot(drawing, width, height), [drawing, width, height]);
   const shown = visible ?? every;
   const circles = useMemo(() => placeLocations(shown, drawing, layout.zoom), [shown, drawing, layout.zoom]);
+  // Zoomed in, the marks spread with the camera while nodes keep their size on screen, so overlapping locations part.
+  // Zoomed out, the whole picture shrinks.
+  const spread = Math.max(1, cameraZoom);
+  const marks = useMemo(
+    () => (spread === 1 ? circles : placeLocations(shown, drawing, layout.zoom, spread)),
+    [spread, circles, shown, drawing, layout.zoom]
+  );
   const scale = useMemo(() => fitnessScale(fitnessBounds(analysis.nodes), logarithmic), [analysis.nodes, logarithmic]);
   const lanes = useMemo(() => edgeLanes(analysis.edges), [analysis.edges]);
-  return { original, layout, circles, scale, lanes };
+  return { original, layout, circles, marks, spread, scale, lanes };
 }

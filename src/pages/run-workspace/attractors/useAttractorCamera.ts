@@ -1,4 +1,14 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type SetStateAction,
+} from 'react';
 
 import { reducedMotion } from '@/style.ts';
 
@@ -129,6 +139,22 @@ export function useAttractorCamera({
     stopMotion();
     setView(next);
   };
+  const queued = useRef<((view: AttractorCamera) => AttractorCamera)[]>([]);
+  const queuedFrame = useRef(0);
+  const follow = useCallback((change: (view: AttractorCamera) => AttractorCamera) => {
+    queued.current.push(change);
+    if (queuedFrame.current) return;
+    queuedFrame.current = requestAnimationFrame(() => {
+      queuedFrame.current = 0;
+      const changes = queued.current;
+      queued.current = [];
+      setView((view) => changes.reduce((next, apply) => apply(next), view));
+    });
+  }, []);
+  useEffect(() => {
+    const frame = queuedFrame;
+    return () => cancelAnimationFrame(frame.current);
+  }, []);
 
   useEffect(() => {
     const plot = viewport.current;
@@ -140,11 +166,11 @@ export function useAttractorCamera({
       const rect = plot.getBoundingClientRect();
       const distance = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1);
       const factor = Math.exp(-distance * 0.002);
-      setView((view) => zoom(view, factor, event.clientX - rect.left - cx, event.clientY - rect.top - cy));
+      follow((view) => zoom(view, factor, event.clientX - rect.left - cx, event.clientY - rect.top - cy));
     };
     plot.addEventListener('wheel', onWheel, { passive: false });
     return () => plot.removeEventListener('wheel', onWheel);
-  }, [wheelEnabled, cx, cy, height, onMove]);
+  }, [wheelEnabled, cx, cy, height, onMove, follow]);
 
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ x: number; y: number; distance: number } | null>(null);
@@ -175,9 +201,8 @@ export function useAttractorCamera({
       pinch.current = to;
       if (from && to && from.distance > 0 && to.distance > 0) {
         onMove?.();
-        setCamera((view) =>
-          zoom({ ...view, x: view.x + to.x - from.x, y: view.y + to.y - from.y }, to.distance / from.distance, to.x - cx, to.y - cy)
-        );
+        stopMotion();
+        follow((view) => zoom({ ...view, x: view.x + to.x - from.x, y: view.y + to.y - from.y }, to.distance / from.distance, to.x - cx, to.y - cy));
         return;
       }
     }
@@ -191,7 +216,8 @@ export function useAttractorCamera({
     }
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
     onMove?.();
-    setCamera((view) => ({ ...view, x: view.x + dx, y: view.y + dy }));
+    stopMotion();
+    follow((view) => ({ ...view, x: view.x + dx, y: view.y + dy }));
   };
   const stopPan = (event: PointerEvent<HTMLDivElement>) => {
     if (touches.current.delete(event.pointerId)) pinch.current = gesture();

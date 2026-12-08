@@ -24,8 +24,19 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
   // The graph fits in the space left of the floating fitness key, so the reset view never puts it underneath.
   const [legendBox, legend] = useSize();
   const inset = legend.width ? legend.width + 24 : 0;
-  const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({ cx: width / 2, cy: height / 2, height, wheelEnabled: engaged });
-  const { circles, scale, lanes } = usePlotModel(analysis, { width: width - inset, height, nodeSize: DEFAULT_NODE_SIZE, logarithmic: true });
+  const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({
+    cx: width / 2,
+    cy: height / 2,
+    height,
+    wheelEnabled: engaged,
+  });
+  const { marks, spread, scale, lanes } = usePlotModel(analysis, {
+    width: width - inset,
+    height,
+    nodeSize: DEFAULT_NODE_SIZE,
+    logarithmic: true,
+    cameraZoom: camera.scale,
+  });
   const openLocation = useCallback((location: string) => navigate(locationHref(runId, 'attractors', location)), [runId]);
 
   return (
@@ -47,9 +58,9 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
           <svg
             className="attractor-marks"
             viewBox={`${(inset - width) / 2} ${-height / 2} ${width} ${height}`}
-            style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}
+            style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale / spread})` }}
           >
-            <AttractorMarks circles={circles} edges={analysis.edges} lanes={lanes} fitnessIndex={scale.index} onSelect={openLocation} />
+            <AttractorMarks circles={marks} edges={analysis.edges} lanes={lanes} fitnessIndex={scale.index} onSelect={openLocation} />
           </svg>
         </div>
       </div>
