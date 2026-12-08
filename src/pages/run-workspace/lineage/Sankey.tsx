@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
@@ -72,7 +72,7 @@ function generationAxis(width: number, end: number) {
 const tipAt = ({ x, y }: Point, width: number) => (x > width * 0.65 ? { right: width - x + 14, top: y + 12 } : { left: x + 14, top: y + 12 });
 
 // A column per sampled generation, a node per island holding some of the best, and bands coloured by founder island.
-export default function Sankey({ lineage, dominant }: { lineage: BestLineage; dominant?: Dominant }) {
+export default function Sankey({ lineage, dominant, shared }: { lineage: BestLineage; dominant?: Dominant; shared?: number }) {
   const [ref, { width: measured }] = useSize();
   const width = usePhoneLayout() && measured > 0 ? Math.max(measured, 640) : measured;
   const [focus, setFocus] = useState<number | null>(null);
@@ -92,7 +92,7 @@ export default function Sankey({ lineage, dominant }: { lineage: BestLineage; do
     return () => clearTimeout(timer);
   }, []);
   const height = 300;
-  const top = 8;
+  const top = shared ? 28 : 8;
   const { nodes, bands } = sankeyLayout(lineage, height, 10);
   const last = lineage.columns.length - 1;
   const axis = generationAxis(width, lineage.columns[last]!);
@@ -119,6 +119,7 @@ export default function Sankey({ lineage, dominant }: { lineage: BestLineage; do
   const momentX = (moment: Moment) => axis.x(placed.get(moment.step)!) + NODE_WIDTH / 2;
   const rows = markRows(shown.map(momentX));
   const drawStart = intro ? SWEEP_MS : 0;
+  const sharedStart = intro ? SWEEP_MS * 0.6 : 0;
   // A mark appears as the drawing line reaches it.
   const reached = (px: number) => {
     const [first, final] = [points[0]?.x ?? 0, points.at(-1)?.x ?? 1];
@@ -168,12 +169,21 @@ export default function Sankey({ lineage, dominant }: { lineage: BestLineage; do
                   {bands.map((band, i) => (
                     <path
                       key={i}
-                      className={`sankey-band${band.flow.founder === highlighted ? ' on' : ''}`}
+                      className={`sankey-band${band.flow.founder === highlighted ? ' on' : ''}${shared && band.flow.step < shared ? ' shared' : ''}`}
                       d={bandPath(band)}
                       fill={islandColor(band.flow.founder)}
+                      style={shared ? ({ '--delay': `${sharedStart + 300 + band.flow.step * 70}ms` } as CSSProperties) : undefined}
                     />
                   ))}
                 </g>
+                {shared ? (
+                  <g className="sankey-shared" style={{ '--delay': `${sharedStart}ms` } as CSSProperties}>
+                    <path d={`M${x(0)},${top - 6} V${top - 12} H${x(shared) + NODE_WIDTH} V${top - 6}`} pathLength={1} />
+                    <text x={(x(0) + x(shared) + NODE_WIDTH) / 2} y={top - 16} textAnchor="middle">
+                      Same for every island&apos;s best
+                    </text>
+                  </g>
+                ) : null}
                 {(hover?.band ?? pickedBand) && <path className="sankey-band-outline" d={bandPath((hover?.band ?? pickedBand)!)} />}
                 {/* Invisible hit areas at least HIT tall, thinnest on top, so thin bands stay hoverable. */}
                 {[...bands]

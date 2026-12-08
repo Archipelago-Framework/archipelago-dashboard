@@ -256,3 +256,52 @@
     animation: none;
   }
 }
+
+.sankey-band.shared {
+  opacity: 0.22;
+}
+
+.sankey-shared path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+}
+
+.sankey-shared text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sankey-band.shared {
+    animation: shared-dim 0.5s var(--ease) var(--delay) backwards;
+  }
+
+  .sankey-shared path {
+    animation: shared-draw 0.7s var(--ease) var(--delay) backwards;
+  }
+
+  .sankey-shared text {
+    animation: shared-label 0.4s var(--ease) calc(var(--delay) + 0.35s) backwards;
+  }
+}
+
+@keyframes shared-dim {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@keyframes shared-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes shared-label {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

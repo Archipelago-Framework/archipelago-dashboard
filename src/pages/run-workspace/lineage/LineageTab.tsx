@@ -7,9 +7,9 @@ import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/ru
 import { Sheet } from '@/pages/run-workspace/viewer/controls.tsx';
 import { usePhoneLayout } from '@/responsive.ts';
 import { reducedMotion } from '@/style.ts';
-import type { IslandBest, Run, RunResult } from '@/types.ts';
+import type { BestLineage, IslandBest, Run, RunResult } from '@/types.ts';
 
-import { foreignShare, percent } from './lineage.ts';
+import { foreignShare, migrantOrigin, percent, sharedSteps } from './lineage.ts';
 import Sankey from './Sankey.tsx';
 import Stats from './Stats.tsx';
 
@@ -23,6 +23,18 @@ type PickerProps = {
   selected: number;
   onSelect: (island: number) => void;
 };
+
+// A best that arrived by migration is marked as a migrant next to its foreign share.
+function ChipNote({ lineage }: { lineage: BestLineage }) {
+  if (migrantOrigin(lineage))
+    return (
+      <small className="lineage-migrant">
+        <Icon name="arrowsAcross" size={12} />
+        {percent(foreignShare(lineage))} foreign
+      </small>
+    );
+  return <small>{percent(foreignShare(lineage))} foreign</small>;
+}
 
 // Scrolls sideways when the chips don't fit, keeping the selected one in view.
 function IslandPicker({ bests, lineages, runBest, selected, onSelect }: PickerProps) {
@@ -46,7 +58,7 @@ function IslandPicker({ bests, lineages, runBest, selected, onSelect }: PickerPr
             <IslandSwatch island={best.island_id} />
             Island {best.island_id}
             <b>{fitness(best.fitness)}</b>
-            {lineage?.status === 'ready' && <small>{percent(foreignShare(lineage))} foreign</small>}
+            {lineage?.status === 'ready' && <ChipNote lineage={lineage} />}
             {runBest === best.island_id && <RunBestTag />}
           </button>
         );
@@ -66,9 +78,9 @@ function RunBestTag() {
   );
 }
 
-function foreignText(lineages: Lineages, island: number) {
+function SheetNote({ lineages, island }: { lineages: Lineages; island: number }) {
   const lineage = lineages[island];
-  return lineage?.status === 'ready' ? `${percent(foreignShare(lineage))} foreign` : null;
+  return lineage?.status === 'ready' ? <ChipNote lineage={lineage} /> : <small />;
 }
 
 function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerProps) {
@@ -80,7 +92,7 @@ function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerPro
         <IslandSwatch island={selected} />
         <span className="island-sheet-text">
           <span>Island {selected}</span>
-          <small>{foreignText(lineages, selected)}</small>
+          <SheetNote lineages={lineages} island={selected} />
         </span>
         <span className="island-sheet-value">
           {runBest === selected && <RunBestTag />}
@@ -104,7 +116,7 @@ function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerPro
                   <IslandSwatch island={entry.island_id} />
                   <span className="island-sheet-text">
                     <span>Island {entry.island_id}</span>
-                    <small>{foreignText(lineages, entry.island_id)}</small>
+                    <SheetNote lineages={lineages} island={entry.island_id} />
                   </span>
                   <span className="island-sheet-value">
                     {runBest === entry.island_id && <RunBestTag />}
@@ -130,6 +142,7 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
     return linked !== null && bests.some((best) => best.island_id === Number(linked)) ? Number(linked) : fallback;
   });
   const [dominantShown, setDominantShown] = useState(true);
+  const [dismissed, setDismissed] = useState<ReadonlySet<number>>(new Set());
   const select = (next: number) => {
     setIsland(next);
     window.history.replaceState(null, '', `${window.location.pathname}?island=${next}`);
@@ -138,10 +151,38 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
   const best = bests.find((entry) => entry.island_id === island);
   const title = result.run_best_island === island ? 'Run best' : `Island ${island} best`;
   const Picker = usePhoneLayout() ? SheetPicker : IslandPicker;
+  const ready = Object.values(lineages).filter((entry): entry is BestLineage => entry.status === 'ready');
+  const origin = lineage?.status === 'ready' ? migrantOrigin(lineage) : null;
+  const copiesBest = origin !== null && bests.find((entry) => entry.island_id === origin.foundOn)?.individual_id === origin.originId;
+  const shared = sharedSteps(ready);
 
   return (
     <>
       <Picker bests={bests} lineages={lineages} runBest={result.run_best_island} selected={island} onSelect={select} />
+      {origin && !dismissed.has(island) && (
+        <p className="lineage-migrant-note">
+          <Icon name="arrowsAcross" size={14} />
+          {copiesBest ? (
+            <span>
+              <strong>Copy of Island {origin.foundOn}&apos;s best</strong>, arrived by migration in generation {origin.arrivedAt}. Island {island}{' '}
+              never evolved anything better, so its ancestry is that best&apos;s and this move.
+            </span>
+          ) : (
+            <span>
+              <strong>Migrant from Island {origin.from}</strong>, arrived in generation {origin.arrivedAt}. Island {island} never evolved anything
+              better, so everything before generation {origin.arrivedAt} is the migrant&apos;s ancestry.
+            </span>
+          )}
+          <button
+            type="button"
+            className="lineage-migrant-note-close"
+            aria-label="Dismiss"
+            onClick={() => setDismissed(new Set(dismissed).add(island))}
+          >
+            <Icon name="x" size={12} />
+          </button>
+        </p>
+      )}
       {!lineage || !best || lineage.status === 'unavailable' ? (
         <EmptyState
           icon="alert"
@@ -174,7 +215,12 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
             {lineage.columns.length === 1 ? (
               <p className="lineage-founder-case">Island {island}&apos;s best is one of its founders, so it has no ancestry to trace.</p>
             ) : (
-              <Sankey key={island} lineage={lineage} dominant={lineage.dominant_lineage.length > 1 ? { title, shown: dominantShown } : undefined} />
+              <Sankey
+                key={island}
+                lineage={lineage}
+                dominant={lineage.dominant_lineage.length > 1 ? { title, shown: dominantShown } : undefined}
+                shared={shared > 0 ? shared : undefined}
+              />
             )}
           </section>
         </>
