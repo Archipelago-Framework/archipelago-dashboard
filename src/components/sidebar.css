@@ -40,6 +40,20 @@
   font-weight: 600;
   letter-spacing: -0.03em;
 }
+.brand .brand-beta {
+  flex: none;
+  margin-left: -5px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  translate: 0 1.5px;
+}
 .new-run-button {
   height: 36px;
 }
@@ -177,6 +191,15 @@
     position: relative;
     /* Gentler than --ease, which covers most of a wipe in its first frames and then crawls. */
     --sidebar-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .sidebar:not(.sidebar-collapsed) .brand {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 20px;
+    height: 44px;
+    margin-right: 38px;
+    padding-right: 0;
+    overflow: hidden;
   }
   .sidebar-collapse {
     position: absolute;
@@ -332,6 +355,9 @@
   }
   .brand span {
     font-size: 16px;
+  }
+  .brand .brand-beta {
+    margin-left: -3px;
   }
   .sidebar .sidebar-toggle {
     display: grid;

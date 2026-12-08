@@ -176,6 +176,7 @@ export default function Sidebar({ route }: { route: Route }) {
         </span>
         <img src="/favicon.svg" alt="" width="30" height="30" />
         <span>Archipelago</span>
+        <span className="brand-beta">Beta</span>
       </Link>
       <button
         type="button"
