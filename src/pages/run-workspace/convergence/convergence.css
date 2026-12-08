@@ -278,6 +278,7 @@
     flex: none;
   }
   .chart-pickers {
+    gap: 6px;
     width: 100%;
     margin-top: 4px;
     margin-left: 0;
@@ -290,8 +291,8 @@
   }
   .chart-pickers .segmented-control button {
     min-width: 0;
-    padding-inline: 8px;
-    font-size: 12.5px;
+    padding-inline: 6px;
+    font-size: 12px;
   }
   .chart-pickers .stagnation-switch {
     flex-basis: 100%;
