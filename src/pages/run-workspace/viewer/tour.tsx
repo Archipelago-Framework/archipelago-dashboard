@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { reducedMotion } from '@/style.ts';
 
+export const TOUR_TIMING = { flight: 1600, stop: 2600, overview: 900 };
+
 type Shape = number[][][];
 
 // The play triangle cut in two halves whose corners line up with the two pause bars', corner by corner (top left,

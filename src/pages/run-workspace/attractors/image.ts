@@ -5,16 +5,16 @@ import type { Run } from '@/types.ts';
 import { drawMarks, type MarksFrame } from './marks.ts';
 import { FITNESS_STOPS, type fitnessScale } from './plot.ts';
 
-const SVG = 'http://www.w3.org/2000/svg';
-const STYLES = ['fill', 'stroke', 'stroke-width', 'font-size', 'font-weight', 'font-family'];
-
 function inlined<T extends Element>(source: T): T {
   const copy = source.cloneNode(true) as T;
   const from = [source, ...source.querySelectorAll('*')];
   const to = [copy, ...copy.querySelectorAll('*')];
   from.forEach((element, i) => {
     const style = getComputedStyle(element);
-    to[i]!.setAttribute('style', STYLES.map((name) => `${name}:${style.getPropertyValue(name)}`).join(';'));
+    to[i]!.setAttribute(
+      'style',
+      ['fill', 'stroke', 'stroke-width', 'font-size', 'font-weight', 'font-family'].map((name) => `${name}:${style.getPropertyValue(name)}`).join(';')
+    );
   });
   return copy;
 }
@@ -32,7 +32,7 @@ async function drawPlot(plot: HTMLElement, frame: Omit<MarksFrame, 'highlighted'
   const grid = plot.querySelector<SVGSVGElement>('.attractor-grid');
   if (grid) {
     const axes = inlined(grid);
-    axes.setAttribute('xmlns', SVG);
+    axes.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     axes.setAttribute('width', String(box.width));
     axes.setAttribute('height', String(box.height));
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(axes)], { type: 'image/svg+xml' }));

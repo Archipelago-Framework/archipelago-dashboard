@@ -1,5 +1,6 @@
-import { islandColor } from '@/colors.ts';
-import { reducedMotion } from '@/style.ts';
+import { hexChannels, islandColor } from '@/colors.ts';
+import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
+import { canvasPixelRatio, reducedMotion } from '@/style.ts';
 
 import { basis, between, type Camera, eyeOf, fitOnScreen, FOV, GROUPED, HOME, multiply, perspective, TOP_DOWN, viewMatrix } from './camera.ts';
 import { ARC_ATTRIBUTES, arcVertices, type Glide, GRAPH_ATTRIBUTES, graphVertices, islandRing, type Offsets } from './geometry.ts';
@@ -70,11 +71,9 @@ function coreGrowth(pointScale: number, size: number, depth: number, nodeSize: n
 
 // Grouped islands are each a small patch, so their heights shrink with them.
 const GROUPED_HEIGHT = 0.3;
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 type Vec3 = [number, number, number];
 type FrameInsets = Parameters<typeof fitOnScreen>[3];
-const DEFAULT_INSETS: FrameInsets = { top: 60, bottom: 66, side: 56 };
 
 // Draws a run's search network with WebGL2, markers and labels on a 2D canvas above. Opens at the `start` camera, or
 // swings in without one. Null when the browser has no WebGL2.
@@ -250,7 +249,7 @@ export function createRenderer(
 
   /* ── camera ─────────────────────────────────────────────────── */
   const fitStage = (points: Vec3[], angle: Camera) =>
-    fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, readInsets?.() ?? DEFAULT_INSETS, angle);
+    fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, readInsets?.() ?? { top: 60, bottom: 66, side: 56 }, angle);
 
   // The camera at `angle` that frames the graph as the current settings will lay it out once every glide ends.
   function fitGraph(angle: Camera): Camera {
@@ -526,7 +525,7 @@ export function createRenderer(
       target = { ...tour.overview, az: tour.overview.az + k * 0.42, tx, ty, tz, dist: Math.min(tour.overview.dist, 0.55) };
     }
     tour.start = now;
-    glide(target, 1600);
+    glide(target, TOUR_TIMING.flight);
     events.onTour(tourState());
   }
 
@@ -608,7 +607,7 @@ export function createRenderer(
         events.onZoom(percent);
       }
     }
-    if (tour && tour.paused === null && now - tour.start >= 1600 + (tourNode() >= 0 ? 2600 : 900)) {
+    if (tour && tour.paused === null && now - tour.start >= TOUR_TIMING.flight + (tourNode() >= 0 ? TOUR_TIMING.stop : TOUR_TIMING.overview)) {
       tour.index++;
       // Bests that went away in a live update are skipped.
       while (tour.index < tour.stops.length - 1 && tourNode() < 0) tour.index++;
@@ -622,8 +621,7 @@ export function createRenderer(
     // The comets move all the time.
     if (flow > 0 && arcCount) busy = true;
 
-    // Resize to the element, at up to 2 device pixels per CSS pixel.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = canvasPixelRatio();
     const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     for (const element of [canvas, overlay])
@@ -649,7 +647,12 @@ export function createRenderer(
     const edgeGain = edgeCount >= 200000 ? 1 : Math.min(12, Math.sqrt(250000 / Math.max(edgeCount, 1)));
     const nodeGain = Math.min(4, edgeGain);
     const colours = new Float32Array(MAX_ISLANDS * 3);
-    scene.islands.forEach((island, k) => colours.set(rgb(islandColor(island)), k * 3));
+    scene.islands.forEach((island, k) =>
+      colours.set(
+        hexChannels(islandColor(island)).map((channel) => channel / 255),
+        k * 3
+      )
+    );
     const alphas = shown.alpha.map((a, k) => a * shown.focus[k]!);
     const t = seconds();
 
@@ -761,7 +764,7 @@ export function createRenderer(
             node: tourNode(),
             step: tour.index,
             steps: tour.stops.length - 2,
-            alpha: Math.max(0, Math.min(1, ((tour.paused ?? now) - tour.start - (reducedMotion() ? 0 : 1600)) / 250)),
+            alpha: Math.max(0, Math.min(1, ((tour.paused ?? now) - tour.start - (reducedMotion() ? 0 : TOUR_TIMING.flight)) / 250)),
           }
         : null,
       focus: shown.focus,

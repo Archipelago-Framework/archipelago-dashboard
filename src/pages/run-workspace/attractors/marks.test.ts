@@ -70,11 +70,11 @@ describe('Attractor marks', () => {
   });
 
   it('fades arrows by hovered island, selection and tour stop, in that order of strength', () => {
-    expect(arrowOpacities({})).toEqual([0.46, 0.46, 0.46]);
-    expect(arrowOpacities({ hoveredIsland: 1 })).toEqual([0.06, 0.46, 0.06]);
+    expect(arrowOpacities({})).toEqual([0.56, 0.56, 0.56]);
+    expect(arrowOpacities({ hoveredIsland: 1 })).toEqual([0.06, 0.56, 0.06]);
     expect(arrowOpacities({ selected: second.id })).toEqual([0.9, 0.9, 0.08]);
     expect(arrowOpacities({ selected: second.id, hoveredIsland: 1 })).toEqual([0.06, 0.9, 0.06]);
-    expect(arrowOpacities({ toured: third.id })).toEqual([0.12, 0.12, 0.46]);
+    expect(arrowOpacities({ toured: third.id })).toEqual([0.12, 0.12, 0.56]);
     expect(arrowOpacities({ showTransitions: false })).toEqual([]);
   });
 });

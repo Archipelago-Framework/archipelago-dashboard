@@ -3,6 +3,7 @@ import { useMemo, useState, type Dispatch, type KeyboardEvent, type SetStateActi
 import { fitness, numberFormat } from '@/format.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
 import { useCompactLayout } from '@/responsive.ts';
 import type { AttractorAnalysis, Run } from '@/types.ts';
 
@@ -226,8 +227,7 @@ export default function AttractorPlot({
   const { arrived, leaving } = useStallTourCamera({
     tour,
     destination: tourDestination,
-    // As in the network's tour, it holds 2.6 s at each stall and 0.9 s at the overview of them all.
-    hold: tour?.step === -1 ? 900 : tour?.stop ? 2600 : 0,
+    hold: tour?.step === -1 ? TOUR_TIMING.overview : tour?.stop ? TOUR_TIMING.stop : 0,
     width: plotWidth,
     motion: { camera, animate, pauseMotion, stopMotion },
     onAdvance: onTourAdvance,

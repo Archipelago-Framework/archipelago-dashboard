@@ -236,7 +236,7 @@ export function PlotLayers({
         >
           <svg className="network-glyph" width={15} height={15} viewBox="0 0 15 15" aria-hidden="true">
             <circle className="attractor-final-stall-glyph" cx={7.5} cy={7.5} r={5.5} />
-            <circle className="attractor-final-stall-mark" cx={7.5} cy={7.5} r={2.2} />
+            <circle cx={7.5} cy={7.5} r={2.2} />
           </svg>
           Final stalls
         </button>

@@ -40,13 +40,13 @@ describe('Attractor plot geometry', () => {
   });
 
   it('keeps a transition between nearby locations inside their short span', () => {
-    const curve = arrowCurve({ x: 0, y: 0, radius: 6 }, { x: 10, y: 0, radius: 6 }, 0);
+    const curve = arrowCurve({ x: 0, y: 0, radius: 6 }, { x: 10, y: 0, radius: 6 }, 0, 3);
 
     expect(curve).toEqual({ start: { x: 4, y: 0 }, controls: [{ x: 5, y: 0 }], end: { x: 6, y: 0 } });
   });
 
   it('leaves room for the arrowhead on a transition between coincident locations', () => {
-    const curve = arrowCurve({ x: 0, y: 0, radius: 6 }, { x: 0, y: 0, radius: 3 }, 0);
+    const curve = arrowCurve({ x: 0, y: 0, radius: 6 }, { x: 0, y: 0, radius: 3 }, 0, 3);
 
     expect(curve.end).toEqual({ x: 0, y: -9 });
   });

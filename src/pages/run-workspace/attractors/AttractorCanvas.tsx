@@ -1,7 +1,7 @@
 import { memo, useCallback, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 
 import { fitness, numberFormat } from '@/format.ts';
-import { reducedMotion } from '@/style.ts';
+import { canvasPixelRatio, reducedMotion } from '@/style.ts';
 
 import { drawMarks, locationAt, transitionAt, type MarksFrame, type Opacity } from './marks.ts';
 import { FITNESS_COLORS, FITNESS_GRADIENT, locationLabel, type fitnessScale, type Placed, type PlotScope } from './plot.ts';
@@ -61,8 +61,7 @@ function createPainter(canvas: HTMLCanvasElement) {
     cancelAnimationFrame(pending);
     pending = 0;
     if (!ctx || !latest) return;
-    // Up to 2 device pixels per CSS pixel, as the network draws.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = canvasPixelRatio();
     const width = Math.max(1, Math.round(latest.width * dpr));
     const height = Math.max(1, Math.round(latest.height * dpr));
     if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];

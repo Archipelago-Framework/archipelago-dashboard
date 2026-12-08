@@ -23,7 +23,6 @@ const STEPS = PLATEAUS.map((length, i) => {
   return { length, from: LEFT + start * EVALUATION_PX, to: LEFT + (start + length) * EVALUATION_PX, y: 20 + i * 10 };
 });
 const TRACE = `M${STEPS.map(({ from, to, y }) => `${from},${y}H${to}`).join('L')}`;
-const BASELINE = 82;
 
 // Sample continuous solutions, one pixel for each millionth of a coordinate unit, so the ruler is drawn to the figure's scale.
 const POINTS: [number, number][] = [
@@ -129,7 +128,7 @@ function StallFigure({ minimum, onChange }: { minimum: number | null; onChange: 
           const counts = minimum !== null && length >= minimum;
           return (
             <g key={from} className="attractor-setup-stall" data-counts={counts}>
-              <rect x={from} y={y} width={to - from} height={BASELINE - y} />
+              <rect x={from} y={y} width={to - from} height={82 - y} />
               <text x={(from + to) / 2} y={y - 5}>
                 {length}
               </text>

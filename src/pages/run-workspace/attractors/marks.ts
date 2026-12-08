@@ -7,6 +7,10 @@ const INK = '#ededed';
 const ARROW_INK = '#a1a1a1';
 // How far the selection ring sits outside its location.
 const RING_GAP = 3;
+// The arrowhead's length; its point sits half of it past the curve's end.
+const ARROW_HEAD = 7;
+// How far short of a location's rim an arrow's curve ends, so the head's point stops half a unit outside it.
+const ARROW_END = 0.5 + ARROW_HEAD / 2;
 
 type Point = { x: number; y: number };
 
@@ -47,7 +51,6 @@ function placed(frame: MarksFrame, spread: number) {
   return new Map(frame.circles.map(({ node, x, y, radius }) => [node.id, { x: x * spread, y: y * spread, radius }]));
 }
 
-// The arrowhead is 5 units long and its point sits 2.5 past the curve's end, as the SVG marker it replaces did.
 // The shaft stops at the head's notch, so the two never overlap and darken where they meet.
 function drawArrow(ctx: CanvasRenderingContext2D, { start, controls, end }: ArrowCurve) {
   const last = controls[controls.length - 1]!;
@@ -56,17 +59,18 @@ function drawArrow(ctx: CanvasRenderingContext2D, { start, controls, end }: Arro
   if (!dx && !dy) [dx, dy] = [end.x - start.x, end.y - start.y];
   const length = Math.hypot(dx, dy) || 1;
   const [ux, uy] = [dx / length, dy / length];
-  const notch = { x: end.x - ux * 1.25, y: end.y - uy * 1.25 };
+  const half = ARROW_HEAD / 2;
+  const notch = { x: end.x - (ux * half) / 2, y: end.y - (uy * half) / 2 };
   ctx.beginPath();
   ctx.moveTo(start.x, start.y);
   if (controls.length === 1) ctx.quadraticCurveTo(controls[0].x, controls[0].y, notch.x, notch.y);
   else ctx.bezierCurveTo(controls[0].x, controls[0].y, controls[1]!.x, controls[1]!.y, notch.x, notch.y);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(end.x + ux * 2.5, end.y + uy * 2.5);
-  ctx.lineTo(end.x - ux * 2.5 - uy * 2.5, end.y - uy * 2.5 + ux * 2.5);
+  ctx.moveTo(end.x + ux * half, end.y + uy * half);
+  ctx.lineTo(end.x - ux * half - uy * half, end.y - uy * half + ux * half);
   ctx.lineTo(notch.x, notch.y);
-  ctx.lineTo(end.x - ux * 2.5 + uy * 2.5, end.y - uy * 2.5 - ux * 2.5);
+  ctx.lineTo(end.x - ux * half + uy * half, end.y - uy * half - ux * half);
   ctx.closePath();
   ctx.fill();
 }
@@ -121,13 +125,13 @@ export function drawMarks(ctx: CanvasRenderingContext2D, dpr: number, frame: Mar
               ? 0.9
               : 0.08
             : Math.hypot(source.x - target.x, source.y - target.y) < 16
-              ? 0.29
-              : 0.46;
+              ? 0.36
+              : 0.56;
       ctx.globalAlpha = opacity(edge, wanted, tourMuted ? 450 : 160);
       if (ctx.globalAlpha < 0.005) continue;
       // An arrow into the ringed location stops outside the ring, so the ring never hides its head.
       const ringed = edge.target_node_id === selected || edge.target_node_id === toured;
-      drawArrow(ctx, arrowCurve(source, target, lanes.get(edge.id) ?? 0, ringed ? RING_GAP + 4 : undefined));
+      drawArrow(ctx, arrowCurve(source, target, lanes.get(edge.id) ?? 0, ringed ? RING_GAP + 1.5 + ARROW_END : ARROW_END));
     }
   }
 
@@ -211,7 +215,7 @@ export function transitionAt(frame: MarksFrame, point: Point) {
     const source = at.get(edge.source_node_id);
     const target = at.get(edge.target_node_id);
     if (!source || !target || edge.source_node_id === edge.target_node_id) continue;
-    const { start, controls, end } = arrowCurve(source, target, frame.lanes.get(edge.id) ?? 0);
+    const { start, controls, end } = arrowCurve(source, target, frame.lanes.get(edge.id) ?? 0, ARROW_END);
     const points = [start, ...controls, end];
     const left = Math.min(...points.map((p) => p.x)) - reach;
     const right = Math.max(...points.map((p) => p.x)) + reach;

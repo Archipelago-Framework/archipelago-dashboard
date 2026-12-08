@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { hexChannels } from '@/colors.ts';
 import { maxOf, minOf } from '@/math.ts';
 import type { AttractorAnalysis } from '@/types.ts';
 
@@ -74,7 +75,7 @@ export const FITNESS_COLORS = Array.from({ length: 65 }, (_, index) => {
   const position = (index / 64) * (FITNESS_STOPS.length - 1);
   const stop = Math.min(FITNESS_STOPS.length - 2, Math.floor(position));
   const t = position - stop;
-  const [from, to] = [FITNESS_STOPS[stop]!, FITNESS_STOPS[stop + 1]!].map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+  const [from, to] = [FITNESS_STOPS[stop]!, FITNESS_STOPS[stop + 1]!].map(hexChannels);
   return `rgb(${from!.map((channel, i) => +(channel + (to![i]! - channel) * t).toFixed(2)).join(' ')})`;
 });
 
@@ -193,13 +194,12 @@ function edgeLanes(edges: Edge[]) {
 }
 
 type Circle = { x: number; y: number; radius: number };
-const ARROW_END_PADDING = 3;
 
 // The curve an edge follows from rim to rim: a quadratic bent onto its lane, or a cubic loop when both locations sit at
 // one spot.
 export type ArrowCurve = { start: Point; controls: [Point] | [Point, Point]; end: Point };
 
-export function arrowCurve(source: Circle, target: Circle, lane: number, endPadding = ARROW_END_PADDING): ArrowCurve {
+export function arrowCurve(source: Circle, target: Circle, lane: number, endPadding: number): ArrowCurve {
   const dx = target.x - source.x;
   const dy = target.y - source.y;
   const distance = Math.hypot(dx, dy);
@@ -214,7 +214,7 @@ export function arrowCurve(source: Circle, target: Circle, lane: number, endPadd
         { x: source.x + side * reach, y: source.y - reach },
         { x: target.x - side * reach, y: target.y - reach },
       ],
-      end: { x: target.x, y: target.y - core - ARROW_END_PADDING },
+      end: { x: target.x, y: target.y - core - endPadding },
     };
   }
   const bend = Math.min(18, distance / 5) * lane;
