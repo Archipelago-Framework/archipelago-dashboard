@@ -1,4 +1,3 @@
-/* Pieces the overview's cards share. */
 .overview-card {
   display: flex;
   flex-direction: column;
@@ -50,57 +49,67 @@
   border-radius: 3px;
 }
 
-/* The page: full-width rows, with the network beside the contributions and migration cards. */
 .overview {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.overview-grid {
+.overview-maps,
+.overview-rest {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 16px;
+}
+.overview-maps {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+.overview-maps.overview-maps-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview-rest {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
 }
 .overview-network {
   min-width: 0;
   --preview-height: auto;
 }
 .overview-network .preview-stage {
-  min-height: 460px;
+  min-height: 420px;
 }
-.overview-network.overview-network-tall {
-  grid-row: span 2;
-}
-.overview-analysis-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.overview-stack {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+  min-width: 0;
+}
+.overview-stack > .card {
+  flex: none;
+  height: auto;
+}
+.overview-stack > .card:first-child {
+  flex: 1 1 auto;
 }
 .overview-attractor-preview,
 .overview-attractor-empty {
-  --preview-height: auto;
+  --preview-height: 340px;
 }
 .overview-attractor-preview {
   --attractor-arrow-ink: var(--ink-2);
-  display: flex;
-  gap: 12px;
-  padding: 12px 16px 30px;
 }
 .overview-attractor-plot {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-.overview-attractor-plot svg {
   position: absolute;
   inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
 }
-.overview-attractor-plot .attractor-node:is(:hover, :focus-visible) .attractor-selection {
-  visibility: visible;
+.overview-attractor-legend {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  z-index: 2;
+  padding: 10px 12px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.overview-attractor-legend .attractor-fitness {
+  max-width: 104px;
 }
 .overview-attractor-empty {
   display: flex;
@@ -111,12 +120,28 @@
   min-height: 0;
   padding: 20px;
 }
-@media (max-width: 1100px) {
-  .overview-grid,
-  .overview-analysis-grid {
+@media (max-width: 1279px) {
+  .overview-maps,
+  .overview-rest {
     grid-template-columns: minmax(0, 1fr);
   }
-  .overview-network.overview-network-tall {
-    grid-row: auto;
+  .overview-attractor-preview,
+  .overview-attractor-empty {
+    --preview-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .overview,
+  .overview-maps,
+  .overview-rest,
+  .overview-stack {
+    gap: 14px;
+  }
+  .overview-network .preview-stage {
+    min-height: 280px;
+  }
+  .preview-card > .card-header {
+    padding: 12px 14px;
   }
 }

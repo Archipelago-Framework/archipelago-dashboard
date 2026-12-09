@@ -1,127 +1,167 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, type PointerEvent } from 'react';
 
-import Icon from '@/components/Icon.tsx';
-import type { Point } from '@/drawing.ts';
-import { ATTRACTOR_FIELDS, type ClusterForm } from '@/pages/new-run/form.ts';
-import { vars } from '@/style.ts';
+import type { AttractorKey, ClusterForm } from '@/pages/new-run/form.ts';
+import { arrowStep } from '@/pages/new-run/shared.ts';
 
-import type { FieldProps } from './fields.tsx';
+import { InlineNumber } from './fields.tsx';
 
-import './attractor-setup.css';
+import './attractors.css';
 
-function EditableValue({ id, label, value, onChange, error, hint, decimal }: FieldProps) {
-  const [editing, setEditing] = useState(false);
-  const beforeEdit = useRef(value);
-  const returnFocus = useRef(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const help = `${id}-help`;
+const WIDTH = 360;
+const HEIGHT = 122;
+// The ruler runs under the plot, as wide as it, so its length can be held against anything drawn above.
+const RULER_Y = 110;
+const LEFT = 14;
+const RIGHT = WIDTH - 14;
 
-  useLayoutEffect(() => {
-    if (!editing && returnFocus.current) {
-      returnFocus.current = false;
-      button.current?.focus();
-    }
-  }, [editing]);
+// A sample island's best fitness: how many evaluations each best held before the next improvement.
+const PLATEAUS = [30, 70, 125, 45, 210, 160];
+const TOTAL = PLATEAUS.reduce((sum, length) => sum + length, 0);
+const EVALUATION_PX = (RIGHT - LEFT) / TOTAL;
+const STEPS = PLATEAUS.map((length, i) => {
+  const start = PLATEAUS.slice(0, i).reduce((sum, each) => sum + each, 0);
+  return { length, from: LEFT + start * EVALUATION_PX, to: LEFT + (start + length) * EVALUATION_PX, y: 20 + i * 10 };
+});
+const TRACE = `M${STEPS.map(({ from, to, y }) => `${from},${y}H${to}`).join('L')}`;
 
+// Sample continuous solutions, one pixel for each millionth of a coordinate unit, so the ruler is drawn to the figure's scale.
+const POINTS: [number, number][] = [
+  [26, 26],
+  [30, 32],
+  [66, 48],
+  [74, 42],
+  [88, 54],
+  [134, 22],
+  [172, 36],
+  [214, 56],
+  [217, 52],
+  [256, 28],
+  [284, 50],
+  [314, 38],
+  [342, 24],
+];
+
+// Points join the first location whose representative is within the tolerance in every coordinate, as the analysis does.
+function locations(tolerance: number) {
+  const groups: number[][] = [];
+  POINTS.forEach(([x, y], i) => {
+    const group = groups.find((members) => {
+      const [gx, gy] = POINTS[members[0]!]!;
+      return Math.max(Math.abs(x - gx), Math.abs(y - gy)) < tolerance;
+    });
+    if (group) group.push(i);
+    else groups.push([i]);
+  });
+  return groups;
+}
+
+// A bar as long as the setting, on the figure's own scale.
+// Dragging its end sets the value.
+function Ruler({
+  length,
+  max,
+  label,
+  valueText,
+  onLength,
+  onStep,
+}: {
+  length: number;
+  max: number;
+  label: string;
+  // Null while the typed value is invalid, so the ruler shows no label.
+  valueText: string | null;
+  onLength: (length: number) => void;
+  onStep: (delta: number) => void;
+}) {
+  const dragging = useRef(false);
+  const lengthAt = (event: PointerEvent<SVGElement>) => {
+    const svg = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
+    return Math.min(max, Math.max(0, ((event.clientX - svg.left) * WIDTH) / svg.width - LEFT));
+  };
+  const end = LEFT + Math.min(length, max);
+  const drag = {
+    onPointerDown: (event: PointerEvent<SVGElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      dragging.current = true;
+    },
+    onPointerMove: (event: PointerEvent<SVGElement>) => dragging.current && onLength(lengthAt(event)),
+    onPointerUp: () => (dragging.current = false),
+    onPointerCancel: () => (dragging.current = false),
+    onLostPointerCapture: () => (dragging.current = false),
+  };
   return (
-    <div className="new-run-field">
-      <label htmlFor={id}>{label}</label>
-      {editing ? (
-        <input
-          id={id}
-          autoFocus
-          className="attractor-setup-value-input numeric"
-          inputMode={decimal ? 'decimal' : 'numeric'}
-          value={value}
-          aria-describedby={help}
-          aria-invalid={Boolean(error)}
-          spellCheck={false}
-          onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' && event.key !== 'Escape') return;
-            event.preventDefault();
-            if (event.key === 'Escape') onChange(beforeEdit.current);
-            returnFocus.current = true;
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <button
-          ref={button}
-          id={id}
-          type="button"
-          className="attractor-setup-value numeric"
-          aria-label={`Edit ${label.toLowerCase()}`}
-          aria-describedby={`${id}-value ${help}`}
-          aria-invalid={Boolean(error)}
-          onClick={() => {
-            beforeEdit.current = value;
-            setEditing(true);
-          }}
-        >
-          <span id={`${id}-value`}>{value || '—'}</span>
-          <Icon name="pencil" size={14} />
-        </button>
-      )}
-      <small id={help} className={error ? 'field-error' : undefined}>
-        {error ?? hint}
-      </small>
-    </div>
+    <g className="attractor-setup-ruler">
+      <line className="attractor-setup-ruler-track" x1={LEFT} x2={LEFT + max} y1={RULER_Y} y2={RULER_Y} />
+      <line className="attractor-setup-ruler-bar" x1={LEFT} x2={end} y1={RULER_Y} y2={RULER_Y} />
+      <line className="attractor-setup-ruler-tick" x1={LEFT} x2={LEFT} y1={RULER_Y - 5} y2={RULER_Y + 5} />
+      <text x={Math.min(Math.max(end, LEFT + 34), RIGHT - 34)} y={RULER_Y - 13}>
+        {valueText}
+      </text>
+      <circle className="attractor-setup-ruler-grip" cx={end} cy={RULER_Y} r={6} aria-hidden="true" {...drag} />
+      <circle
+        className="attractor-setup-ruler-handle"
+        cx={end}
+        cy={RULER_Y}
+        r={6}
+        tabIndex={0}
+        role="slider"
+        aria-label={label}
+        aria-valuetext={valueText ?? 'Not set'}
+        {...drag}
+        onKeyDown={(event) => {
+          const delta = arrowStep(event, true);
+          if (!delta) return;
+          event.preventDefault();
+          onStep(delta);
+        }}
+      />
+    </g>
   );
 }
 
-const SAMPLE_EVALUATIONS = [0, 40, 125, 225, 495];
-const SAMPLE_X_SCALE = 232 / SAMPLE_EVALUATIONS.at(-1)!;
-const SAMPLE_TRACE = SAMPLE_EVALUATIONS.slice(1).map((end, index) => {
-  const start = SAMPLE_EVALUATIONS[index]!;
-  return { gap: end - start, from: 14 + start * SAMPLE_X_SCALE, to: 14 + end * SAMPLE_X_SCALE, y: 23 + index * 13 };
-});
-const TRACE_PATH = `M${SAMPLE_TRACE.map(({ from, to, y }) => `${from},${y}H${to}`).join('L')}`;
-
-function GapPreview({ minimum, onChange }: { minimum: number | null; onChange: (value: string) => void }) {
-  const qualifying = minimum === null ? 0 : SAMPLE_TRACE.filter(({ gap }) => gap >= minimum).length;
+function StallFigure({ minimum, onChange }: { minimum: number | null; onChange: (value: string) => void }) {
+  const counted = minimum === null ? 0 : PLATEAUS.filter((length) => length >= minimum).length;
   return (
-    <figure className="attractor-setup-preview">
-      <svg viewBox="0 0 260 80" aria-hidden="true">
-        <path className="attractor-setup-trace" d={TRACE_PATH} />
-        {SAMPLE_TRACE.map(({ gap, from, to, y }) => {
-          const qualifies = minimum !== null && gap >= minimum;
-          const middle = (from + to) / 2;
-          const hitWidth = Math.max(28, to - from);
+    <figure className="attractor-setup-figure">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+        {STEPS.map(({ length, from, to, y }) => {
+          const counts = minimum !== null && length >= minimum;
           return (
-            <g
-              key={gap}
-              className="attractor-setup-interval"
-              data-qualifies={qualifies}
-              data-selected={minimum === gap}
-              onClick={() => onChange(String(gap))}
-            >
-              <rect className="attractor-setup-interval-hit" x={middle - hitWidth / 2} y={y - 17} width={hitWidth} height={24} rx={4} />
-              <line x1={from} x2={to} y1={y} y2={y} />
+            <g key={from} className="attractor-setup-stall" data-counts={counts}>
+              <rect x={from} y={y} width={to - from} height={82 - y} />
+              <text x={(from + to) / 2} y={y - 5}>
+                {length}
+              </text>
             </g>
           );
         })}
-      </svg>
-      <div className="attractor-setup-preview-controls" role="group" aria-label="Sample stall gaps">
-        {SAMPLE_TRACE.map(({ gap }) => (
-          <button
-            key={gap}
-            type="button"
-            aria-label={`Set minimum stall evaluations to ${gap}`}
-            aria-pressed={minimum === gap}
-            onClick={() => onChange(String(gap))}
-          >
-            {gap}
-          </button>
+        <path className="attractor-setup-trace" d={TRACE} />
+        {STEPS.map(({ length, from, to, y }) => (
+          <line
+            key={from}
+            className="attractor-setup-trace-lit"
+            data-counts={minimum !== null && length >= minimum}
+            x1={from}
+            x2={to}
+            y1={y}
+            y2={y}
+            pathLength={1}
+          />
         ))}
-      </div>
+        <Ruler
+          length={(minimum ?? 0) * EVALUATION_PX}
+          max={RIGHT - LEFT}
+          label="Minimum stall length"
+          valueText={minimum === null ? null : `${minimum} evaluations`}
+          onLength={(length) => onChange(String(Math.max(1, Math.round(length / EVALUATION_PX / 5) * 5)))}
+          onStep={(delta) => onChange(String(Math.max(1, (minimum ?? 0) + delta * 5)))}
+        />
+      </svg>
       <figcaption>
-        <span>Sample fitness trace</span>
+        <span>Sample best fitness</span>
         {minimum !== null && (
-          <strong>
-            {qualifying} of {SAMPLE_TRACE.length} gaps qualify
+          <strong key={counted}>
+            {counted} of {PLATEAUS.length} count as stalls
           </strong>
         )}
       </figcaption>
@@ -129,98 +169,54 @@ function GapPreview({ minimum, onChange }: { minimum: number | null; onChange: (
   );
 }
 
-// Sample coordinates are drawn in millionths of an original coordinate unit.
-const SAMPLE_POINTS: Point[] = [
-  [27, 43],
-  [34, 36],
-  [43, 48],
-  [110, 31],
-  [118, 37],
-  [213, 43],
-  [219, 36],
-  [229, 50],
-];
-
-function sampleLocations(precision: number) {
-  const groups: Point[][] = [];
-  for (const point of SAMPLE_POINTS) {
-    let nearest: Point[] | undefined;
-    let closest = precision * 1_000_000;
-    for (const group of groups) {
-      const [x, y] = group[0]!;
-      const distance = Math.max(Math.abs(point[0] - x), Math.abs(point[1] - y));
-      if (distance < closest) {
-        nearest = group;
-        closest = distance;
-      }
-    }
-    if (nearest) nearest.push(point);
-    else groups.push([point]);
-  }
-  return groups;
-}
-
-const PRECISION_MIN_EXPONENT = -6;
-const PRECISION_STEPS_PER_DECADE = 100;
-const PRECISION_MAX_STEP = PRECISION_STEPS_PER_DECADE * 2;
-
-function PrecisionPreview({ precision, onChange }: { precision: number | null; onChange: (value: string) => void }) {
-  const groups = sampleLocations(precision ?? 0);
-  const clusters = groups.filter((points) => points.length > 1);
-  const byRepresentative = new Map(clusters.map((points) => [points[0], points]));
-  const grouped = new Set(clusters.flat());
-  const step =
-    precision === null
-      ? PRECISION_MAX_STEP / 2
-      : Math.min(PRECISION_MAX_STEP, Math.max(0, Math.round((Math.log10(precision) - PRECISION_MIN_EXPONENT) * PRECISION_STEPS_PER_DECADE)));
+function ToleranceFigure({ tolerance, onChange }: { tolerance: number | null; onChange: (value: string) => void }) {
+  const pixels = (tolerance ?? 0) * 1_000_000;
+  const groups = locations(pixels);
+  const set = (value: number) => onChange(String(Number(Math.min((RIGHT - LEFT) / 1_000_000, Math.max(1e-6, value)).toPrecision(2))));
   return (
-    <figure className="attractor-setup-preview">
-      <svg viewBox="0 0 260 80" aria-hidden="true">
-        {SAMPLE_POINTS.map((point) => {
-          const cluster = byRepresentative.get(point);
-          const points = cluster ?? [point];
-          const xs = points.map(([x]) => x);
-          const ys = points.map(([, y]) => y);
-          const x = Math.min(...xs) - 6;
-          const y = Math.min(...ys) - 6;
+    <figure className="attractor-setup-figure">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+        {groups.map((members) => {
+          const xs = members.map((i) => POINTS[i]![0]);
+          const ys = members.map((i) => POINTS[i]![1]);
+          const x = Math.min(...xs) - 9;
+          const y = Math.min(...ys) - 9;
           return (
             <rect
-              key={point[0]}
-              className="attractor-setup-group"
-              data-grouped={Boolean(cluster)}
+              key={members[0]}
+              className="attractor-setup-location"
+              data-shared={members.length > 1}
               x={x}
               y={y}
-              width={Math.max(...xs) - x + 6}
-              height={Math.max(...ys) - y + 6}
-              rx={5}
+              width={Math.max(...xs) + 9 - x}
+              height={Math.max(...ys) + 9 - y}
+              rx={9}
             />
           );
         })}
-        {SAMPLE_POINTS.map((point) => (
-          <circle key={point[0]} className="attractor-setup-point" data-grouped={grouped.has(point)} cx={point[0]} cy={point[1]} r={2.6} />
+        {POINTS.map(([x, y], i) => (
+          <circle
+            key={i}
+            className="attractor-setup-point"
+            data-shared={groups.some((members) => members.length > 1 && members.includes(i))}
+            cx={x}
+            cy={y}
+            r={3.2}
+          />
         ))}
-      </svg>
-      <div className="attractor-setup-preview-controls attractor-setup-precision-slider">
-        <span aria-hidden="true">Tighter</span>
-        <input
-          type="range"
-          min={0}
-          max={PRECISION_MAX_STEP}
-          value={step}
-          aria-label="Adjust coordinate precision"
-          aria-valuetext={precision === null ? 'Choose a coordinate precision' : String(precision)}
-          style={vars({ '--fill': `${(step / PRECISION_MAX_STEP) * 100}%` })}
-          onChange={(event) => {
-            const next = 10 ** (PRECISION_MIN_EXPONENT + Number(event.target.value) / PRECISION_STEPS_PER_DECADE);
-            onChange(String(Number(next.toPrecision(3))));
-          }}
+        <Ruler
+          length={pixels}
+          max={RIGHT - LEFT}
+          label="Location tolerance"
+          valueText={tolerance === null ? null : `± ${tolerance}`}
+          onLength={(length) => set(length / 1_000_000)}
+          onStep={(delta) => set((tolerance ?? 1e-5) * 10 ** (delta / 10))}
         />
-        <span aria-hidden="true">Looser</span>
-      </div>
+      </svg>
       <figcaption>
-        <span>Sample continuous points</span>
-        {precision !== null && (
-          <strong>
+        <span>Sample solutions</span>
+        {tolerance !== null && (
+          <strong key={groups.length}>
             {groups.length} {groups.length === 1 ? 'location' : 'locations'}
           </strong>
         )}
@@ -232,38 +228,56 @@ function PrecisionPreview({ precision, onChange }: { precision: number | null; o
 type Props = {
   attractors: ClusterForm['attractors'];
   errors: Record<string, string>;
-  onChange: (update: (current: ClusterForm['attractors']) => ClusterForm['attractors']) => void;
+  setAttractorText: (key: AttractorKey) => (value: string) => void;
 };
 
-export default function AttractorsSection({ attractors, errors, onChange }: Props) {
+// Each setting is a sentence with its number typed in, over a figure whose ruler is the same value drawn to scale.
+export default function AttractorsSection({ attractors, errors, setAttractorText }: Props) {
+  const stallError = errors['clustering.attractors.min_stall_evaluations'];
+  const toleranceError = errors['clustering.attractors.coordinate_epsilon'];
+  const minimum = stallError ? null : Number(attractors.min_stall_evaluations);
+  const tolerance = toleranceError ? null : Number(attractors.coordinate_epsilon);
+  const setMinimum = setAttractorText('min_stall_evaluations');
+  const setTolerance = setAttractorText('coordinate_epsilon');
   return (
-    <section className="new-run-step" aria-labelledby="attractor-setup-heading">
-      <h2 id="attractor-setup-heading">Attractors</h2>
-      <p className="new-run-step-description">Find stalls in each island’s best fitness after the run finishes.</p>
-      <div className="attractor-setup-grid">
-        {ATTRACTOR_FIELDS.map(({ key, label, rule, hint }) => {
-          const error = errors[`clustering.attractors.${key}`];
-          const value = error ? null : Number(attractors[key]);
-          const setValue = (text: string) => onChange((current) => ({ ...current, [key]: text }));
-          return (
-            <div className="attractor-setup-tile" key={key}>
-              <EditableValue
-                id={`f-attractors-${key}`}
-                label={label}
-                value={attractors[key]}
-                onChange={setValue}
-                error={error}
-                hint={hint}
-                decimal={!rule.int}
-              />
-              {key === 'min_stall_evaluations' ? (
-                <GapPreview minimum={value} onChange={setValue} />
-              ) : (
-                <PrecisionPreview precision={value} onChange={setValue} />
-              )}
-            </div>
-          );
-        })}
+    <section className="new-run-step">
+      <h2>Attractors</h2>
+      <p className="new-run-step-description">After the run, find where each island’s best fitness got stuck and how long it stayed there.</p>
+      <div className="attractor-setup">
+        <div className="attractor-setup-setting">
+          <h3>Minimum stall length</h3>
+          <p className="attractor-setup-sentence">
+            Count a stall when an island’s best holds for at least{' '}
+            <InlineNumber
+              label="Minimum stall length"
+              value={attractors.min_stall_evaluations}
+              onChange={setMinimum}
+              onStep={(delta) => setMinimum(String(Math.max(1, (minimum ?? 0) + delta)))}
+              invalid={Boolean(stallError)}
+              minLength={String(TOTAL).length}
+            />{' '}
+            evaluations.
+          </p>
+          {stallError && <span className="field-error">{stallError}</span>}
+          <StallFigure minimum={minimum} onChange={setMinimum} />
+        </div>
+        <div className="attractor-setup-setting">
+          <h3>Location tolerance</h3>
+          <p className="attractor-setup-sentence">
+            Treat continuous solutions within{' '}
+            <InlineNumber
+              label="Location tolerance"
+              value={attractors.coordinate_epsilon}
+              onChange={setTolerance}
+              onStep={(delta) => setTolerance(String(Number(((tolerance ?? 1e-5) * 10 ** (delta / 10)).toPrecision(2))))}
+              invalid={Boolean(toleranceError)}
+              minLength={'0.0000012'.length}
+            />{' '}
+            of each other in every coordinate as one location.
+          </p>
+          {toleranceError && <span className="field-error">{toleranceError}</span>}
+          <ToleranceFigure tolerance={tolerance} onChange={setTolerance} />
+        </div>
       </div>
     </section>
   );

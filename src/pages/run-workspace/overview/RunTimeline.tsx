@@ -4,7 +4,7 @@ import { islandColor } from '@/colors.ts';
 import { compactNumber, fitness, numberFormat } from '@/format.ts';
 import { maxOf } from '@/math.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
-import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { IslandSwatch, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { REASONS, stopText } from '@/pages/run-workspace/stops.ts';
 import type { IslandBest, IslandEnd, TerminationReason } from '@/types.ts';
 
@@ -16,6 +16,7 @@ import './run-timeline.css';
 // Layout: label column, progress band, then one lane per island.
 const LABEL = 96;
 const RIGHT = 16;
+const MIN_WIDTH = 640;
 const TOP = 26;
 const BAND = 64;
 const GAP = 22;
@@ -64,7 +65,7 @@ const KEY_TEXT: Record<string, string> = {
   missing: 'No end recorded',
 };
 
-type Hover = { kind: 'lane'; island: number } | { kind: 'band'; index: number };
+type Hover = { kind: 'lane'; island: number } | { kind: 'band'; index: number; nearRight: boolean };
 
 function LaneTip({ lane, best, end, axis, style }: { lane: Lane; best?: IslandBest; end?: IslandEnd; axis: Axis; style: CSSProperties }) {
   return (
@@ -106,7 +107,8 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
   const lanes = useMemo(() => histories.flatMap((history) => laneOf(history, axis, improvement) ?? []), [histories, axis, improvement]);
   const endOf = (island: number) => ends.find((end) => end.island_id === island);
 
-  const width = size.width;
+  const width = Math.max(size.width, MIN_WIDTH);
+  const scrolls = size.width < width;
   const height = TOP + BAND + GAP + lanes.length * LANE + AXIS;
   const x0 = Math.min(...lanes.map((lane) => lane.start));
   const x1 = Math.max(...lanes.map((lane) => lane.end));
@@ -146,7 +148,8 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
     const x = x0 + ((event.clientX - box.left) / box.width) * (x1 - x0);
     let index = 0;
     while (index + 1 < curve.length && curve[index + 1]!.x <= x) index++;
-    setHover({ kind: 'band', index });
+    const left = ref.current!.getBoundingClientRect().left;
+    setHover({ kind: 'band', index, nearRight: event.clientX - left > size.width / 2 });
   };
 
   const hoveredLane = hover?.kind === 'lane' ? lanes.findIndex((lane) => lane.island === hover.island) : -1;
@@ -162,125 +165,145 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
 
   return (
     <>
-      <div ref={ref} className="run-timeline" style={{ height }}>
-        {width > 0 && lanes.length > 0 && (
-          <svg width={width} height={height} role="img" aria-label="Improvement over the run, overall and per island">
-            <g className="run-timeline-grid">
-              {niceTicks(x0, x1, Math.max(3, Math.floor((plotRight - LABEL) / 110))).map((tick) => (
-                <g key={tick}>
-                  <line x1={sx(tick)} x2={sx(tick)} y1={TOP} y2={lanesBottom} />
-                  <text x={sx(tick)} y={lanesBottom + 18} textAnchor="middle">
-                    {tickFormat.format(tick)}
-                  </text>
-                </g>
-              ))}
-              <text x={plotRight} y={height - 2} textAnchor="end">
-                {axis === 'evaluations' ? 'Evaluations (per island)' : 'Generation'}
-              </text>
-              <line className="run-timeline-ceiling" x1={LABEL} x2={plotRight} y1={sy(1)} y2={sy(1)} />
-              <text x={LABEL - 12} y={sy(1)} textAnchor="end" dominantBaseline="middle">
-                100%
-              </text>
-              <text x={LABEL - 12} y={sy(0)} textAnchor="end" dominantBaseline="middle">
-                0%
-              </text>
-            </g>
-
-            <g className="run-timeline-notches">
-              {notches.map((notch) => (
-                <line key={notch.level} x1={sx(notch.x)} x2={sx(notch.x)} y1={sy(notch.share)} y2={lanesBottom} />
-              ))}
-              {labels.map((label) => (
-                <text key={label.text} x={Math.max(LABEL + 14, Math.min(label.x, plotRight - 30))} y={TOP - 12} textAnchor="middle">
-                  {label.text}
-                </text>
-              ))}
-            </g>
-
-            <g className="run-timeline-band">
-              <defs>
-                <linearGradient id="run-timeline-fill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#ededed" stopOpacity={0.2} />
-                  <stop offset="1" stopColor="#ededed" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <path className="run-timeline-area" d={area} fill="url(#run-timeline-fill)" />
-              <path className="run-timeline-curve" d={band} pathLength={1} />
-              {notches.map((notch) => (
-                <circle key={notch.level} className="run-timeline-notch-dot" cx={sx(notch.x)} cy={sy(notch.share)} r={3.5} />
-              ))}
-            </g>
-
-            {lanes.map((lane, index) => {
-              const color = islandColor(lane.island);
-              const y = laneY(index);
-              const turn = sx(lane.lastImproved ?? lane.start);
-              const end = endOf(lane.island);
-              return (
-                <g key={lane.island} className="run-timeline-lane" opacity={dim(lane.island)} style={{ animationDelay: `${0.15 + index * 0.06}s` }}>
-                  <circle cx={8} cy={y} r={4} fill={color} />
-                  <text className="run-timeline-label" x={18} y={y} dominantBaseline="middle">
-                    Island {lane.island}
-                  </text>
-                  <line x1={sx(lane.start)} x2={turn} y1={y} y2={y} stroke={color} strokeOpacity={0.55} strokeWidth={1.5} />
-                  <line x1={turn} x2={sx(lane.end)} y1={y} y2={y} stroke={color} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="3 4" />
-                  <path
-                    d={lane.steps
-                      .map((step) => `M${sx(step.x).toFixed(1)},${(y - tickHalf(step.size)).toFixed(1)}V${(y + tickHalf(step.size)).toFixed(1)}`)
-                      .join('')}
-                    stroke={color}
-                    strokeWidth={1.5}
-                  />
-                  <g transform={`translate(${sx(lane.end)},${y})`}>
-                    <StopGlyph reason={end?.termination_reason ?? null} color={color} />
+      <div ref={ref} className="run-timeline" onScrollCapture={() => setHover(null)}>
+        <ScrollRegion label="Run timeline chart">
+          {lanes.length > 0 && (
+            <svg width={width} height={height} role="img" aria-label="Improvement over the run, overall and per island">
+              <g className="run-timeline-grid">
+                {niceTicks(x0, x1, Math.max(3, Math.floor((plotRight - LABEL) / 110))).map((tick) => (
+                  <g key={tick}>
+                    <line x1={sx(tick)} x2={sx(tick)} y1={TOP} y2={lanesBottom} />
+                    <text x={sx(tick)} y={lanesBottom + 18} textAnchor="middle">
+                      {tickFormat.format(tick)}
+                    </text>
                   </g>
-                </g>
-              );
-            })}
-            {best && lanes.some((lane) => lane.island === best.island) && (
-              <path
-                className="run-timeline-best"
-                d={`M0,-6.5L6.5,0L0,6.5L-6.5,0Z`}
-                transform={`translate(${sx(best.x)},${laneY(lanes.findIndex((lane) => lane.island === best.island))})`}
-                opacity={dim(best.island)}
-              />
-            )}
-
-            {hoveredPoint && (
-              <g className="run-timeline-hover">
-                <line x1={sx(hoveredPoint.x)} x2={sx(hoveredPoint.x)} y1={TOP} y2={lanesBottom} />
-                <circle cx={sx(hoveredPoint.x)} cy={sy(hoveredPoint.share)} r={4} />
+                ))}
+                <text x={plotRight} y={height - 2} textAnchor="end">
+                  {axis === 'evaluations' ? 'Evaluations (per island)' : 'Generation'}
+                </text>
+                <line className="run-timeline-ceiling" x1={LABEL} x2={plotRight} y1={sy(1)} y2={sy(1)} />
+                <text x={LABEL - 12} y={sy(1)} textAnchor="end" dominantBaseline="middle">
+                  100%
+                </text>
+                <text x={LABEL - 12} y={sy(0)} textAnchor="end" dominantBaseline="middle">
+                  0%
+                </text>
               </g>
-            )}
-            <rect
-              x={LABEL}
-              y={TOP - 4}
-              width={Math.max(0, plotRight - LABEL)}
-              height={BAND + 8}
-              fill="transparent"
-              onPointerMove={onBandMove}
-              onPointerLeave={() => setHover(null)}
-            />
-            {lanes.map((lane, index) => (
+
+              <g className="run-timeline-notches">
+                {notches.map((notch) => (
+                  <line key={notch.level} x1={sx(notch.x)} x2={sx(notch.x)} y1={sy(notch.share)} y2={lanesBottom} />
+                ))}
+                {labels.map((label) => (
+                  <text key={label.text} x={Math.max(LABEL + 14, Math.min(label.x, width - 14))} y={TOP - 12} textAnchor="middle">
+                    {label.text}
+                  </text>
+                ))}
+              </g>
+
+              <g className="run-timeline-band">
+                <defs>
+                  <linearGradient id="run-timeline-fill" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor="#ededed" stopOpacity={0.2} />
+                    <stop offset="1" stopColor="#ededed" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <path className="run-timeline-area" d={area} fill="url(#run-timeline-fill)" />
+                <path className="run-timeline-curve" d={band} pathLength={1} />
+                {notches.map((notch) => (
+                  <circle key={notch.level} className="run-timeline-notch-dot" cx={sx(notch.x)} cy={sy(notch.share)} r={3.5} />
+                ))}
+              </g>
+
+              {lanes.map((lane, index) => {
+                const color = islandColor(lane.island);
+                const y = laneY(index);
+                const turn = sx(lane.lastImproved ?? lane.start);
+                const end = endOf(lane.island);
+                return (
+                  <g key={lane.island} className="run-timeline-lane" opacity={dim(lane.island)} style={{ animationDelay: `${0.15 + index * 0.06}s` }}>
+                    <circle cx={8} cy={y} r={4} fill={color} />
+                    <text className="run-timeline-label" x={18} y={y} dominantBaseline="middle">
+                      Island {lane.island}
+                    </text>
+                    <line x1={sx(lane.start)} x2={turn} y1={y} y2={y} stroke={color} strokeOpacity={0.55} strokeWidth={1.5} />
+                    <line x1={turn} x2={sx(lane.end)} y1={y} y2={y} stroke={color} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="3 4" />
+                    <path
+                      d={lane.steps
+                        .map((step) => `M${sx(step.x).toFixed(1)},${(y - tickHalf(step.size)).toFixed(1)}V${(y + tickHalf(step.size)).toFixed(1)}`)
+                        .join('')}
+                      stroke={color}
+                      strokeWidth={1.5}
+                    />
+                    <g transform={`translate(${sx(lane.end)},${y})`}>
+                      <StopGlyph reason={end?.termination_reason ?? null} color={color} />
+                    </g>
+                  </g>
+                );
+              })}
+              {best && lanes.some((lane) => lane.island === best.island) && (
+                <path
+                  className="run-timeline-best"
+                  d={`M0,-6.5L6.5,0L0,6.5L-6.5,0Z`}
+                  transform={`translate(${sx(best.x)},${laneY(lanes.findIndex((lane) => lane.island === best.island))})`}
+                  opacity={dim(best.island)}
+                />
+              )}
+
+              {hoveredPoint && (
+                <g className="run-timeline-hover">
+                  <line x1={sx(hoveredPoint.x)} x2={sx(hoveredPoint.x)} y1={TOP} y2={lanesBottom} />
+                  <circle cx={sx(hoveredPoint.x)} cy={sy(hoveredPoint.share)} r={4} />
+                </g>
+              )}
               <rect
-                key={lane.island}
-                x={0}
-                y={laneY(index) - LANE / 2}
-                width={width}
-                height={LANE}
+                x={LABEL}
+                y={TOP - 4}
+                width={Math.max(0, plotRight - LABEL)}
+                height={BAND + 8}
                 fill="transparent"
-                onPointerEnter={() => setHover({ kind: 'lane', island: lane.island })}
-                onPointerLeave={() => setHover(null)}
+                onPointerMove={onBandMove}
+                onPointerUp={(event) => {
+                  if (event.pointerType === 'touch') onBandMove(event);
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType !== 'touch') setHover(null);
+                }}
+                onPointerCancel={() => setHover(null)}
               />
-            ))}
-          </svg>
-        )}
-        {hoveredPoint && (
+              {lanes.map((lane, index) => (
+                <rect
+                  key={lane.island}
+                  x={0}
+                  y={laneY(index) - LANE / 2}
+                  width={width}
+                  height={LANE}
+                  fill="transparent"
+                  onPointerEnter={(event) => {
+                    if (event.pointerType !== 'touch') setHover({ kind: 'lane', island: lane.island });
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.pointerType === 'touch') setHover({ kind: 'lane', island: lane.island });
+                  }}
+                  onPointerLeave={(event) => {
+                    if (event.pointerType !== 'touch') setHover(null);
+                  }}
+                  onPointerCancel={() => setHover(null)}
+                />
+              ))}
+            </svg>
+          )}
+        </ScrollRegion>
+        {hover?.kind === 'band' && hoveredPoint && (
           <div
             className="hover-tip"
             style={{
               top: TOP,
-              ...(sx(hoveredPoint.x) > width * 0.6 ? { right: width - sx(hoveredPoint.x) + 14 } : { left: sx(hoveredPoint.x) + 14 }),
+              ...(scrolls
+                ? { [hover.nearRight ? 'left' : 'right']: 0 }
+                : sx(hoveredPoint.x) > width * 0.6
+                  ? { right: width - sx(hoveredPoint.x) + 14 }
+                  : { left: sx(hoveredPoint.x) + 14 }),
             }}
           >
             <div className="hover-tip-title">By {formatX(hoveredPoint.x)}</div>
@@ -297,9 +320,10 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
             end={endOf(lanes[hoveredLane]!.island)}
             axis={axis}
             style={{
-              left: LABEL,
+              left: scrolls ? 0 : LABEL,
+              maxWidth: size.width,
               ...(hoveredLane > lanes.length / 2
-                ? { bottom: height - laneY(hoveredLane) + LANE / 2 + 4 }
+                ? { top: laneY(hoveredLane) - LANE / 2 - 4, transform: 'translateY(-100%)' }
                 : { top: laneY(hoveredLane) + LANE / 2 + 4 }),
             }}
           />

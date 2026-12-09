@@ -2,8 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
 import { openApp } from '@/test/app.tsx';
-import { makeResult, makeRun } from '@/test/fixtures.ts';
-import { ATTRACTOR_EXPLAINABILITY } from '@/test/fixtures/attractors.ts';
+import { makeAttractors, makeResult, makeRun, resultWithAttractors } from '@/test/fixtures.ts';
 import type { EscapeLon, LonAnalysis, LonCopy, LonPoint, OperatorLon, TrajectoryLon } from '@/types.ts';
 
 import { transferRecords } from './transferRecords.ts';
@@ -264,7 +263,10 @@ it('shows all projected basins and the operator and replacement transitions', as
 
 it('keeps the Overview Attractors preview and LON available for the same result', async () => {
   const run = makeRun('both');
-  const result = makeResult({ explainability: ATTRACTOR_EXPLAINABILITY.ready, lon: { ...withTrajectory, reference: trajectory } });
+  const result = makeResult({
+    explainability: resultWithAttractors(makeAttractors()).explainability,
+    lon: { ...withTrajectory, reference: trajectory },
+  });
   const fetch = await openApp('/runs/both', {
     'GET /runs/both': () => ({ body: run }),
     'GET /runs/both/result': () => ({ body: result }),
@@ -340,7 +342,7 @@ it('explains the raw best and target in one description each while keeping the i
     within(best)
       .getByRole('link', { name: /View in Network/ })
       .getAttribute('href')
-  ).toBe('/runs/current/network?cluster=12');
+  ).toBe('/runs/current/network?location=12');
   expect(best.querySelectorAll('p')).toHaveLength(1);
   expect(within(best).getByText('Best logged score, including migrant arrivals.')).toBeTruthy();
   const target = screen.getByRole('heading', { name: 'Known global optimum' }).closest('article')!;

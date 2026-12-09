@@ -26,7 +26,7 @@ export type SettingKey =
   'evaluation_budget' | 'target_generations' | 'termination.stagnation_generations' | 'migration.interval' | 'migration.num_migrants' | 'seed';
 export type ScheduleKey = 'migration.interval' | 'migration.num_migrants';
 export type AdvancedKey = 'lsh_hashes' | 'birch_threshold' | 'denstream_epsilon' | 'denstream_half_life' | 'denstream_mu' | 'denstream_beta' | 'seed';
-type AttractorKey = Exclude<keyof AttractorSettings, 'enabled'>;
+export type AttractorKey = keyof AttractorSettings;
 
 export type ClusterForm = Record<ClusteringStage, boolean> & {
   detail: number;
@@ -91,20 +91,10 @@ export const ADVANCED: { key: AdvancedKey; label: string; stage: ClusteringStage
   { key: 'seed', label: 'Clustering seed', stage: null, rule: { int: true, min: 0, max: 2 ** 32 - 1 }, hint: 'Same seed, same result' },
 ];
 
-export const ATTRACTOR_FIELDS: { key: AttractorKey; label: string; rule: Rule; hint: string }[] = [
-  {
-    key: 'min_stall_evaluations',
-    label: 'Minimum stall evaluations',
-    rule: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
-    hint: 'The evaluation gap that makes a stall count on an island.',
-  },
-  {
-    key: 'coordinate_epsilon',
-    label: 'Coordinate precision',
-    rule: { above: 0 },
-    hint: 'Matching tolerance per continuous coordinate.',
-  },
-];
+const ATTRACTOR_RULES: Record<AttractorKey, Rule> = {
+  min_stall_evaluations: { int: true, min: 1, max: Number.MAX_SAFE_INTEGER },
+  coordinate_epsilon: { above: 0 },
+};
 
 const DEFAULT_ATTRACTORS = { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
 
@@ -301,7 +291,8 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   if (!STAGES.some((stage) => clustering[stage.key])) flag('stages', 'Enable at least one stage.');
   for (const field of ADVANCED)
     if (!field.stage || clustering[field.stage]) flag(`clustering.${field.key}`, numberError(clustering.text[field.key], field.rule));
-  for (const { key, rule } of ATTRACTOR_FIELDS) flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
+  for (const [key, rule] of Object.entries(ATTRACTOR_RULES) as [AttractorKey, Rule][])
+    flag(`clustering.attractors.${key}`, numberError(clustering.attractors[key], rule));
   if (form.preset.benchmark === 'tsp') {
     const reference = clustering.tspReference;
     for (const key of Object.keys(TSP_REFERENCE_FIELDS) as (keyof TSPReferenceSettings)[])
@@ -367,7 +358,6 @@ export function toNewRun(form: Form): NewRun {
       detail: clustering.detail,
       ...stageSettings,
       attractors: {
-        enabled: true,
         min_stall_evaluations: Number(clustering.attractors.min_stall_evaluations),
         coordinate_epsilon: Number(clustering.attractors.coordinate_epsilon),
       },

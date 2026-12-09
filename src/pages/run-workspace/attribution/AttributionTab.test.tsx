@@ -29,7 +29,7 @@ describe('AttributionTab', () => {
   it('shares route credit out of only the improvement that needed migrants', async () => {
     await renderWorkspace('attribution');
 
-    fireEvent.click(button('Migration route attribution'));
+    fireEvent.click(button('Migration Route'));
 
     expect(document.querySelector('.shared-text')!.textContent).toContain('The other 20 (50%) needed migrants');
     expect(creditRows()).toEqual([
@@ -44,18 +44,18 @@ describe('AttributionTab', () => {
     window.history.replaceState(null, '', '/runs/run-1/attribution?view=routes');
     await renderWorkspace('attribution');
 
-    expect(button('Migration route attribution').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Migration Route').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('hides route attribution when migration was off, but keeps island attribution', async () => {
     const run = makeRun('run-1');
     await renderWorkspace('attribution', { run: { ...run, run_settings: { ...run.run_settings, 'migration.enabled': false } } });
 
-    fireEvent.click(button('Migration route attribution'));
+    fireEvent.click(button('Migration Route'));
     expect(screen.getByText('Migration was off')).toBeTruthy();
     expect(screen.queryByText('Credit per route')).toBeNull();
 
-    fireEvent.click(button('Island attribution'));
+    fireEvent.click(button('Island'));
     expect(screen.getByText('Credit per island')).toBeTruthy();
   });
 
@@ -71,14 +71,14 @@ describe('AttributionTab', () => {
     fireEvent.click(button('Island 0'));
     expect(groupText()).toContain('100%');
 
-    fireEvent.click(button('Migration route attribution'));
+    fireEvent.click(button('Migration Route'));
     // Routes 0 -> 1 and 1 -> 2 start picked: they reach 40, the whole 20 that needed migrants.
     expect(groupText()).toContain('100%');
   });
 
   it('marks each coalition chip with what adding or removing that player changes', async () => {
     await renderWorkspace('attribution');
-    fireEvent.click(button('Migration route attribution'));
+    fireEvent.click(button('Migration Route'));
 
     // Routes 0 -> 1 and 1 -> 2 are picked and reach the whole 20. Without 0 -> 1 they keep 5, without 1 -> 2 they keep 15.
     const marks = Object.fromEntries(
@@ -94,6 +94,7 @@ describe('AttributionTab', () => {
       result: {
         ...result,
         explainability: {
+          ...result.explainability,
           shapley: {
             ...shapley,
             islands: {
@@ -107,12 +108,14 @@ describe('AttributionTab', () => {
       },
     });
 
-    expect(document.querySelector('.credit-row small')!.textContent).toBe('22 ± 1.5');
-    expect(screen.getByText('Estimated from 1,024 sampled orders')).toBeTruthy();
+    expect(document.querySelector('.credit-row')!.getAttribute('title')).toBe('Shapley value 22 ± 1.5');
+    expect(screen.getByText('Estimated from 1,024 sampled orders · Gains in fitness units')).toBeTruthy();
     expect(document.querySelector('.attribution-wide .credit-bars-wide')).toBeTruthy();
     expect(screen.queryByText('Coalitions')).toBeNull();
     expect(document.querySelectorAll('.credit-error-bar')).toHaveLength(2);
-    expect(screen.getByText(/ ± 0$/).closest('.credit-row')?.querySelector('.credit-error-bar')).toBeNull();
+    const exact = [...document.querySelectorAll('.credit-row')].find((row) => row.getAttribute('title')?.endsWith(' ± 0'));
+    expect(exact).toBeTruthy();
+    expect(exact!.querySelector('.credit-error-bar')).toBeNull();
     expect(screen.getByText('Whiskers show a ±1 standard error.').querySelector('.credit-error-symbol')).toBeTruthy();
     const help = button('About Shapley credit');
     fireEvent.click(help);
@@ -121,7 +124,7 @@ describe('AttributionTab', () => {
     fireEvent.keyDown(help, { key: 'Escape' });
     expect(help.getAttribute('aria-expanded')).toBe('false');
 
-    fireEvent.click(button('Migration route attribution'));
+    fireEvent.click(button('Migration Route'));
     expect(screen.getByText('Coalitions')).toBeTruthy();
     expect(document.querySelector('.credit-error-bar')).toBeNull();
     expect(screen.queryByText('Whiskers show a ±1 standard error.')).toBeNull();
@@ -129,7 +132,9 @@ describe('AttributionTab', () => {
 
   it("says when a run could not be attributed, with the analysis's reason on hover", async () => {
     await renderWorkspace('attribution', {
-      result: makeResult({ explainability: { shapley: { status: 'unavailable', detail: 'Too few logged parents.' } } }),
+      result: makeResult({
+        explainability: { ...makeResult().explainability, shapley: { status: 'unavailable', detail: 'Too few logged parents.' } },
+      }),
     });
 
     expect(screen.getByText('No attribution for this run')).toBeTruthy();

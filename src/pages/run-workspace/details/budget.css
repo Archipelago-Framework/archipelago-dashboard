@@ -4,7 +4,7 @@
   gap: 24px 56px;
   margin-bottom: 16px;
 }
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .budget-card {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -184,6 +184,14 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+}
+@media (max-width: 640px) {
+  .budget-legend.budget-legend-with-reasons {
+    justify-content: flex-start;
+  }
+  .budget-legend-reason.budget-legend-first {
+    margin-left: 0;
+  }
 }
 .budget-key-dot {
   width: 11px;

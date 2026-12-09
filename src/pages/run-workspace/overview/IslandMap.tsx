@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import { seeded, type Point } from '@/drawing.ts';
+import { useTouchHold } from '@/gestures.ts';
 import { reducedMotion, vars } from '@/style.ts';
 
 import type { OverviewData } from './overview.ts';
@@ -90,6 +91,7 @@ const WAYS: Knocked['way'][] = ['drift', 'pop', 'sink'];
 // busiest routes. Dots scatter from the pointer, and a brushed migrant may be knocked off its route.
 export default function IslandMap({ data }: { data: OverviewData }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const touch = useTouchHold(() => setHovered(null));
   const svg = useRef<SVGSVGElement>(null);
   const [pointer, setPointer] = useState<Point | null>(null);
   const [speed, setSpeed] = useState(0);
@@ -271,16 +273,18 @@ export default function IslandMap({ data }: { data: OverviewData }) {
         </g>
         {layout.map(({ island, centre, dots, extent }, i) => {
           const best = bestIsland === island.island;
+          const points = best && !dots.length ? [centre] : dots;
           return (
             <g
               key={island.island}
               className="island-map-island"
               onPointerEnter={() => setHovered(island.island)}
-              onPointerLeave={() => setHovered(null)}
+              onPointerDown={(event) => touch.hold(event, () => setHovered(island.island))}
+              onPointerLeave={(event) => touch.leave(event, () => setHovered(null))}
             >
               <circle cx={centre[0]} cy={centre[1]} r={extent + 8} fill="transparent" />
-              {dots.length ? (
-                dots.map(([x, y], k) => {
+              {points.length ? (
+                points.map(([x, y], k) => {
                   const { dx, dy } = scatter([x, y], pointer, speed);
                   const style = vars({ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`, '--d': `${0.1 + i * 0.08 + k * 0.012}s` });
                   // The run's best island has a diamond for its heart dot.

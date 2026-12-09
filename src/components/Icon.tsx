@@ -1,5 +1,35 @@
 const PATHS = {
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  sidebar: <path d="M9 4v16M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />,
+  sidebarOpen: <path d="M9 4v16m4-11 3 3-3 3M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />,
+  runs: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  dashboard: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18m-11 0v11" />
+    </>
+  ),
+  network: (
+    <>
+      <circle cx="5.5" cy="12" r="2.5" />
+      <circle cx="18.5" cy="5.5" r="2.5" />
+      <circle cx="18.5" cy="18.5" r="2.5" />
+      <path d="m7.7 10.9 8.6-4.3m-8.6 6.5 8.6 4.3" />
+    </>
+  ),
+  arrowsAcross: <path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4" />,
+  branch: <path d="M3 12h5c4 0 4-6 8-6h5m-4-4 4 4-4 4M8 12c4 0 4 6 8 6h5m-4-4 4 4-4 4" />,
+  lineage: (
+    <>
+      <circle cx="12" cy="4.5" r="2" />
+      <circle cx="6" cy="19.5" r="2" />
+      <circle cx="18" cy="19.5" r="2" />
+      <path d="M12 6.5V12m0 0-6 5.5m6-5.5 6 5.5" />
+    </>
+  ),
+  waterfall: <path d="M3 20v-6h5v6zM10 14V9h5v5zM17 9V4h4v5zM8 14h2m5-5h2" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />
@@ -108,6 +138,12 @@ const PATHS = {
       <circle cx="12" cy="12" r="7" />
       <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
       <circle cx="12" cy="12" r="1.5" />
+    </>
+  ),
+  converge: (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M4.5 4.5 9 9m0-3.6V9H5.4M19.5 4.5 15 9m3.6 0H15V5.4M4.5 19.5 9 15m-3.6 0H9v3.6M19.5 19.5 15 15m0 3.6V15h3.6" />
     </>
   ),
 };

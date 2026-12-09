@@ -6,12 +6,13 @@ import { createRenderer, type Renderer } from '@/pages/run-workspace/network/ren
 import { buildScene } from '@/pages/run-workspace/network/scene.ts';
 import { DEFAULT_SETTINGS } from '@/pages/run-workspace/network/settings.ts';
 import { HeightScale } from '@/pages/run-workspace/network/Toolbar.tsx';
-import { navigate, runHref } from '@/route.ts';
+import { locationHref, navigate } from '@/route.ts';
 
 import OverviewCard from './OverviewCard.tsx';
 import { plural, type OverviewData } from './overview.ts';
 
 import '@/pages/run-workspace/network/network.css';
+import '@/pages/run-workspace/viewer/viewer.css';
 import './network-preview.css';
 
 // The wheel scrolls the page until the reader clicks in, then zooms until the pointer leaves.
@@ -45,7 +46,7 @@ function Orbit({ data }: { data: OverviewData }) {
   useEffect(() => {
     const created = createRenderer(canvas.current!, overlay.current!, {
       onHover: (node, x, y) => hover.set(node >= 0 ? { node, x, y } : null),
-      onSelect: (node) => node >= 0 && navigate(`${runHref(run.run_id, 'network')}?cluster=${scene.ids[node]!}`),
+      onSelect: (node) => node >= 0 && navigate(locationHref(run.run_id, 'network', scene.ids[node]!)),
       onTour: () => {},
     });
     if (!created) {

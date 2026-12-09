@@ -93,7 +93,7 @@ export function fitOnScreen(
   points: Vec3[],
   width: number,
   height: number,
-  insets: { top: number; bottom: number; side: number },
+  insets: { top: number; bottom: number; side: number; right?: number },
   start: Camera
 ): Camera | null {
   let cam = width >= 1 && height >= 1 ? framePoints(points, width / height, start) : null;
@@ -102,7 +102,10 @@ export function fitOnScreen(
   const tanY = Math.tan(FOV / 2);
   const tanX = tanY * aspect;
   // The free area in normalised device coordinates, -1 to 1 with y up.
-  const halfWidth = 1 - (2 * insets.side) / width;
+  // `right` defaults to `side`; a wider one moves the free area's centre left.
+  const right = insets.right ?? insets.side;
+  const halfWidth = 1 - (insets.side + right) / width;
+  const centre = (insets.side - right) / width;
   const top = 1 - (2 * insets.top) / height;
   const bottom = -1 + (2 * insets.bottom) / height;
   const middle = (top + bottom) / 2;
@@ -128,7 +131,7 @@ export function fitOnScreen(
     const reachX = Math.max(cx - xs[0]!, xs[n - 1]! - cx);
     const reachY = Math.max(cy - ys[0]!, ys[n - 1]! - cy);
     // One unit of device coordinates is dist × tan(half the field of view) in the world, at the target's depth.
-    const sx: number = cx * cam.dist * tanX;
+    const sx: number = (cx - centre) * cam.dist * tanX;
     const sy: number = (cy - middle) * cam.dist * tanY;
     const zoom: number = Math.max(reachX / (halfWidth * 0.9), reachY / (halfHeight * 0.9), 1e-3);
     const { right: r, up: u } = basis(cam);
@@ -140,7 +143,7 @@ export function fitOnScreen(
       dist: Math.max(MIN_FRAME_DISTANCE, cam.dist * zoom),
     };
     // Settled: already centred and sized to within a fraction of a percent.
-    if (Math.abs(zoom - 1) < 1e-3 && Math.abs(cx) < 1e-3 && Math.abs(cy - middle) < 1e-3) break;
+    if (Math.abs(zoom - 1) < 1e-3 && Math.abs(cx - centre) < 1e-3 && Math.abs(cy - middle) < 1e-3) break;
   }
   return cam;
 }

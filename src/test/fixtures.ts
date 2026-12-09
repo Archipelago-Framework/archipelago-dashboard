@@ -1,4 +1,4 @@
-import type { Clustering, GenerationSummary, Presets, Run, RunResult, RunSettings } from '@/types.ts';
+import type { AttractorAnalysis, Clustering, GenerationSummary, Presets, Run, RunResult, RunSettings } from '@/types.ts';
 
 // Shaped like the runner's real /presets answer, trimmed to three presets.
 export const PRESETS: Presets = {
@@ -89,6 +89,7 @@ const CLUSTERING: Clustering = {
   denstream_beta: 0.5,
   lsh_hashes: 6,
   seed: 0,
+  attractors: { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
 };
 
 export const makeRun = (id: string, change: Partial<Run> = {}): Run => ({
@@ -232,6 +233,7 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
   explainability: {
     shapley: {
       status: 'ready',
+      scale: 'linear',
       baseline_fitness: 100,
       observed_best_fitness: 60,
       supported_best_fitness: 60,
@@ -322,8 +324,260 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
         ],
       },
     },
+    attractors: { status: 'unavailable', detail: 'Attractor analysis unavailable: no island has an analysable evaluation history' },
+    // Island 1's best took a quarter of island 0's founders through the generation 2 migration; island 2's best never got any.
+    lineage: {
+      status: 'ready',
+      islands: {
+        0: { status: 'unavailable', detail: "Island 0: the best's ancestry is incomplete or cyclic." },
+        1: {
+          status: 'ready',
+          island_id: 1,
+          ancestry_size: 24,
+          founders: [
+            { island_id: 1, share: 0.75 },
+            { island_id: 0, share: 0.25 },
+          ],
+          columns: [0, 1, 2],
+          flows: [
+            { step: 0, source: 0, destination: 0, founder: 0, share: 0.25 },
+            { step: 0, source: 1, destination: 1, founder: 1, share: 0.75 },
+            { step: 1, source: 0, destination: 1, founder: 0, share: 0.25 },
+            { step: 1, source: 1, destination: 1, founder: 1, share: 0.75 },
+          ],
+          migration_count: 1,
+          cohort_foreign_shares: [0, 0, 0.5],
+          cohort_mean: 0.17,
+          dominant_lineage: [
+            { individual_id: 'b', island_id: 1, generation: 0, fitness: 8, operator: 'init', share: 0.75, others: [], moments: ['founder'] },
+            {
+              individual_id: 't',
+              island_id: 1,
+              generation: 2,
+              fitness: 3,
+              operator: 'crossover',
+              share: 1,
+              others: [{ island_id: 1, share: 0.25 }],
+              moments: ['best'],
+            },
+          ],
+        },
+        2: {
+          status: 'ready',
+          island_id: 2,
+          ancestry_size: 30,
+          founders: [{ island_id: 2, share: 1 }],
+          columns: [0, 1, 2, 3, 4],
+          flows: [0, 1, 2, 3].map((step) => ({ step, source: 2, destination: 2, founder: 2, share: 1 })),
+          migration_count: 0,
+          cohort_foreign_shares: [],
+          cohort_mean: null,
+          dominant_lineage: [
+            { individual_id: 'c', island_id: 2, generation: 0, fitness: 7, operator: 'init', share: 1, others: [], moments: ['founder'] },
+          ],
+        },
+      },
+    },
   },
   malformed_rows: 0,
   warnings: [],
   ...change,
+});
+
+export const resultWithAttractors = (attractors: RunResult['explainability']['attractors']): RunResult => {
+  const result = makeResult();
+  return { ...result, explainability: { ...result.explainability, attractors } };
+};
+
+type AttractorSummary = AttractorAnalysis['summary'];
+
+const attractorSummary = (island_id: number | null, counts: Partial<AttractorSummary> = {}): AttractorSummary => ({
+  island_id,
+  island_count: 1,
+  episode_count: 0,
+  completed_count: 0,
+  censored_count: 0,
+  location_count: 0,
+  transition_count: 0,
+  completed_gap_median: null,
+  max_observed_gap: null,
+  ...counts,
+});
+
+// A stall from evaluation `start` to `end`, ending in an improvement to `escape` or, without one, at the island's end.
+const attractorEpisode = (
+  island: number,
+  ordinal: number,
+  fitness: number,
+  node: number,
+  [start, end]: [number, number],
+  [startGeneration, endGeneration]: [number, number],
+  escape: { id: string; fitness: number } | null
+): AttractorAnalysis['episodes'][number] => ({
+  id: `attractor-episode-${island}-${ordinal}`,
+  island_id: island,
+  improvement_ordinal: ordinal,
+  incumbent_id: `candidate-${island}-${start}`,
+  incumbent_genome_hash: `hash-${node}`,
+  incumbent_fitness: fitness,
+  node_id: `attractor-node-${node}`,
+  location_status: 'located',
+  start_eval: start,
+  end_eval: end,
+  gap_evaluations: end - start,
+  start_generation: startGeneration,
+  end_generation: endGeneration,
+  status: escape ? 'completed' : 'censored',
+  escape_id: escape?.id ?? null,
+  escape_fitness: escape?.fitness ?? null,
+  termination_reason: escape ? null : 'max_evaluations',
+});
+
+// Island 0 holds fitness 5 for 100 evaluations, improves to 4 and holds that to its end. Island 1 holds 6 at island 0's
+// first location to its end. So 3 stalls at 2 locations, 2 of them final, joined by 1 transition on island 0.
+export const makeAttractors = (): AttractorAnalysis => ({
+  status: 'ready',
+  settings: { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
+  maximising: false,
+  matching_rule: 'representative-linf',
+  layout: {
+    method: 'original',
+    x_axis: 'x1',
+    y_axis: 'x2',
+    representation: 'real_vector',
+    original_dimension: 2,
+    feature_metric: 'l2',
+    normalisation: 'raw-units',
+    variance_kept: null,
+    seed: 0,
+  },
+  coverage: { included_islands: [0, 1], excluded_islands: [], tail_warnings: [], unlocated_episodes: 0, complete: true },
+  summary: attractorSummary(null, {
+    island_count: 2,
+    episode_count: 3,
+    completed_count: 1,
+    censored_count: 2,
+    location_count: 2,
+    transition_count: 1,
+    completed_gap_median: 100,
+    max_observed_gap: 150,
+  }),
+  island_summaries: [
+    attractorSummary(0, {
+      episode_count: 2,
+      completed_count: 1,
+      censored_count: 1,
+      location_count: 2,
+      transition_count: 1,
+      completed_gap_median: 100,
+      max_observed_gap: 150,
+    }),
+    attractorSummary(1, { episode_count: 1, censored_count: 1, location_count: 1, max_observed_gap: 120 }),
+  ],
+  nodes: [
+    {
+      id: 'attractor-node-0',
+      representative_episode_id: 'attractor-episode-0-0',
+      representative_location: [1, 2],
+      encoding: 'real_vector',
+      x: 1,
+      y: 2,
+      representative_fitness: 5,
+      min_fitness: 5,
+      max_fitness: 6,
+      episode_count: 2,
+      completed_count: 1,
+      censored_count: 1,
+      island_count: 2,
+    },
+    {
+      id: 'attractor-node-1',
+      representative_episode_id: 'attractor-episode-0-1',
+      representative_location: [0, 2],
+      encoding: 'real_vector',
+      x: 0,
+      y: 2,
+      representative_fitness: 4,
+      min_fitness: 4,
+      max_fitness: 4,
+      episode_count: 1,
+      completed_count: 0,
+      censored_count: 1,
+      island_count: 1,
+    },
+  ],
+  node_usage: [
+    {
+      node_id: 'attractor-node-0',
+      island_id: 0,
+      episode_count: 1,
+      completed_count: 1,
+      censored_count: 0,
+      completed_gap_median: 100,
+      max_observed_gap: 100,
+    },
+    {
+      node_id: 'attractor-node-0',
+      island_id: 1,
+      episode_count: 1,
+      completed_count: 0,
+      censored_count: 1,
+      completed_gap_median: null,
+      max_observed_gap: 120,
+    },
+    {
+      node_id: 'attractor-node-1',
+      island_id: 0,
+      episode_count: 1,
+      completed_count: 0,
+      censored_count: 1,
+      completed_gap_median: null,
+      max_observed_gap: 150,
+    },
+  ],
+  episodes: [
+    attractorEpisode(0, 0, 5, 0, [1, 101], [0, 10], { id: 'candidate-0-101', fitness: 4 }),
+    attractorEpisode(0, 1, 4, 1, [101, 251], [10, 25], null),
+    attractorEpisode(1, 0, 6, 0, [1, 121], [0, 12], null),
+  ],
+  transitions: [
+    {
+      id: 'attractor-transition-0',
+      island_id: 0,
+      source_episode_id: 'attractor-episode-0-0',
+      target_episode_id: 'attractor-episode-0-1',
+      source_node_id: 'attractor-node-0',
+      target_node_id: 'attractor-node-1',
+      establishment_gap_evaluations: 100,
+      skipped_improvements: 0,
+    },
+  ],
+  edges: [
+    {
+      id: 'attractor-edge-0',
+      island_id: 0,
+      source_node_id: 'attractor-node-0',
+      target_node_id: 'attractor-node-1',
+      transition_ids: ['attractor-transition-0'],
+      transition_count: 1,
+      establishment_gap_min: 100,
+      establishment_gap_median: 100,
+      establishment_gap_max: 100,
+    },
+  ],
+  warnings: [],
+  elapsed_seconds: 0.01,
+});
+
+// A one-island run where no island held its best long enough to count as a stall.
+export const makeEmptyAttractors = (): AttractorAnalysis => ({
+  ...makeAttractors(),
+  coverage: { included_islands: [0], excluded_islands: [], tail_warnings: [], unlocated_episodes: 0, complete: true },
+  summary: attractorSummary(null),
+  island_summaries: [attractorSummary(0)],
+  nodes: [],
+  node_usage: [],
+  episodes: [],
+  transitions: [],
+  edges: [],
 });

@@ -1,42 +1,3 @@
-/* The inspector beside the stage. contain: size keeps a long cluster card from stretching the stage's row. */
-.network-inspector {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  contain: size;
-  overflow-y: auto;
-  padding: 18px;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-}
-.network-inspector-section h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.network-best-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 12px;
-}
-.network-best {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  text-align: left;
-  transition:
-    background 0.15s,
-    opacity 0.2s;
-}
-button.network-best:hover {
-  background: var(--hover);
-}
 .network-best.network-best-run {
   margin-bottom: 4px;
   background: var(--surface-2);
@@ -47,69 +8,8 @@ button.network-best:hover {
 .network-best.network-best-hidden {
   opacity: 0.5;
 }
-.network-best.network-best-touring {
-  background: var(--surface-3);
-}
-.network-tour-controls {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-}
-.network-tour {
-  position: relative;
-  flex: 1;
-  overflow: hidden;
-}
-.network-tour > :not(.network-tour-progress) {
-  position: relative;
-}
-.network-tour-progress {
-  position: absolute;
-  inset: 0;
-  background: var(--surface-3);
-  transform-origin: left;
-  transition: transform 1.6s var(--ease);
-}
-.network-tour-label {
-  animation: network-tour-label 0.22s var(--ease);
-}
-@keyframes network-tour-label {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-}
-.network-tour.network-tour-on {
-  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
-}
-.network-tour-stop {
-  flex: none;
-  width: 32px;
-  padding: 0;
-  animation: network-tour-stop 0.24s var(--ease);
-}
-@keyframes network-tour-stop {
-  from {
-    width: 0;
-    margin-left: -6px;
-    opacity: 0;
-  }
-}
-.network-best-text {
-  flex: 1;
-  min-width: 0;
-}
-.network-best-text small {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
 .network-best-faded {
   opacity: 0.6;
-}
-.network-best b {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .network-best-mark {
   flex: none;
@@ -124,39 +24,9 @@ button.network-best:hover {
   background: var(--ink);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-.network-cluster {
-  animation: network-fade 0.3s var(--ease);
-}
-@keyframes network-fade {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-.network-cluster-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.network-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.network-badge-best {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ink);
-}
 .network-badge-best .network-best-mark {
   width: 8px;
   height: 8px;
-}
-.network-cluster .key-value-list {
-  margin-top: 16px;
 }
 .network-hash-row {
   display: flex;
@@ -165,26 +35,6 @@ button.network-best:hover {
   gap: 12px;
   margin-top: 9px;
   font-size: 13px;
-}
-.network-hash {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--ink-2);
-  transition: color 0.15s;
-}
-.network-hash span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 150px;
-}
-.network-hash:hover {
-  color: var(--ink);
-}
-.network-hash svg {
-  flex: none;
 }
 .network-cluster-migrations {
   display: flex;
@@ -215,6 +65,9 @@ button.network-best:hover {
   font-weight: 500;
   white-space: nowrap;
 }
+.network-cluster-link-name {
+  min-width: 0;
+}
 .network-cluster-link-direction {
   width: 34px;
   color: var(--muted);
@@ -223,25 +76,4 @@ button.network-best:hover {
 .network-fly {
   width: 100%;
   margin-top: 18px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .network-cluster,
-  .network-tour-label,
-  .network-tour-stop {
-    animation: none;
-  }
-  .network-tour-progress {
-    transition: none;
-  }
-}
-
-@media (max-width: 1100px) {
-  .network-inspector {
-    grid-row: 3;
-    grid-column: 1;
-    contain: none;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
 }

@@ -15,7 +15,7 @@ export async function renderWorkspace(tab: RunTab, { run = makeRun('run-1'), res
     [`GET /runs/${run.run_id}/result`]: () => ({ body: result }),
     'GET /presets': () => ({ body: PRESETS }),
   });
-  renderWithQuery(<RunWorkspace id={run.run_id} tab={tab} />);
+  renderWithQuery(<RunWorkspace id={run.run_id} tab={tab} location={null} />);
   // The run loads first, then its result.
   for (let i = 0; i < 3; i++) await act(async () => {});
   return fetchMock;

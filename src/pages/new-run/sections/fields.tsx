@@ -38,10 +38,12 @@ type InlineNumberProps = {
   onChange: (value: string) => void;
   onStep: (delta: number) => void;
   invalid?: boolean;
+  // The longest value a slider beside it sets, so dragging never resizes the field and reflows the sentence.
+  minLength?: number;
 };
 
 // A number typed straight into a sentence, on an underline that grows with it. Up and down arrows step it.
-export function InlineNumber({ label, value, onChange, onStep, invalid }: InlineNumberProps) {
+export function InlineNumber({ label, value, onChange, onStep, invalid, minLength = 2 }: InlineNumberProps) {
   return (
     <input
       className={`inline-number-input numeric${invalid ? ' new-run-input-invalid' : ''}`}
@@ -50,7 +52,7 @@ export function InlineNumber({ label, value, onChange, onStep, invalid }: Inline
       aria-invalid={invalid}
       value={value}
       spellCheck={false}
-      style={{ width: `calc(${Math.max(2, value.length)}ch + 10px)` }}
+      style={{ width: `calc(${Math.max(minLength, value.length)}ch + 10px)` }}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         const delta = arrowStep(event, false);
@@ -64,17 +66,4 @@ export function InlineNumber({ label, value, onChange, onStep, invalid }: Inline
 
 export function Switch({ on }: { on: boolean }) {
   return <span className={`new-run-switch${on ? ' new-run-switch-on' : ''}`} aria-hidden="true" />;
-}
-
-export function OnOffToggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <div className="on-off-toggle" data-on={value} role="radiogroup" aria-label={label}>
-      <i className="on-off-toggle-thumb" aria-hidden="true" />
-      {[false, true].map((on) => (
-        <button key={String(on)} type="button" role="radio" aria-checked={value === on} onClick={() => onChange(on)}>
-          {on ? 'On' : 'Off'}
-        </button>
-      ))}
-    </div>
-  );
 }

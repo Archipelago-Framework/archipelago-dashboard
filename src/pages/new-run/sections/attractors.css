@@ -1,0 +1,247 @@
+.attractor-setup {
+  --setup-accent: #ad98f8;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+
+.attractor-setup-setting {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.attractor-setup-setting:focus-within {
+  border-color: var(--border-strong);
+}
+
+.attractor-setup-setting h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.attractor-setup-sentence {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.attractor-setup-figure {
+  margin: 0;
+}
+
+.attractor-setup-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.attractor-setup-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.attractor-setup-figure strong {
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.attractor-setup-trace {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.attractor-setup-trace-lit {
+  stroke: var(--setup-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.attractor-setup-trace-lit[data-counts='true'] {
+  stroke-dashoffset: 0;
+}
+
+.attractor-setup-stall rect {
+  fill: color-mix(in srgb, var(--setup-accent) 9%, transparent);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: top;
+  scale: 1 0.2;
+}
+
+.attractor-setup-stall[data-counts='true'] rect {
+  opacity: 1;
+  scale: 1 1;
+}
+
+.attractor-setup-stall text,
+.attractor-setup-ruler text {
+  fill: var(--muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.attractor-setup-stall text {
+  text-anchor: middle;
+}
+
+.attractor-setup-stall[data-counts='true'] text {
+  fill: var(--setup-accent);
+}
+
+.attractor-setup-ruler text {
+  fill: var(--ink-2);
+  dominant-baseline: middle;
+  text-anchor: middle;
+}
+
+.attractor-setup-ruler-track {
+  stroke: var(--hover);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.attractor-setup-ruler-bar {
+  stroke: var(--setup-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.attractor-setup-ruler-tick {
+  stroke: var(--setup-accent);
+  stroke-width: 1.5;
+}
+
+.attractor-setup-ruler-handle {
+  fill: var(--ink);
+  stroke: #000;
+  stroke-width: 2;
+  outline: none;
+  cursor: ew-resize;
+}
+
+.attractor-setup-ruler-grip {
+  fill: transparent;
+  cursor: ew-resize;
+}
+
+.attractor-setup-ruler-handle:focus-visible {
+  stroke: var(--setup-accent);
+  stroke-width: 3;
+}
+
+.attractor-setup-location {
+  fill: transparent;
+  stroke: transparent;
+}
+
+.attractor-setup-location[data-shared='true'] {
+  fill: color-mix(in srgb, var(--setup-accent) 10%, transparent);
+  stroke: color-mix(in srgb, var(--setup-accent) 55%, transparent);
+}
+
+.attractor-setup-point {
+  fill: var(--ink-2);
+}
+
+.attractor-setup-point[data-shared='true'] {
+  fill: var(--setup-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .attractor-setup-trace-lit {
+    transition: stroke-dashoffset 420ms var(--ease);
+  }
+
+  .attractor-setup-stall rect {
+    transition:
+      opacity 320ms var(--ease),
+      scale 420ms var(--spring, var(--ease));
+  }
+
+  .attractor-setup-stall text,
+  .attractor-setup-point {
+    transition: fill 240ms var(--ease);
+  }
+
+  .attractor-setup-ruler-bar {
+    transition: x2 120ms var(--ease);
+  }
+
+  .attractor-setup-ruler text {
+    transition: x 120ms var(--ease);
+  }
+
+  .attractor-setup-ruler-handle {
+    transition:
+      cx 120ms var(--ease),
+      r 150ms var(--ease);
+  }
+
+  .attractor-setup-ruler-handle:hover {
+    r: 7.5px;
+  }
+
+  .attractor-setup-location {
+    transition:
+      x 320ms var(--ease),
+      y 320ms var(--ease),
+      width 320ms var(--ease),
+      height 320ms var(--ease),
+      fill 240ms var(--ease),
+      stroke 240ms var(--ease);
+  }
+
+  .attractor-setup-figure strong {
+    animation: attractor-setup-count 320ms var(--spring, var(--ease));
+  }
+}
+
+@media (pointer: coarse) {
+  .attractor-setup-ruler-grip {
+    r: 22px;
+  }
+
+  .attractor-setup-ruler-handle {
+    r: 8px;
+  }
+}
+
+.attractor-setup-figure {
+  container-type: inline-size;
+}
+
+@media (max-width: 1279px) {
+  @container (max-width: 360px) {
+    .attractor-setup-stall text,
+    .attractor-setup-ruler text {
+      font-size: 11px;
+    }
+  }
+}
+
+@keyframes attractor-setup-count {
+  from {
+    opacity: 0.4;
+    translate: 0 3px;
+  }
+}

@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
 import Segmented from '@/components/Segmented.tsx';
-import { clusterHref, rerunHref, runHref } from '@/route.ts';
+import { locationHref, rerunHref, runHref } from '@/route.ts';
 import type { IslandLon, LonAlignment, LonAnalysis, LonComparison, LonNetwork, OperatorLon, Run, RunResult, TrajectoryLon } from '@/types.ts';
 
 import { EmptyState, NoResult, type ResultQuery } from '../shared.tsx';
@@ -27,7 +27,7 @@ function Counts({ evidence, runId }: { evidence: LonAnalysis; runId: string }) {
         best_fitness !== null && best_cluster !== null ? (
           <Link
             className="lon-cluster-link"
-            href={clusterHref(runId, best_cluster)}
+            href={locationHref(runId, 'network', best_cluster)}
             title={`View in Network · cluster ${best_cluster}`}
             aria-label={`${bestScore} · View in Network, cluster ${best_cluster}`}
           >

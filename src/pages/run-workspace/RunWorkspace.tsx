@@ -1,4 +1,4 @@
-import { Activity, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { isNotFound } from '@/api/client.ts';
 import { useRun, useRunResult } from '@/api/queries.ts';
@@ -9,16 +9,19 @@ import type { Run } from '@/types.ts';
 
 import AttributionTab from './attribution/AttributionTab.tsx';
 import AttractorsTab from './attractors/AttractorsTab.tsx';
+import { DEFAULT_SETTINGS as DEFAULT_ATTRACTOR_SETTINGS } from './attractors/plot.ts';
+import type { AttractorCamera } from './attractors/useAttractorCamera.ts';
 import ConvergenceTab from './convergence/ConvergenceTab.tsx';
 import DetailsTab from './details/DetailsTab.tsx';
 import DivergenceTab from './divergence/DivergenceTab.tsx';
 import Header from './Header.tsx';
+import LineageTab from './lineage/LineageTab.tsx';
 import LonTab from './lon/LonTab.tsx';
 import MigrationTab from './migration/MigrationTab.tsx';
 import type { Camera } from './network/camera.ts';
 import NetworkTab from './network/NetworkTab.tsx';
 import OverviewTab from './overview/OverviewTab.tsx';
-import { DEFAULT_SETTINGS } from './network/settings.ts';
+import { DEFAULT_SETTINGS as DEFAULT_NETWORK_SETTINGS } from './network/settings.ts';
 import RunNotFound from './RunNotFound.tsx';
 
 import './workspace.css';
@@ -30,12 +33,24 @@ const FAILED_IN: Record<NonNullable<Run['error']>['phase'], string> = {
   internal: 'The run failed inside the backend',
 };
 
-export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
+export default function RunWorkspace({ id, tab, location }: { id: string; tab: RunTab; location: string | null }) {
   const run = useRun(id);
   const result = useRunResult(id, run.data?.status === 'done');
   const [showStagnationMarkers, setShowStagnationMarkers] = useState(false);
-  const [networkSettings, setNetworkSettings] = useState(DEFAULT_SETTINGS);
+  const [networkSettings, setNetworkSettings] = useState(DEFAULT_NETWORK_SETTINGS);
   const networkCameraRef = useRef<Camera | null>(null);
+  const [attractorSettings, setAttractorSettings] = useState(DEFAULT_ATTRACTOR_SETTINGS);
+  const [attractorCamera, setAttractorCamera] = useState<AttractorCamera | null>(null);
+  // A link to an attractor location opens it in a fresh view, so filters and zoom kept from earlier cannot hide it.
+  const attractorLink = tab === 'attractors' ? location : null;
+  const [seenAttractorLink, setSeenAttractorLink] = useState(attractorLink);
+  if (attractorLink !== seenAttractorLink) {
+    setSeenAttractorLink(attractorLink);
+    if (attractorLink) {
+      setAttractorSettings(DEFAULT_ATTRACTOR_SETTINGS);
+      setAttractorCamera(null);
+    }
+  }
 
   if (!run.data)
     return (
@@ -49,9 +64,6 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
     );
 
   const data = run.data;
-  const attractors = result.data?.explainability.attractors;
-  const showAttractors = tab === 'attractors';
-  const requestedLocation = showAttractors ? new URLSearchParams(window.location.search).get('location') : null;
   return (
     <>
       <Header run={data} tab={tab} />
@@ -65,7 +77,27 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
         )}
         {tab === 'overview' && <OverviewTab run={data} result={result} />}
         {tab === 'network' && (
-          <NetworkTab run={data} result={result} settings={networkSettings} onSettingsChange={setNetworkSettings} cameraRef={networkCameraRef} />
+          <NetworkTab
+            run={data}
+            result={result}
+            location={location}
+            settings={networkSettings}
+            onSettingsChange={setNetworkSettings}
+            cameraRef={networkCameraRef}
+          />
+        )}
+        {/* Keyed by location, so a link to another location opens it afresh. */}
+        {tab === 'attractors' && (
+          <AttractorsTab
+            key={location}
+            run={data}
+            result={result}
+            location={location}
+            settings={attractorSettings}
+            onSettingsChange={setAttractorSettings}
+            savedCamera={attractorCamera}
+            onSaveCamera={setAttractorCamera}
+          />
         )}
         {tab === 'convergence' && (
           <ConvergenceTab
@@ -79,12 +111,8 @@ export default function RunWorkspace({ id, tab }: { id: string; tab: RunTab }) {
         {tab === 'migration' && <MigrationTab run={data} result={result} />}
         {tab === 'divergence' && <DivergenceTab run={data} result={result} />}
         {tab === 'attribution' && <AttributionTab run={data} result={result} />}
+        {tab === 'lineage' && <LineageTab run={data} result={result} />}
         {tab === 'details' && <DetailsTab run={data} result={result} />}
-        {(showAttractors || (attractors?.status === 'ready' && attractors.nodes.length > 0)) && (
-          <Activity mode={showAttractors ? 'visible' : 'hidden'}>
-            <AttractorsTab run={data} result={result} requestedLocation={requestedLocation} />
-          </Activity>
-        )}
       </div>
     </>
   );

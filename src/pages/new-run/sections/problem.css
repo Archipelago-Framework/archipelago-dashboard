@@ -56,6 +56,46 @@
   overflow: visible;
 }
 
+@media (max-width: 640px) {
+  .presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .preset-option {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 8px 8px 11px;
+  }
+  .preset-option .preset-glyph {
+    width: 100%;
+    height: 58px;
+    border-radius: 8px;
+  }
+  .preset-option .preset-glyph svg {
+    width: 80%;
+    max-width: 96px;
+  }
+  .preset-description {
+    padding-inline: 4px;
+  }
+  .preset-option:hover {
+    transform: none;
+  }
+}
+
+@media (640px < width <= 960px) {
+  .presets {
+    grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  }
+  .preset-option .preset-glyph {
+    width: 76px;
+  }
+  .preset-option .preset-glyph svg {
+    width: 66px;
+  }
+}
+
 .preset-option:hover .preset-glyph,
 .preset-option.preset-option-on .preset-glyph {
   color: var(--ink);

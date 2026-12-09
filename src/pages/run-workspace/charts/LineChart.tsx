@@ -1,6 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
+import Icon from '@/components/Icon.tsx';
+import { usePhoneLayout } from '@/responsive.ts';
 import { maxOf, minOf } from '@/math.ts';
+import { ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 
 import './chart.css';
 
@@ -11,6 +14,7 @@ type Props = {
   series: Series[];
   // Without a height the chart fills its container, which then needs a height from its own layout.
   height?: number;
+  scrollMinWidth?: number;
   log: boolean;
   xTitle: string;
   yTitle?: string;
@@ -49,7 +53,10 @@ export function useSize() {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }));
+    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    // Measured before the first paint, so nothing is drawn at a guessed size and then refitted.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -63,7 +70,7 @@ export function niceTicks(lo: number, hi: number, count: number): number[] {
   const power = 10 ** Math.floor(Math.log10(span / count));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => span / s <= count) ?? power * 10;
   const ticks: number[] = [];
-  for (let value = Math.ceil(lo / step) * step; value <= hi + step * 1e-9; value += step) ticks.push(Number(value.toPrecision(12)));
+  for (let k = Math.ceil(lo / step); k * step <= hi + step * 1e-9; k++) ticks.push(Number((k * step).toPrecision(12)));
   return ticks;
 }
 
@@ -104,6 +111,7 @@ export default function LineChart({
   label,
   series,
   height: fixedHeight,
+  scrollMinWidth,
   log,
   xTitle,
   yTitle,
@@ -120,14 +128,28 @@ export default function LineChart({
   shades = [],
   rings = [],
 }: Props) {
+  const phone = usePhoneLayout();
   const [ref, size] = useSize();
-  const width = size.width;
+  const minWidth = fixedHeight ? (scrollMinWidth ?? 0) : 0;
+  const width = size.width > 0 ? Math.max(size.width, minWidth) : 0;
+  const scrolls = width > size.width;
+  const inlineReadout = phone || scrolls;
+  const compact = width > 0 && width < 420;
   // Room for the shades' pills above the plot and their spans below the axis, added to a fixed height.
   const shadeTop = shades.length ? 26 : 0;
   const shadeBottom = shades.length * 18;
   const height = fixedHeight ? fixedHeight + shadeTop + shadeBottom : size.height;
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [pointerY, setPointerY] = useState(0);
+  const inspecting = hoverX !== null;
+  useEffect(() => {
+    if (!inspecting) return;
+    const dismiss = (event: globalThis.PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setHoverX(null);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [inspecting, ref]);
 
   // On a log axis every value is plotted as its log10; the caller only offers log when all values are positive.
   const toY = (value: number | null) => (value === null ? null : log ? Math.log10(value) : value);
@@ -163,7 +185,7 @@ export default function LineChart({
         previous.x = (previous.xs[0]! + x) / 2;
       } else pills.push({ x, xs: [x], label: shade.label, width: pillWidth(shade.label) });
     }
-    for (const pill of pills) pill.x = Math.min(Math.max(pill.x, MARGIN.left + pill.width / 2), plotRight - pill.width / 2);
+    for (const pill of pills) pill.x = Math.min(Math.max(pill.x, 2 + pill.width / 2), width - 2 - pill.width / 2);
 
     return {
       x0,
@@ -229,190 +251,240 @@ export default function LineChart({
           })
           .sort((a, b) => (a.y === null ? 1 : b.y === null ? -1 : better === 'lower' ? a.y - b.y : b.y - a.y));
 
-  return (
-    <div ref={ref} className={`chart${fixedHeight ? '' : ' chart-fill'}`} style={fixedHeight ? { height } : undefined}>
-      {scales && (
-        <svg width={width} height={height} role="img" aria-label={label}>
-          <g className="chart-grid">
-            {scales.yTicks.map((tick) => (
-              <g key={tick}>
-                <line x1={MARGIN.left} x2={width - MARGIN.right} y1={scales.sy(tick)} y2={scales.sy(tick)} />
-                <text x={MARGIN.left - 10} y={scales.sy(tick)} textAnchor="end" dominantBaseline="middle">
-                  {tickFormat.format(log ? 10 ** tick : tick)}
+  const tip = scales && hoverX !== null && (
+    <div
+      className={inlineReadout ? 'chart-readout' : 'hover-tip'}
+      style={
+        inlineReadout
+          ? undefined
+          : {
+              top: Math.max(scales.plotTop, Math.min(pointerY, scales.plotBottom - 40)),
+              ...(compact
+                ? { [scales.sx(hoverX) > width / 2 ? 'left' : 'right']: 0, maxWidth: width }
+                : scales.sx(hoverX) > width * 0.6
+                  ? { right: width - scales.sx(hoverX) + 14 }
+                  : { left: scales.sx(hoverX) + 14 }),
+            }
+      }
+    >
+      {inlineReadout && (
+        <button className="chart-readout-close" aria-label="Close chart values" onClick={() => setHoverX(null)}>
+          <Icon name="x" size={15} />
+        </button>
+      )}
+      <div className="hover-tip-title">{hoverTitle(hoverX)}</div>
+      {hovered.map((row) => (
+        <div key={row.series.key} className="hover-tip-row">
+          <i className="swatch" style={{ background: row.series.color }} />
+          {row.series.label}
+          <b>{formatY(row.y)}</b>
+        </div>
+      ))}
+    </div>
+  );
+  const plot = scales && (
+    <svg width={width} height={height} role="img" aria-label={label}>
+      <g className="chart-grid">
+        {scales.yTicks.map((tick) => (
+          <g key={tick}>
+            <line x1={MARGIN.left} x2={width - MARGIN.right} y1={scales.sy(tick)} y2={scales.sy(tick)} />
+            <text x={MARGIN.left - 10} y={scales.sy(tick)} textAnchor="end" dominantBaseline="middle">
+              {tickFormat.format(log ? 10 ** tick : tick)}
+            </text>
+          </g>
+        ))}
+        {scales.xTicks.map((tick) => (
+          <text key={tick} x={scales.sx(tick)} y={scales.plotBottom + 18} textAnchor="middle">
+            {tickFormat.format(tick)}
+          </text>
+        ))}
+        <line className="chart-baseline" x1={MARGIN.left} x2={width - MARGIN.right} y1={scales.plotBottom} y2={scales.plotBottom} />
+        <text x={width - MARGIN.right} y={height - 2} textAnchor="end">
+          {xTitle}
+        </text>
+        {yTitle && (
+          <text transform={`translate(12,${(scales.plotTop + scales.plotBottom) / 2}) rotate(-90)`} textAnchor="middle">
+            {yTitle}
+          </text>
+        )}
+      </g>
+      <g className="chart-guides">
+        {guides
+          .filter((guide) => guide.x >= scales.x0 && guide.x <= scales.x1)
+          .map((guide) => {
+            const x = scales.sx(guide.x);
+            const marks = guide.mark === 'both' ? ['up', 'down'] : [guide.mark];
+            return (
+              <g key={guide.x}>
+                <line x1={x} x2={x} y1={scales.plotTop} y2={scales.plotBottom} />
+                {marks.map((mark, index) => {
+                  const top = scales.plotTop + index * 9;
+                  return (
+                    <path
+                      key={mark}
+                      d={
+                        mark === 'down'
+                          ? `M${x - 4.5},${top} L${x + 4.5},${top} L${x},${top + 7}Z`
+                          : `M${x - 4.5},${top + 7} L${x + 4.5},${top + 7} L${x},${top}Z`
+                      }
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+      </g>
+      {shades.length > 0 && (
+        <g key={`shades-${replayKey}`} className="chart-shades">
+          {shades.map((shade) => {
+            const x = scales.sx(shade.x);
+            return (
+              <g key={shade.label}>
+                <rect x={x} y={scales.plotTop} width={scales.plotRight - x} height={scales.plotHeight} />
+                <line x1={x} x2={x} y1={scales.plotTop} y2={scales.plotBottom} />
+              </g>
+            );
+          })}
+          {scales.pills.map((pill) => {
+            const bottom = MARGIN.top + 18;
+            // The stem drops onto the line, or onto the bracket of a merged pill, even when the pill had to move inward.
+            const stem = Math.min(Math.max(pill.x, pill.xs[0]!), pill.xs.at(-1)!);
+            return (
+              <g key={pill.label} className="chart-pill">
+                {/* A merged pill joins its shades' lines with a bracket under it. */}
+                <path
+                  d={`M${stem},${bottom}V${scales.plotTop - 3}${pill.xs.length > 1 ? `M${pill.xs[0]},${scales.plotTop}V${scales.plotTop - 3}H${pill.xs.at(-1)}V${scales.plotTop}` : ''}`}
+                />
+                <rect x={pill.x - pill.width / 2} y={MARGIN.top} width={pill.width} height={18} rx={9} />
+                <text x={pill.x} y={MARGIN.top + 9} textAnchor="middle" dominantBaseline="central">
+                  {pill.label}
                 </text>
               </g>
-            ))}
-            {scales.xTicks.map((tick) => (
-              <text key={tick} x={scales.sx(tick)} y={scales.plotBottom + 18} textAnchor="middle">
-                {tickFormat.format(tick)}
+            );
+          })}
+          {[...shades]
+            .sort((a, b) => a.x - b.x)
+            .map((shade, row) => {
+              const start = scales.sx(shade.x);
+              const end = scales.plotRight;
+              const y = scales.plotBottom + 36 + row * 18;
+              const textWidth = shade.note.length * 6.2;
+              // The note sits inside its span when it fits, the span's line broken around it; otherwise just left of it.
+              const inside = textWidth + 24 <= end - start;
+              const middle = (start + end) / 2;
+              const line = inside
+                ? `M${start},${y}H${middle - textWidth / 2 - 6}M${middle + textWidth / 2 + 6},${y}H${end}`
+                : `M${start},${y}H${end}`;
+              return (
+                <g key={shade.label} className="chart-span">
+                  <path d={`${line}M${start},${y - 3}v6M${end},${y - 3}v6`} />
+                  <text x={inside ? middle : start - 8} y={y} textAnchor={inside ? 'middle' : 'end'} dominantBaseline="central">
+                    {shade.note}
+                  </text>
+                </g>
+              );
+            })}
+        </g>
+      )}
+      <g key={replayKey}>
+        {paths.map((path) => (
+          <path
+            key={path.key}
+            className="chart-line"
+            pathLength={1}
+            d={path.d}
+            style={{ stroke: path.color }}
+            strokeWidth={highlight === path.key ? 2.5 : 1.75}
+            opacity={highlight === null || highlight === path.key ? 1 : 0.15}
+          />
+        ))}
+      </g>
+      <g key={`end-crosses-${replayKey}`} aria-hidden="true">
+        {paths.map(
+          (path) =>
+            path.endCross && (
+              <g key={path.key} className="chart-end-cross-reveal">
+                <g
+                  className="chart-end-cross"
+                  data-visible={showEndCrosses}
+                  style={{ color: path.color }}
+                  transform={path.endCross}
+                  opacity={highlight === null || highlight === path.key ? 1 : 0.15}
+                >
+                  <g className="chart-end-cross-strokes">
+                    <path className="chart-end-cross-outline" d={END_STAGNATION_CROSS} pathLength={1} />
+                    <path d={END_STAGNATION_CROSS} pathLength={1} />
+                  </g>
+                </g>
+              </g>
+            )
+        )}
+      </g>
+      {rings.map(
+        (ring) =>
+          toY(ring.y) !== null && (
+            <circle key={`${replayKey}-${ring.x}`} className="chart-ring" cx={scales.sx(ring.x)} cy={scales.sy(toY(ring.y)!)} r={4.5} />
+          )
+      )}
+      {marker && toY(marker.y) !== null && <circle className="chart-marker" cx={scales.sx(marker.x)} cy={scales.sy(toY(marker.y)!)} r={5} />}
+      {crossX !== null && (
+        <g className="chart-hover">
+          <line x1={scales.sx(crossX)} x2={scales.sx(crossX)} y1={scales.plotTop} y2={scales.plotBottom} />
+          {hovered.map(
+            (row) => row.y !== null && <circle key={row.series.key} cx={scales.sx(row.x)} cy={scales.sy(toY(row.y)!)} r={4} fill={row.series.color} />
+          )}
+        </g>
+      )}
+      <rect
+        x={MARGIN.left}
+        y={scales.plotTop}
+        width={scales.plotWidth}
+        height={scales.plotHeight}
+        fill="transparent"
+        onPointerMove={onMove}
+        onPointerUp={(event) => {
+          if (event.pointerType === 'touch') onMove(event);
+        }}
+        onPointerLeave={(event) => {
+          if (!inlineReadout && event.pointerType !== 'touch') setHoverX(null);
+        }}
+        onPointerCancel={() => setHoverX(null)}
+      />
+    </svg>
+  );
+  return (
+    <>
+      <div
+        ref={ref}
+        className={`chart${fixedHeight ? '' : ' chart-fill'}`}
+        style={fixedHeight ? { minHeight: height } : undefined}
+        onScrollCapture={scrolls ? () => setHoverX(null) : undefined}
+      >
+        {minWidth > 0 ? (
+          <ScrollRegion label={label} startAtEnd>
+            {plot}
+          </ScrollRegion>
+        ) : (
+          plot
+        )}
+        {scrolls && scales && (
+          <svg className="chart-pinned-axis" width={MARGIN.left} height={height} aria-hidden="true">
+            {scales.yTicks.map((tick) => (
+              <text key={tick} x={MARGIN.left - 10} y={scales.sy(tick)} textAnchor="end" dominantBaseline="middle">
+                {tickFormat.format(log ? 10 ** tick : tick)}
               </text>
             ))}
-            <line className="chart-baseline" x1={MARGIN.left} x2={width - MARGIN.right} y1={scales.plotBottom} y2={scales.plotBottom} />
-            <text x={width - MARGIN.right} y={height - 2} textAnchor="end">
-              {xTitle}
-            </text>
             {yTitle && (
               <text transform={`translate(12,${(scales.plotTop + scales.plotBottom) / 2}) rotate(-90)`} textAnchor="middle">
                 {yTitle}
               </text>
             )}
-          </g>
-          <g className="chart-guides">
-            {guides
-              .filter((guide) => guide.x >= scales.x0 && guide.x <= scales.x1)
-              .map((guide) => {
-                const x = scales.sx(guide.x);
-                const marks = guide.mark === 'both' ? ['up', 'down'] : [guide.mark];
-                return (
-                  <g key={guide.x}>
-                    <line x1={x} x2={x} y1={scales.plotTop} y2={scales.plotBottom} />
-                    {marks.map((mark, index) => {
-                      const top = scales.plotTop + index * 9;
-                      return (
-                        <path
-                          key={mark}
-                          d={
-                            mark === 'down'
-                              ? `M${x - 4.5},${top} L${x + 4.5},${top} L${x},${top + 7}Z`
-                              : `M${x - 4.5},${top + 7} L${x + 4.5},${top + 7} L${x},${top}Z`
-                          }
-                        />
-                      );
-                    })}
-                  </g>
-                );
-              })}
-          </g>
-          {shades.length > 0 && (
-            <g key={`shades-${replayKey}`} className="chart-shades">
-              {shades.map((shade) => {
-                const x = scales.sx(shade.x);
-                return (
-                  <g key={shade.label}>
-                    <rect x={x} y={scales.plotTop} width={scales.plotRight - x} height={scales.plotHeight} />
-                    <line x1={x} x2={x} y1={scales.plotTop} y2={scales.plotBottom} />
-                  </g>
-                );
-              })}
-              {scales.pills.map((pill) => {
-                const bottom = MARGIN.top + 18;
-                return (
-                  <g key={pill.label} className="chart-pill">
-                    {/* A merged pill joins its shades' lines with a bracket under it. */}
-                    <path
-                      d={`M${pill.x},${bottom}V${scales.plotTop - 3}${pill.xs.length > 1 ? `M${pill.xs[0]},${scales.plotTop}V${scales.plotTop - 3}H${pill.xs.at(-1)}V${scales.plotTop}` : ''}`}
-                    />
-                    <rect x={pill.x - pill.width / 2} y={MARGIN.top} width={pill.width} height={18} rx={9} />
-                    <text x={pill.x} y={MARGIN.top + 9} textAnchor="middle" dominantBaseline="central">
-                      {pill.label}
-                    </text>
-                  </g>
-                );
-              })}
-              {[...shades]
-                .sort((a, b) => a.x - b.x)
-                .map((shade, row) => {
-                  const start = scales.sx(shade.x);
-                  const end = scales.plotRight;
-                  const y = scales.plotBottom + 36 + row * 18;
-                  const textWidth = shade.note.length * 6.2;
-                  // The note sits inside its span when it fits, the span's line broken around it; otherwise just left of it.
-                  const inside = textWidth + 24 <= end - start;
-                  const middle = (start + end) / 2;
-                  const line = inside
-                    ? `M${start},${y}H${middle - textWidth / 2 - 6}M${middle + textWidth / 2 + 6},${y}H${end}`
-                    : `M${start},${y}H${end}`;
-                  return (
-                    <g key={shade.label} className="chart-span">
-                      <path d={`${line}M${start},${y - 3}v6M${end},${y - 3}v6`} />
-                      <text x={inside ? middle : start - 8} y={y} textAnchor={inside ? 'middle' : 'end'} dominantBaseline="central">
-                        {shade.note}
-                      </text>
-                    </g>
-                  );
-                })}
-            </g>
-          )}
-          <g key={replayKey}>
-            {paths.map((path) => (
-              <path
-                key={path.key}
-                className="chart-line"
-                pathLength={1}
-                d={path.d}
-                style={{ stroke: path.color }}
-                strokeWidth={highlight === path.key ? 2.5 : 1.75}
-                opacity={highlight === null || highlight === path.key ? 1 : 0.15}
-              />
-            ))}
-          </g>
-          <g key={`end-crosses-${replayKey}`} aria-hidden="true">
-            {paths.map(
-              (path) =>
-                path.endCross && (
-                  <g key={path.key} className="chart-end-cross-reveal">
-                    <g
-                      className="chart-end-cross"
-                      data-visible={showEndCrosses}
-                      style={{ color: path.color }}
-                      transform={path.endCross}
-                      opacity={highlight === null || highlight === path.key ? 1 : 0.15}
-                    >
-                      <g className="chart-end-cross-strokes">
-                        <path className="chart-end-cross-outline" d={END_STAGNATION_CROSS} pathLength={1} />
-                        <path d={END_STAGNATION_CROSS} pathLength={1} />
-                      </g>
-                    </g>
-                  </g>
-                )
-            )}
-          </g>
-          {rings.map(
-            (ring) =>
-              toY(ring.y) !== null && (
-                <circle key={`${replayKey}-${ring.x}`} className="chart-ring" cx={scales.sx(ring.x)} cy={scales.sy(toY(ring.y)!)} r={4.5} />
-              )
-          )}
-          {marker && toY(marker.y) !== null && <circle className="chart-marker" cx={scales.sx(marker.x)} cy={scales.sy(toY(marker.y)!)} r={5} />}
-          {crossX !== null && (
-            <g className="chart-hover">
-              <line x1={scales.sx(crossX)} x2={scales.sx(crossX)} y1={scales.plotTop} y2={scales.plotBottom} />
-              {hovered.map(
-                (row) =>
-                  row.y !== null && <circle key={row.series.key} cx={scales.sx(row.x)} cy={scales.sy(toY(row.y)!)} r={4} fill={row.series.color} />
-              )}
-            </g>
-          )}
-          <rect
-            x={MARGIN.left}
-            y={scales.plotTop}
-            width={scales.plotWidth}
-            height={scales.plotHeight}
-            fill="transparent"
-            onPointerMove={onMove}
-            onPointerLeave={() => setHoverX(null)}
-          />
-        </svg>
-      )}
-      {scales && hoverX !== null && (
-        <div
-          className="hover-tip"
-          style={{
-            top: Math.max(scales.plotTop, Math.min(pointerY, scales.plotBottom - 40)),
-            ...(scales.sx(hoverX) > width * 0.6 ? { right: width - scales.sx(hoverX) + 14 } : { left: scales.sx(hoverX) + 14 }),
-          }}
-        >
-          <div className="hover-tip-title">{hoverTitle(hoverX)}</div>
-          {hovered.map((row) => (
-            <div key={row.series.key} className="hover-tip-row">
-              <i className="swatch" style={{ background: row.series.color }} />
-              {row.series.label}
-              <b>{formatY(row.y)}</b>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+          </svg>
+        )}
+        {!inlineReadout && tip}
+      </div>
+      {inlineReadout && tip}
+    </>
   );
 }
 

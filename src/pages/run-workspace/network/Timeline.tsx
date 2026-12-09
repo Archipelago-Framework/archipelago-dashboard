@@ -4,14 +4,12 @@ import type { LiveGraphState } from '@/api/events.ts';
 import { useNow } from '@/clock.ts';
 import { numberFormat } from '@/format.ts';
 import { vars } from '@/style.ts';
+import { MorphIcon, PAUSE, PLAY } from '@/pages/run-workspace/viewer/tour.tsx';
 
-import MorphIcon, { PAUSE, PLAY } from './MorphIcon.tsx';
 import type { Scene } from './scene.ts';
 
 import './timeline.css';
 
-// A full replay takes 20 seconds at 1×.
-const REPLAY_SECONDS = 20;
 const SPEEDS = [0.5, 1, 2, 4];
 
 // What the replay has reached so far; all of it once the replay is at the end or the run is live.
@@ -80,7 +78,8 @@ export default function Timeline({
   const now = useNow(Boolean(live));
 
   const advance = useEffectEvent((seconds: number) => {
-    const next = Math.min(1, progress + (seconds / REPLAY_SECONDS) * speed);
+    // A full replay takes 20 seconds at 1×.
+    const next = Math.min(1, progress + (seconds / 20) * speed);
     onProgress(next);
     if (next >= 1) setPlaying(false);
     return next < 1;

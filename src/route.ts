@@ -1,7 +1,18 @@
 import { useSyncExternalStore } from 'react';
 
 // A run page's tabs in display order; the first is where a run opens.
-export const RUN_TABS = ['overview', 'network', 'attractors', 'lon', 'migration', 'convergence', 'divergence', 'attribution', 'details'] as const;
+export const RUN_TABS = [
+  'overview',
+  'network',
+  'attractors',
+  'lon',
+  'migration',
+  'convergence',
+  'divergence',
+  'attribution',
+  'lineage',
+  'details',
+] as const;
 
 export type RunTab = (typeof RUN_TABS)[number];
 
@@ -14,16 +25,19 @@ export const RUN_TAB_LABELS: Record<RunTab, string> = {
   convergence: 'Convergence',
   divergence: 'Divergence',
   attribution: 'Attribution',
+  lineage: 'Lineage',
   details: 'Details',
 };
 
-export type Route = { name: 'runs' } | { name: 'new'; sourceId?: string } | { name: 'run'; id: string; tab: RunTab } | { name: 'not-found' };
+export type Route =
+  { name: 'runs' } | { name: 'new'; sourceId?: string } | { name: 'run'; id: string; tab: RunTab; location: string | null } | { name: 'not-found' };
 
 export const runsHref = '/runs';
 export const newRunHref = '/runs/new';
 export const rerunHref = (id: string) => `${newRunHref}?${new URLSearchParams({ from: id })}`;
 export const runHref = (id: string, tab?: RunTab) => `/runs/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
-export const clusterHref = (id: string, cluster: number) => `${runHref(id, 'network')}?cluster=${cluster}`;
+export const locationHref = (id: string, tab: 'network' | 'attractors', location: string | number) =>
+  `${runHref(id, tab)}?${new URLSearchParams({ location: String(location) })}`;
 
 const isRunTab = (value: string | undefined): value is RunTab => RUN_TABS.includes(value as RunTab);
 
@@ -35,7 +49,11 @@ function parseRoute({ pathname, searchParams }: URL): Route {
     const sourceId = searchParams.get('from');
     return sourceId ? { name: 'new', sourceId } : { name: 'new' };
   }
-  if (second) return { name: 'run', id: decodeURIComponent(second), tab: isRunTab(third) ? third : RUN_TABS[0] };
+  if (second) {
+    const tab = isRunTab(third) ? third : RUN_TABS[0];
+    const linkable = tab === 'network' || tab === 'attractors';
+    return { name: 'run', id: decodeURIComponent(second), tab, location: linkable ? searchParams.get('location') : null };
+  }
   return { name: 'runs' };
 }
 

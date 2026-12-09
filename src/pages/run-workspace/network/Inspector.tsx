@@ -1,34 +1,15 @@
-import { useEffect, useState } from 'react';
-
 import Icon from '@/components/Icon.tsx';
 import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { CopyHash } from '@/pages/run-workspace/viewer/controls.tsx';
+import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
 import type { Graph } from '@/types.ts';
 
 import type { TourState } from './renderer.ts';
 import type { Scene } from './scene.ts';
-import TourControls from './TourControls.tsx';
 
+import '@/pages/run-workspace/viewer/inspector.css';
 import './inspector.css';
-
-function CopyHash({ hash }: { hash: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button
-      className="network-hash monospace"
-      title="Copy genome hash"
-      onClick={() => navigator.clipboard?.writeText(hash).then(() => setCopied(true))}
-    >
-      <span>{hash}</span>
-      <Icon name={copied ? 'check' : 'copy'} size={13} />
-    </button>
-  );
-}
 
 function BestList({
   scene,
@@ -211,8 +192,9 @@ function ClusterDetails({
             <button key={k} className="network-cluster-link" onClick={() => onPick(other)}>
               <span className="network-cluster-link-direction">{out ? 'To' : 'From'}</span>
               <IslandSwatch island={nodes.island[other]!} />
-              Cluster #{nodes.id[other]}
-              <span className="muted">· island {nodes.island[other]}</span>
+              <span className="network-cluster-link-name">
+                <span className="nowrap">Cluster #{nodes.id[other]}</span> <span className="muted nowrap">· island {nodes.island[other]}</span>
+              </span>
               <b>
                 {count} {count === 1 ? 'migrant' : 'migrants'}
               </b>
@@ -252,7 +234,7 @@ export default function Inspector({
   onClose: () => void;
 }) {
   return (
-    <aside className="network-inspector">
+    <aside className="network-inspector slim-scrollbar">
       {selected >= 0 ? (
         <ClusterDetails scene={scene} graph={graph} node={selected} onPick={onPick} onFly={() => onFly(selected)} onClose={onClose} />
       ) : (

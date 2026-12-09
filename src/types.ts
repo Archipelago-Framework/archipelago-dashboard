@@ -13,7 +13,6 @@ export type RunSettings = {
 };
 
 export type AttractorSettings = {
-  enabled: boolean;
   min_stall_evaluations: number;
   coordinate_epsilon: number;
 };
@@ -47,7 +46,7 @@ export type Clustering = {
   denstream_beta: number;
   lsh_hashes: number;
   seed: number;
-  attractors?: AttractorSettings;
+  attractors: AttractorSettings;
   tsp_reference?: TSPReferenceSettings;
   reference_sampling?: ReferenceSamplingSettings;
 };
@@ -121,6 +120,8 @@ export type ShapleyGame = {
 
 export type ShapleyAttribution = {
   status: 'ready';
+  // Gains in orders of magnitude (log) or in fitness
+  scale: 'log' | 'linear';
   // Best fitness among the founders, the observed best, and the best whose whole ancestry was logged.
   baseline_fitness: number;
   observed_best_fitness: number;
@@ -132,6 +133,44 @@ export type ShapleyAttribution = {
 };
 
 type ExplainabilityAnalysisUnavailable = { status: 'unavailable'; detail: string };
+
+export type LineageFlow = { step: number; source: number; destination: number; founder: number; share: number };
+
+export type LineageMoment = 'founder' | 'migration' | 'improvement' | 'best';
+
+export type LineageStep = {
+  individual_id: string;
+  island_id: number;
+  generation: number;
+  fitness: number;
+  operator: string | null;
+  share: number;
+  others: { island_id: number; share: number }[];
+  moments: LineageMoment[];
+};
+
+// Where an island best's inheritance came from, splitting each child between its parents by pedigree.
+export type BestLineage = {
+  status: 'ready';
+  island_id: number;
+  // Evaluations in the best's ancestry, the best included.
+  ancestry_size: number;
+  // Largest share first; the shares sum to one.
+  founders: { island_id: number; share: number }[];
+  // The generations the flows are sampled at, from 0 to the best's generation.
+  columns: number[];
+  flows: LineageFlow[];
+  // Migrants in the best's ancestry.
+  migration_count: number;
+  // Foreign shares of the other individuals the best's island evaluated in the best's generation, ascending.
+  cohort_foreign_shares: number[];
+  // Their exact average, taken before the shares are thinned; null when the best had no generation-mates.
+  cohort_mean: number | null;
+  // From a founder to the best, each step the parent that carries the most of the one after it.
+  dominant_lineage: LineageStep[];
+};
+
+type LineageAttribution = { status: 'ready'; islands: Record<number, BestLineage | ExplainabilityAnalysisUnavailable> };
 
 // A best-so-far interval on one island. Evaluation counts are one-based and a censored end is the last observation.
 type AttractorEpisode = {
@@ -152,7 +191,6 @@ type AttractorEpisode = {
   escape_id: string | null;
   escape_fitness: number | null;
   termination_reason: string | null;
-  target_reached: boolean | null;
 };
 
 type AttractorNode = {
@@ -209,19 +247,17 @@ type AttractorLayout = {
   method: 'original' | 'pca' | 'mds' | 'none';
   x_axis: string;
   y_axis: string;
-  representation: string | null;
+  representation: string;
   original_dimension: number | null;
   feature_metric: 'l2' | 'hamming' | 'jaccard' | null;
   normalisation: 'benchmark-bounds' | 'raw-units' | 'feature-adapter' | 'none';
-  coordinate_scaling: 'axis-min-max' | 'none';
+  variance_kept: number | null;
   seed: number;
 };
 
 type AttractorIslandIssue = { island_id: number; reason: string };
 
 type AttractorCoverage = {
-  observed_evaluations: number;
-  unique_evaluations: number;
   included_islands: number[];
   excluded_islands: AttractorIslandIssue[];
   tail_warnings: AttractorIslandIssue[];
@@ -243,10 +279,9 @@ type AttractorSummary = {
 
 export type AttractorAnalysis = {
   status: 'ready';
-  scope: 'per-island';
   settings: AttractorSettings;
   maximising: boolean;
-  matching_rule: 'representative-linf-v1' | 'exact-decoded-v1';
+  matching_rule: 'representative-linf' | 'exact-decoded';
   layout: AttractorLayout;
   coverage: AttractorCoverage;
   summary: AttractorSummary;
@@ -420,8 +455,8 @@ export type RunResult = {
   generation_history: GenerationSummary[];
   explainability: {
     shapley: ShapleyAttribution | ExplainabilityAnalysisUnavailable;
-    // The backend serves saved results as stored, so older results can lack this analysis.
-    attractors?: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
+    attractors: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
+    lineage: LineageAttribution | ExplainabilityAnalysisUnavailable;
   };
   lon?: LonAnalysis | null;
   malformed_rows: number;

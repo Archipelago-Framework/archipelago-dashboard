@@ -1,15 +1,32 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { useCancelRun, useRenameRun } from '@/api/queries.ts';
+import { useRenameRun } from '@/api/queries.ts';
 import { isFinished, NAME_MAX } from '@/api/runs.ts';
 import { useNow } from '@/clock.ts';
-import Icon from '@/components/Icon.tsx';
+import Icon, { type IconName } from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
 import Menu from '@/components/Menu.tsx';
-import { DeleteRunDialog } from '@/components/RunDialogs.tsx';
+import { CancelRunDialog, DeleteRunDialog } from '@/components/RunDialogs.tsx';
 import { ago, duration, longDateTime, TOPOLOGIES } from '@/format.ts';
+import { useCompactLayout } from '@/responsive.ts';
 import { navigate, rerunHref, RUN_TAB_LABELS, RUN_TABS, runHref, runsHref, type RunTab } from '@/route.ts';
 import type { Run } from '@/types.ts';
+
+import './header.css';
+
+const RUN_TAB_ICONS = {
+  overview: 'dashboard',
+  network: 'network',
+  attractors: 'converge',
+  lon: 'target',
+  migration: 'arrowsAcross',
+  convergence: 'trend',
+  divergence: 'branch',
+  attribution: 'waterfall',
+  lineage: 'lineage',
+  details: 'info',
+} satisfies Record<RunTab, IconName>;
+const MORE_VIEWS: RunTab[] = RUN_TABS.filter((tab) => tab !== 'overview' && tab !== 'network');
 
 // Active runs count up every second. The header shows when the run started or was created.
 function RunTime({ run }: { run: Run }) {
@@ -38,24 +55,18 @@ function CopyId({ id }: { id: string }) {
     <button
       className={`copy-run-id monospace${copied ? ' copy-run-id-copied' : ''}`}
       title="Copy run ID"
+      aria-label="Copy run ID"
       onClick={() => navigator.clipboard?.writeText(id).then(() => setCopied(true))}
     >
-      {id}
+      <span>{id}</span>
       <Icon name={copied ? 'check' : 'copy'} size={13} />
     </button>
   );
 }
 
-// Cancelling takes a second click within a few seconds, so a stray click cannot stop a long run.
+// Cancelling asks for confirmation in a dialog, so a stray click cannot stop a long run.
 function CancelButton({ run }: { run: Run }) {
-  const cancel = useCancelRun(run.run_id);
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
-
+  const [confirming, setConfirming] = useState(false);
   if (run.status === 'cancelling')
     return (
       <button className="button" disabled>
@@ -63,22 +74,13 @@ function CancelButton({ run }: { run: Run }) {
         Cancelling…
       </button>
     );
-  const onClick = () => {
-    if (!armed) return setArmed(true);
-    setArmed(false);
-    cancel.mutate();
-  };
   return (
     <>
-      {cancel.isError && (
-        <span className="action-error" title={cancel.error.message}>
-          Couldn&apos;t cancel the run
-        </span>
-      )}
-      <button className={`button${armed ? ' button-danger' : ''}`} disabled={cancel.isPending} onClick={onClick}>
+      <button className="button" onClick={() => setConfirming(true)}>
         <Icon name="x" size={14} stroke={2} />
-        {cancel.isPending ? 'Cancelling…' : armed ? 'Confirm cancel' : 'Cancel run'}
+        Cancel run
       </button>
+      {confirming && <CancelRunDialog run={run} onClose={() => setConfirming(false)} />}
     </>
   );
 }
@@ -159,7 +161,9 @@ function RunMenu({ run }: { run: Run }) {
 }
 
 // The underline slides between tabs; it is placed without a transition the first time.
-function Tabs({ id, tab }: { id: string; tab: RunTab }) {
+function Tabs({ run, tab }: { run: Run; tab: RunTab }) {
+  const id = run.run_id;
+  const moreTab = MORE_VIEWS.includes(tab) ? tab : null;
   const nav = useRef<HTMLElement>(null);
   const [underline, setUnderline] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
@@ -170,26 +174,68 @@ function Tabs({ id, tab }: { id: string; tab: RunTab }) {
     observer.observe(active);
     return () => observer.disconnect();
   }, [tab]);
+  useLayoutEffect(() => {
+    const strip = nav.current!;
+    const active = strip.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active && active.offsetLeft + active.offsetWidth > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = active.offsetLeft + active.offsetWidth - strip.clientWidth + 24;
+    const measure = () => {
+      strip.classList.toggle('run-tabs-more-left', strip.scrollLeft > 1);
+      strip.classList.toggle('run-tabs-more-right', strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    strip.addEventListener('scroll', measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      strip.removeEventListener('scroll', measure);
+    };
+  }, [tab]);
   return (
     <nav ref={nav} className="run-tabs" aria-label="Run views">
       {RUN_TABS.map((name) => (
         <Link
           key={name}
-          className={`run-tab${name === tab ? ' run-tab-active' : ''}`}
+          className={`run-tab${name === tab ? ' run-tab-active' : ''}${MORE_VIEWS.includes(name) ? ' run-tab-secondary' : ''}`}
           href={runHref(id, name)}
           aria-current={name === tab ? 'page' : undefined}
         >
+          <Icon name={RUN_TAB_ICONS[name]} size={15} />
           {RUN_TAB_LABELS[name]}
         </Link>
       ))}
+      <div className="run-tabs-more">
+        <Menu
+          label={moreTab ? `More run views, ${RUN_TAB_LABELS[moreTab]} selected` : 'More run views'}
+          className={`run-tab${moreTab ? ' run-tab-active' : ''}`}
+          items={MORE_VIEWS.map((name) => ({
+            label: RUN_TAB_LABELS[name],
+            icon: RUN_TAB_ICONS[name],
+            current: name === tab,
+            onSelect: () => navigate(runHref(id, name)),
+          }))}
+        >
+          {moreTab && <Icon name={RUN_TAB_ICONS[moreTab]} size={15} />}
+          {moreTab ? RUN_TAB_LABELS[moreTab] : 'More'}
+          <Icon name="chevD" size={13} />
+        </Menu>
+      </div>
       {underline && <span className="run-tab-underline" style={{ width: underline.width, transform: `translateX(${underline.left}px)` }} />}
     </nav>
   );
 }
 
 export default function Header({ run, tab }: { run: Run; tab: RunTab }) {
+  const compact = useCompactLayout();
   const settings = run.run_settings;
   const topology = settings['migration.topology'];
+  const status = (
+    <span className="run-status-pill">
+      <span className={`dot ${run.status}`} />
+      <span className="status">{run.status}</span>
+    </span>
+  );
   const facts = [
     <span key="preset" className="ink-2">
       {run.preset}
@@ -203,31 +249,34 @@ export default function Header({ run, tab }: { run: Run; tab: RunTab }) {
     <RunTime key="time" run={run} />,
   ];
   return (
-    <header className="run-header">
+    <div className="run-header">
       <div className="run-header-inner">
-        <nav className="run-crumbs" aria-label="Breadcrumb">
-          <Link href={runsHref}>Runs</Link>
-          <Icon name="chevR" size={13} />
-          <span className="ink-2">{run.run_name}</span>
-        </nav>
-        <div className="run-title">
-          <RunName run={run} />
-          <span className="run-status-pill">
-            <span className={`dot ${run.status}`} />
-            <span className="status">{run.status}</span>
-          </span>
-          <CopyId id={run.run_id} />
-          <div className="run-actions">{isFinished(run.status) ? <RunMenu run={run} /> : <CancelButton run={run} />}</div>
-        </div>
-        <div className="run-facts">
-          {facts.map((fact, i) => (
-            <span key={i} className="run-fact">
-              {fact}
-            </span>
-          ))}
-        </div>
-        <Tabs id={run.run_id} tab={tab} />
+        <header className="run-header-summary">
+          <nav className="run-crumbs" aria-label="Breadcrumb">
+            <Link href={runsHref}>Runs</Link>
+            <Icon name="chevR" size={13} />
+            <span className="ink-2">{run.run_name}</span>
+          </nav>
+          <div className="run-title">
+            <RunName run={run} />
+            {!compact && status}
+            {!compact && <CopyId id={run.run_id} />}
+            <div className="run-actions">{isFinished(run.status) ? <RunMenu run={run} /> : <CancelButton run={run} />}</div>
+          </div>
+          <div className="run-meta">
+            {compact && status}
+            <div className="run-facts">
+              {facts.map((fact, i) => (
+                <span key={i} className="run-fact">
+                  {fact}
+                </span>
+              ))}
+            </div>
+            {compact && <CopyId id={run.run_id} />}
+          </div>
+        </header>
+        <Tabs run={run} tab={tab} />
       </div>
-    </header>
+    </div>
   );
 }

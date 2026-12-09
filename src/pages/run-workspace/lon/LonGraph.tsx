@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import Link from '@/components/Link.tsx';
-import { clusterHref } from '@/route.ts';
+import { locationHref } from '@/route.ts';
 import type { LonAlignment, LonComparison, LonNetwork, LonNode, OperatorLon, TrajectoryLon } from '@/types.ts';
 
 import { hoverStore } from '../network/HoverTip.tsx';
 import type { ViewSettings } from '../network/renderer.ts';
 import { DEFAULT_SETTINGS } from '../network/settings.ts';
-import { HeightScale, ToolButton } from '../network/Toolbar.tsx';
+import { HeightScale } from '../network/Toolbar.tsx';
+import { ToolButton } from '../viewer/controls.tsx';
 import { useNetworkRenderer } from '../network/useNetworkRenderer.ts';
 import { displayScore, number } from './analysis.ts';
 import { CATEGORIES, MIGRATION_EDGE, referenceScene } from './referenceScene.ts';
@@ -251,7 +252,7 @@ export default function LonGraph({
               {activeReference.funnel_ids.length ? activeReference.funnel_ids.join(', ') : 'Funnel unavailable'}
             </p>
           )}
-          {runId && cluster != null && <Link href={clusterHref(runId, cluster)}>Open STN cluster {cluster}</Link>}
+          {runId && cluster != null && <Link href={locationHref(runId, 'network', cluster)}>Open STN cluster {cluster}</Link>}
         </div>
       )}
     </>

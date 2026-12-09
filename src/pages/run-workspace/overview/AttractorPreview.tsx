@@ -1,18 +1,19 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { numberFormat } from '@/format.ts';
-import { navigate, runHref } from '@/route.ts';
+import { AttractorEmptyState } from '@/pages/run-workspace/attractors/AttractorsTab.tsx';
+import AttractorCanvas, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorCanvas.tsx';
+import { DEFAULT_NODE_SIZE, usePlotModel } from '@/pages/run-workspace/attractors/plot.ts';
+import { useAttractorCamera } from '@/pages/run-workspace/attractors/useAttractorCamera.ts';
+import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
+import { locationHref, navigate } from '@/route.ts';
 import type { AttractorAnalysis } from '@/types.ts';
 
-import AttractorEmptyState from '../attractors/AttractorEmptyState.tsx';
-import AttractorMarks, { FitnessLegend } from '../attractors/AttractorMarks.tsx';
-import { DEFAULT_NODE_SIZE, edgeLanes, fitnessBounds, fitnessScale, fitPlot, nodeRadius, scopeOf } from '../attractors/plot.ts';
-import { useAttractorCamera } from '../attractors/useAttractorCamera.ts';
-import { useSize } from '../charts/LineChart.tsx';
 import OverviewCard from './OverviewCard.tsx';
 import { plural } from './overview.ts';
 
+import '@/pages/run-workspace/viewer/viewer.css';
 import './network-preview.css';
 
 function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: string }) {
@@ -20,17 +21,18 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
   const [box, size] = useSize();
   const width = size.width || 320;
   const height = size.height || 240;
-  const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({ cx: width / 2, cy: height / 2, height, wheelEnabled: engaged });
-  const original = analysis.layout.method === 'original';
-  const scope = useMemo(() => scopeOf(analysis, new Set(analysis.coverage.included_islands)), [analysis]);
-  const layout = useMemo(() => fitPlot(analysis.nodes, width, height, original), [analysis.nodes, width, height, original]);
-  const lanes = useMemo(() => edgeLanes(analysis.edges), [analysis.edges]);
-  const scale = useMemo(() => fitnessScale(fitnessBounds(analysis.nodes), true), [analysis.nodes]);
-  const radiusFor = useMemo(() => {
-    const radius = nodeRadius(analysis.nodes);
-    return (count: number) => radius(count) * DEFAULT_NODE_SIZE;
-  }, [analysis.nodes]);
-  const openLocation = useCallback((location: string) => navigate(`${runHref(runId, 'attractors')}?${new URLSearchParams({ location })}`), [runId]);
+  // The graph fits in the space left of the floating fitness key, so the reset view never puts it underneath.
+  const [legendBox, legend] = useSize();
+  const inset = legend.width ? legend.width + 24 : 0;
+  const centre = { x: (width - inset) / 2, y: height / 2 };
+  const { camera, viewport, resetView, plotHandlers } = useAttractorCamera({
+    cx: centre.x,
+    cy: centre.y,
+    height,
+    wheelEnabled: engaged,
+  });
+  const { circles, scale, lanes } = usePlotModel(analysis, { width: width - inset, height, nodeSize: DEFAULT_NODE_SIZE, logarithmic: true });
+  const openLocation = useCallback((location: string) => navigate(locationHref(runId, 'attractors', location)), [runId]);
 
   return (
     <div
@@ -45,18 +47,34 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
           tabIndex={0}
           role="group"
           aria-label="Attractor network preview"
-          aria-description="Drag or use the arrow keys to pan. Click to enable scroll zoom, or press plus or minus. Press R to reset."
+          aria-description="Drag or use the arrow keys to pan. Click to enable scroll zoom. Press R to reset."
           {...plotHandlers}
         >
-          <svg
-            viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
-            style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}
-          >
-            <AttractorMarks {...scope} layout={layout} radiusFor={radiusFor} lanes={lanes} fitnessIndex={scale.index} onSelect={openLocation} />
-          </svg>
+          <AttractorCanvas
+            width={width}
+            height={height}
+            frame={{
+              circles,
+              edges: analysis.edges,
+              lanes,
+              fitnessIndex: scale.index,
+              camera,
+              centre,
+              clip: null,
+              selected: null,
+              toured: null,
+              ringShown: false,
+              hoveredIsland: null,
+              showTransitions: true,
+              showFinalStalls: true,
+            }}
+            onSelect={openLocation}
+          />
         </div>
       </div>
-      <FitnessLegend {...scale} maximising={analysis.maximising} />
+      <div ref={legendBox} className="network-glass overview-attractor-legend">
+        <FitnessLegend {...scale} maximising={analysis.maximising} />
+      </div>
       <button type="button" className="preview-reset" aria-label="Reset attractor preview" title="Reset view" onClick={resetView}>
         <Icon name="reset" size={15} />
       </button>

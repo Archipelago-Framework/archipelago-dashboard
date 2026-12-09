@@ -1,11 +1,11 @@
 import { islandColor } from '@/colors.ts';
 import { fitness, numberFormat } from '@/format.ts';
+import { FONT } from '@/pages/run-workspace/viewer/image.ts';
 
 import type { ViewSettings } from './renderer.ts';
 import type { Scene } from './scene.ts';
 
 const BEST = '#ffffff';
-export const FONT = '"Geist Variable", system-ui, sans-serif';
 
 // An island's patch on screen (its centre and half size), and the way out from the middle of all the patches, where its name goes.
 type IslandLabel = { island: number; x: number; y: number; halfWidth: number; halfHeight: number; dx: number; dy: number };
@@ -336,21 +336,29 @@ function drawTourCard(
   const statsRow = columns.reduce((sum, c) => sum + c, 0) + columnGap * (columns.length - 1);
   const w = Math.ceil(Math.max(titleRow, valueRow, statsRow) + pad * 2);
   const h = 112;
-  // To the right of the cluster, or to its left where the right has no room; always inside the stage. A leader runs
+  // To the right of the cluster, or to its left where the right has no room. A stage too narrow for either, as on a
+  // phone, puts it below the cluster, or above it near the bottom. It always stays inside the stage, and a leader runs
   // from the cluster's brackets to the card, so it is clear which cluster the card is about.
   const bracket = 13 + grow;
   const gap = bracket + 26;
   const right = x + gap + w <= width - 8;
-  const left = right ? x + gap : Math.max(8, x - gap - w);
-  const top = Math.max(8, Math.min(height - h - 8, y - h / 2));
+  const beside = right || x - gap - w >= 8;
+  const below = y + gap + h <= height - 8;
+  const left = !beside ? Math.max(8, Math.min(width - w - 8, x - w / 2)) : right ? x + gap : x - gap - w;
+  const top = beside ? Math.max(8, Math.min(height - h - 8, y - h / 2)) : below ? y + gap : Math.max(8, y - gap - h);
 
   ctx.save();
   ctx.globalAlpha = tour.alpha;
   ctx.strokeStyle = 'rgba(237,237,237,0.6)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(x + (right ? bracket + 3 : -bracket - 3), y);
-  ctx.lineTo(right ? left : left + w, Math.max(top + 14, Math.min(top + h - 14, y)));
+  if (beside) {
+    ctx.moveTo(x + (right ? bracket + 3 : -bracket - 3), y);
+    ctx.lineTo(right ? left : left + w, Math.max(top + 14, Math.min(top + h - 14, y)));
+  } else {
+    ctx.moveTo(x, y + (below ? bracket + 3 : -bracket - 3));
+    ctx.lineTo(Math.max(left + 14, Math.min(left + w - 14, x)), below ? top : top + h);
+  }
   ctx.stroke();
   ctx.fillStyle = 'rgba(14,14,14,0.94)';
   ctx.strokeStyle = 'rgba(255,255,255,0.14)';

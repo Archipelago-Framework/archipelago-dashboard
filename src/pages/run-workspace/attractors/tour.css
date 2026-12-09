@@ -1,0 +1,110 @@
+.attractor-tour-note {
+  position: absolute;
+  z-index: 1;
+  width: min(242px, calc(100% - 16px));
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface-2) 95%, transparent);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.attractor-tour-note[data-placement='beside'] {
+  transform: translateY(-50%);
+}
+
+.attractor-tour-note[data-placement='below'] {
+  transform: translateX(-50%);
+}
+
+.attractor-tour-note::before {
+  position: absolute;
+  background: var(--ink-2);
+  content: '';
+}
+
+.attractor-tour-note[data-placement='beside']::before {
+  top: 50%;
+  right: 100%;
+  width: 14px;
+  height: 1px;
+}
+
+.attractor-tour-note[data-placement='below']::before {
+  bottom: 100%;
+  left: 50%;
+  width: 1px;
+  height: 14px;
+}
+
+.attractor-tour-note-heading,
+.attractor-tour-note-fitness {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.attractor-tour-note-heading small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.attractor-tour-note-heading small,
+.attractor-tour-note-fitness span,
+.attractor-tour-note dt {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.attractor-tour-note-fitness {
+  align-items: baseline;
+  margin: 5px 0;
+}
+
+.attractor-tour-note-fitness b {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.attractor-tour-note dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.attractor-tour-note dl > div {
+  display: contents;
+}
+
+.attractor-tour-note dd {
+  margin: 0;
+  text-align: right;
+}
+
+.attractor-tour-note[data-leaving] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .attractor-tour-note {
+    transition: opacity 200ms var(--ease);
+    animation: attractor-tour-note-in 250ms var(--ease) backwards;
+  }
+
+  .attractor-tour-note-body {
+    animation: attractor-tour-note-in 250ms var(--ease) backwards;
+  }
+}
+
+@keyframes attractor-tour-note-in {
+  from {
+    opacity: 0;
+  }
+}
