@@ -50,6 +50,8 @@ export type Scene = {
   directed?: {
     palette: readonly string[];
     edgeColours: readonly (string | undefined)[];
+    // Plain edges a coloured link joins the same way; they show only while the links are hidden.
+    covered?: readonly boolean[];
     edgeStyle?: 'muted';
   };
 };

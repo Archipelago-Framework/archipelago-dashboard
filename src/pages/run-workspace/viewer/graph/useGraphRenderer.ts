@@ -13,12 +13,13 @@ export function useGraphRenderer(scene: Scene, view: ViewSettings, events: Parti
   const onSelect = useEffectEvent((node: number) => events.onSelect?.(node));
   const onSelectDirectedEdge = useEffectEvent((edge: number) => events.onSelectDirectedEdge?.(edge));
   const onTour = useEffectEvent((tour: Parameters<RendererEvents['onTour']>[0]) => events.onTour?.(tour));
+  const onZoom = useEffectEvent((percent: number) => events.onZoom?.(percent));
 
   useEffect(() => {
     const created = createRenderer(
       canvas.current!,
       overlay.current!,
-      { onHover, onSelect, onSelectDirectedEdge, onTour },
+      { onHover, onSelect, onSelectDirectedEdge, onTour, onZoom },
       cameraRef?.current ?? undefined
     );
     setSupported(!!created);

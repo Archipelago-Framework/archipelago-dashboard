@@ -8,7 +8,6 @@ import Contributions from './Contributions.tsx';
 import Diversity from './Diversity.tsx';
 import Hero from './Hero.tsx';
 import Lineage from './Lineage.tsx';
-import LonPreview, { hasLonPreview } from './LonPreview.tsx';
 import Migration from './Migration.tsx';
 import SearchPreview from './SearchPreview.tsx';
 import { overviewData } from './overview.ts';
@@ -23,8 +22,6 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
   const migrated = run.run_settings['migration.enabled'] && result.migration_routes.some((route) => route.migrants > 0);
   const attractors = result.explainability.attractors;
   const beside = attractors.status === 'ready' || migrated;
-  const lonPreview =
-    result.lon && hasLonPreview(result.lon) ? <LonPreview evidence={result.lon} runId={run.run_id} maximising={result.run.maximising} /> : null;
   return (
     <div className="overview">
       <div className="hero-slot">
@@ -46,7 +43,6 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         <Contributions data={data} />
         <Diversity data={data} />
       </div>
-      {lonPreview}
       {migrated && <Lineage result={result} runId={run.run_id} />}
     </div>
   );

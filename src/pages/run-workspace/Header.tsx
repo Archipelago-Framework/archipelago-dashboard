@@ -18,7 +18,7 @@ const RUN_TAB_ICONS = {
   overview: 'dashboard',
   search: 'search',
   attractors: 'converge',
-  lon: 'target',
+  optima: 'optima',
   migration: 'arrowsAcross',
   convergence: 'trend',
   divergence: 'branch',

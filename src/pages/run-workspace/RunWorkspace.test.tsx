@@ -28,7 +28,6 @@ describe('RunWorkspace loading', () => {
     expect(window.location.pathname).toBe('/runs/run-1');
     expect(requests(fetchMock, 'GET', '/runs/run-1')).toBe(0);
     expect(document.querySelector('h1')!.textContent).toBe('name-run-1');
-    expect(screen.queryByRole('heading', { name: 'Local optima network' })).toBeNull();
 
     fireEvent.click(link('Details'));
     await settle();
@@ -37,17 +36,6 @@ describe('RunWorkspace loading', () => {
 
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(1);
     expect(screen.getByText('Run best')).toBeTruthy();
-  });
-
-  it('shows an empty LON state when the saved result has no LON analysis', async () => {
-    const fetchMock = await openApp('/runs/legacy/lon', {
-      'GET /runs/legacy': () => ({ body: makeRun('legacy') }),
-      'GET /runs/legacy/result': () => ({ body: makeResult() }),
-    });
-
-    expect(screen.getByText('LON evidence is unavailable for this result')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open rerun settings' })).toBeTruthy();
-    expect(requests(fetchMock, 'GET', '/runs/legacy/result')).toBe(1);
   });
 
   it('opens the location clicked in the overview preview on the Attractors tab', async () => {

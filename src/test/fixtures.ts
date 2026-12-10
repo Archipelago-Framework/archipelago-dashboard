@@ -378,6 +378,7 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
         },
       },
     },
+    lon: { status: 'unavailable', detail: 'LON analysis unavailable: no landscape in this fixture' },
   },
   malformed_rows: 0,
   warnings: [],

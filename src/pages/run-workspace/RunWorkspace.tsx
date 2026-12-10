@@ -13,13 +13,14 @@ import { DEFAULT_SETTINGS as DEFAULT_ATTRACTOR_SETTINGS } from './attractors/plo
 import type { AttractorCamera } from './attractors/useAttractorCamera.ts';
 import ConvergenceTab from './convergence/ConvergenceTab.tsx';
 import DetailsTab from './details/DetailsTab.tsx';
-import LonTab from './lon/LonTab.tsx';
 import DivergenceTab from './divergence/DivergenceTab.tsx';
 import Header from './Header.tsx';
 import LineageTab from './lineage/LineageTab.tsx';
 import MigrationTab from './migration/MigrationTab.tsx';
 import type { Camera } from '@/pages/run-workspace/viewer/graph/camera.ts';
 import SearchTab from './search/SearchTab.tsx';
+import type { Dimensions } from './optima/OptimaGraph.tsx';
+import OptimaTab, { type OptimaViews } from './optima/OptimaTab.tsx';
 import OverviewTab from './overview/OverviewTab.tsx';
 import { DEFAULT_SETTINGS as DEFAULT_SEARCH_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import RunNotFound from './RunNotFound.tsx';
@@ -39,6 +40,21 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
   const [showStagnationMarkers, setShowStagnationMarkers] = useState(false);
   const [searchSettings, setSearchSettings] = useState(DEFAULT_SEARCH_SETTINGS);
   const searchCameraRef = useRef<Camera | null>(null);
+  const optimaReferenceCamera = useRef<Camera | null>(null);
+  const optimaPathsCamera = useRef<Camera | null>(null);
+  const [optimaDimensions, setOptimaDimensions] = useState<Record<'reference' | 'paths', Dimensions>>({ reference: 'fitness', paths: 'fitness' });
+  const optimaViews: OptimaViews = {
+    reference: {
+      camera: optimaReferenceCamera,
+      dimensions: optimaDimensions.reference,
+      onDimensions: (reference) => setOptimaDimensions((current) => ({ ...current, reference })),
+    },
+    paths: {
+      camera: optimaPathsCamera,
+      dimensions: optimaDimensions.paths,
+      onDimensions: (paths) => setOptimaDimensions((current) => ({ ...current, paths })),
+    },
+  };
   const [attractorSettings, setAttractorSettings] = useState(DEFAULT_ATTRACTOR_SETTINGS);
   const [attractorCamera, setAttractorCamera] = useState<AttractorCamera | null>(null);
   // A link to an attractor location opens it in a fresh view, so filters and zoom kept from earlier cannot hide it.
@@ -67,7 +83,7 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
   return (
     <>
       <Header run={data} tab={tab} />
-      <div className={`page run-page${tab === 'lon' ? ' lon-workspace-page' : ''}`}>
+      <div className="page run-page">
         {data.status === 'failed' && data.error && (
           <div className="run-banner run-banner-critical">
             <Icon name="alert" size={18} />
@@ -107,7 +123,7 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
             onToggleStagnationMarkers={() => setShowStagnationMarkers((show) => !show)}
           />
         )}
-        {tab === 'lon' && <LonTab run={data} result={result} />}
+        {tab === 'optima' && <OptimaTab key={location} run={data} result={result} location={location} views={optimaViews} />}
         {tab === 'migration' && <MigrationTab run={data} result={result} />}
         {tab === 'divergence' && <DivergenceTab run={data} result={result} />}
         {tab === 'attribution' && <AttributionTab run={data} result={result} />}

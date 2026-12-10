@@ -125,6 +125,14 @@ const PATHS = {
       <circle cx="12" cy="12" r="1.5" />
     </>
   ),
+  optima: (
+    <>
+      <circle cx="4.5" cy="5.5" r="2.5" />
+      <circle cx="12" cy="18" r="2.5" />
+      <circle cx="19.5" cy="5.5" r="2.5" />
+      <path d="M4.58 8Q5.15 15.98 9.53 17.59M14.47 17.59Q18.85 15.98 19.42 8" />
+    </>
+  ),
   converge: (
     <>
       <circle cx="12" cy="12" r="2" />

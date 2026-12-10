@@ -31,6 +31,10 @@ export type ViewSettings = {
   rings?: readonly { node: number; color: string }[];
   directedFocus?: readonly number[];
   selectableEdges?: ReadonlySet<number>;
+  // Room a directed graph keeps clear on each side when it frames itself, for controls drawn over the stage.
+  insets?: { top: number; bottom: number };
+  // The furthest out the camera may go, as a share of the view a reset frames (0.5 stops at 50%).
+  minZoom?: number;
 };
 
 export type TourState = { node: number; progress: number; paused: boolean };
@@ -283,7 +287,7 @@ export function createRenderer(
       points.push(...islandRing(current.islands.length, radius).map(([x, z]): Vec3 => [x, 0, z]));
     }
     // Centre in the space between the toolbar, the bottom bar and the height scale.
-    const insets = { top: 50, bottom: 28, side: Math.min(38, canvas.clientWidth * 0.07) };
+    const insets = { top: 50, bottom: 28, ...settings?.insets, side: Math.min(38, canvas.clientWidth * 0.07) };
     if (current.directed) return fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, insets, angle) ?? angle;
     return fitStage(points, angle) ?? angle;
   }
@@ -294,6 +298,9 @@ export function createRenderer(
     homeDistance = home.dist;
     return home;
   };
+
+  // How far back the camera may go: the fixed cap, or nearer when the settings set a minimum zoom.
+  const farthest = () => (settings?.minZoom && homeDistance ? Math.min(16, homeDistance / settings.minZoom) : 16);
 
   const stopMotion = () => {
     tween = null;
@@ -415,7 +422,7 @@ export function createRenderer(
       if (pinch && next && next.distance > 0 && pinch.distance > 0) {
         stopMotion();
         pan(next.x - pinch.x, next.y - pinch.y);
-        const dist = Math.max(0.05, Math.min(16, cam.dist * (pinch.distance / next.distance)));
+        const dist = Math.max(0.05, Math.min(farthest(), cam.dist * (pinch.distance / next.distance)));
         zoomTo((next.x / canvas.clientWidth) * 2 - 1, 1 - (next.y / canvas.clientHeight) * 2, -1, dist);
         pinch = next;
         invalidate();
@@ -477,7 +484,7 @@ export function createRenderer(
     const delta = Math.max(-240, Math.min(240, event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1)));
     const base = zoom?.target ?? cam.dist;
     zoom = {
-      target: Math.max(0.05, Math.min(16, base * Math.exp(delta * (event.ctrlKey ? 0.012 : 0.0022)))),
+      target: Math.max(0.05, Math.min(farthest(), base * Math.exp(delta * (event.ctrlKey ? 0.012 : 0.0022)))),
       nx: (x / canvas.clientWidth) * 2 - 1,
       ny: 1 - (y / canvas.clientHeight) * 2,
       node: pick(x, y),
@@ -778,6 +785,21 @@ export function createRenderer(
       if (scene.directed) screenRadius[i] = (0.225 * Math.min(96, (pointScale * scene.size[i]!) / p[2])) / dpr;
     }
     const at = (i: number) => (i >= 0 && onScreen[i] ? ([screenX[i]!, screenY[i]!] as const) : null);
+    const shownNode = (i: number) => scene!.reveal[i]! <= shown.reveal && visibleSlot(scene!.slot[i]!);
+    // Where the segment from a node in front of the camera to one behind it leaves the view, so the line still points the right way.
+    const toward = (from: number, to: number) => {
+      const m = viewProjection;
+      if (!m) return null;
+      const a = worldOf(from);
+      const b = worldOf(to);
+      const depth = (p: Vec3) => m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!;
+      const wa = depth(a);
+      const wb = depth(b);
+      if (wa <= 0 || wb >= wa) return null;
+      const t = (wa - Math.max(1e-3, wa * 0.02)) / (wa - wb);
+      const p = project([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
+      return p ? ([p[0], p[1]] as const) : null;
+    };
     overlayScale = dpr;
     directedPaths.clear();
     drawOverlay(ctx!, dpr, {
@@ -786,6 +808,8 @@ export function createRenderer(
       width: canvas.clientWidth,
       height: canvas.clientHeight,
       at,
+      shownNode,
+      toward,
       grow: (i) => screenGrow[i] ?? 0,
       radius: (i) => screenRadius[i] ?? 0,
       directedPaths,
@@ -818,8 +842,8 @@ export function createRenderer(
       const height = settings?.height ?? 'fitness';
       retarget(next, height);
       if (first && !start) cam = resetCamera();
-      if (first && !start && !next.directed && !reducedMotion()) {
-        // The camera swings in from a wider angle the first time the network opens.
+      if (first && !start && !reducedMotion()) {
+        // The camera swings in from a wider angle the first time the graph opens.
         const from = { ...cam, az: cam.az - 0.9, el: Math.min(TOP_DOWN.el, cam.el + 0.25), dist: cam.dist * 1.4 };
         tween = { from, to: { ...cam }, start: performance.now() + 80, duration: 1800 };
         cam = from;
@@ -871,7 +895,7 @@ export function createRenderer(
     zoomBy(factor) {
       tween = null;
       if (tour) stopMotion();
-      zoom = { target: Math.max(0.05, Math.min(16, (zoom?.target ?? cam.dist) / factor)), nx: 0, ny: 0, node: -1 };
+      zoom = { target: Math.max(0.05, Math.min(farthest(), (zoom?.target ?? cam.dist) / factor)), nx: 0, ny: 0, node: -1 };
       invalidate();
     },
     toggleTour,

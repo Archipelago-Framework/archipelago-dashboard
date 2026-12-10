@@ -87,8 +87,8 @@ function framePoints(points: Vec3[], aspect: number, cam: Camera): Camera | null
   return { ...cam, tx: centre[0], ty: centre[1], tz: centre[2], dist };
 }
 
-// The camera at `start`'s angle that centres the middle 90% of the clusters in the area the controls leave free
-// (`insets`, CSS pixels) and fits all of them in 90% of it. Perspective makes each step inexact, so it takes rounds.
+// The camera at `start`'s angle that centres every node in the area the controls leave free (`insets`, CSS pixels)
+// and fits them in 90% of it. Perspective makes each step inexact, so it takes rounds.
 export function fitOnScreen(
   points: Vec3[],
   width: number,
@@ -110,7 +110,6 @@ export function fitOnScreen(
   const bottom = -1 + (2 * insets.bottom) / height;
   const middle = (top + bottom) / 2;
   const halfHeight = (top - bottom) / 2;
-  const quantile = (sorted: Float64Array, q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
   // Reused every round; typed arrays sort numerically without a comparator.
   const bufferX = new Float64Array(points.length);
   const bufferY = new Float64Array(points.length);
@@ -126,10 +125,10 @@ export function fitOnScreen(
     if (!n) break;
     const xs = bufferX.subarray(0, n).sort();
     const ys = bufferY.subarray(0, n).sort();
-    const cx = (quantile(xs, 0.05) + quantile(xs, 0.95)) / 2;
-    const cy = (quantile(ys, 0.05) + quantile(ys, 0.95)) / 2;
-    const reachX = Math.max(cx - xs[0]!, xs[n - 1]! - cx);
-    const reachY = Math.max(cy - ys[0]!, ys[n - 1]! - cy);
+    const cx = (xs[0]! + xs[n - 1]!) / 2;
+    const cy = (ys[0]! + ys[n - 1]!) / 2;
+    const reachX = xs[n - 1]! - cx;
+    const reachY = ys[n - 1]! - cy;
     // One unit of device coordinates is dist × tan(half the field of view) in the world, at the target's depth.
     const sx: number = (cx - centre) * cam.dist * tanX;
     const sy: number = (cy - middle) * cam.dist * tanY;

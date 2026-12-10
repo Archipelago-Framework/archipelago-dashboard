@@ -17,7 +17,7 @@ import './preview.css';
 
 // The wheel scrolls the page until the reader clicks in, then zooms until the pointer leaves.
 // Capture phase, so the canvas never sees a blocked wheel.
-export function useWheelGate() {
+function useWheelGate() {
   const ref = useRef<HTMLDivElement>(null);
   const [engaged, setEngaged] = useState(false);
   useEffect(() => {
