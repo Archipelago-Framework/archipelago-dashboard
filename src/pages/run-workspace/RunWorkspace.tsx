@@ -13,15 +13,15 @@ import { DEFAULT_SETTINGS as DEFAULT_ATTRACTOR_SETTINGS } from './attractors/plo
 import type { AttractorCamera } from './attractors/useAttractorCamera.ts';
 import ConvergenceTab from './convergence/ConvergenceTab.tsx';
 import DetailsTab from './details/DetailsTab.tsx';
+import LonTab from './lon/LonTab.tsx';
 import DivergenceTab from './divergence/DivergenceTab.tsx';
 import Header from './Header.tsx';
 import LineageTab from './lineage/LineageTab.tsx';
-import LonTab from './lon/LonTab.tsx';
 import MigrationTab from './migration/MigrationTab.tsx';
-import type { Camera } from './network/camera.ts';
-import NetworkTab from './network/NetworkTab.tsx';
+import type { Camera } from '@/pages/run-workspace/viewer/graph/camera.ts';
+import SearchTab from './search/SearchTab.tsx';
 import OverviewTab from './overview/OverviewTab.tsx';
-import { DEFAULT_SETTINGS as DEFAULT_NETWORK_SETTINGS } from './network/settings.ts';
+import { DEFAULT_SETTINGS as DEFAULT_SEARCH_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import RunNotFound from './RunNotFound.tsx';
 
 import './workspace.css';
@@ -37,8 +37,8 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
   const run = useRun(id);
   const result = useRunResult(id, run.data?.status === 'done');
   const [showStagnationMarkers, setShowStagnationMarkers] = useState(false);
-  const [networkSettings, setNetworkSettings] = useState(DEFAULT_NETWORK_SETTINGS);
-  const networkCameraRef = useRef<Camera | null>(null);
+  const [searchSettings, setSearchSettings] = useState(DEFAULT_SEARCH_SETTINGS);
+  const searchCameraRef = useRef<Camera | null>(null);
   const [attractorSettings, setAttractorSettings] = useState(DEFAULT_ATTRACTOR_SETTINGS);
   const [attractorCamera, setAttractorCamera] = useState<AttractorCamera | null>(null);
   // A link to an attractor location opens it in a fresh view, so filters and zoom kept from earlier cannot hide it.
@@ -76,14 +76,14 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
           </div>
         )}
         {tab === 'overview' && <OverviewTab run={data} result={result} />}
-        {tab === 'network' && (
-          <NetworkTab
+        {tab === 'search' && (
+          <SearchTab
             run={data}
             result={result}
             location={location}
-            settings={networkSettings}
-            onSettingsChange={setNetworkSettings}
-            cameraRef={networkCameraRef}
+            settings={searchSettings}
+            onSettingsChange={setSearchSettings}
+            cameraRef={searchCameraRef}
           />
         )}
         {/* Keyed by location, so a link to another location opens it afresh. */}

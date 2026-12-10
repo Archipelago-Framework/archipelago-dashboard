@@ -320,11 +320,11 @@ it.each([true, false])('shows just the current Island LON when migration is %s',
   const graphs = within(screen.getByRole('region', { name: 'Landscape graphs' }));
   expect(graphs.getAllByRole('article')).toHaveLength(2);
   const reference = within(graphs.getByRole('article', { name: 'Reference LON' }));
-  expect(reference.getByRole('link', { name: 'Network' }).getAttribute('href')).toBe('/runs/current/network');
+  expect(reference.getByRole('link', { name: 'Network' }).getAttribute('href')).toBe('/runs/current/search');
   expect(screen.queryByRole('heading', { name: 'LON analysis' })).toBeNull();
   const island = within(graphs.getByRole('article', { name: 'Island LON' }));
   expect(island.getByLabelText(/1 basins and 0 directed links/)).toBeTruthy();
-  expect(island.getByRole('link', { name: 'Network' }).getAttribute('href')).toBe('/runs/current/network');
+  expect(island.getByRole('link', { name: 'Network' }).getAttribute('href')).toBe('/runs/current/search');
   expect(screen.queryByRole('region', { name: /migration on versus off|migration evidence/i })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Run displayed' })).toBeNull();
   expect(fetch.mock.calls.some(([url]) => /paired_from_run_id|\/runs\/previous|preset=/.test(url))).toBe(false);
@@ -342,7 +342,7 @@ it('explains the raw best and target in one description each while keeping the i
     within(best)
       .getByRole('link', { name: /View in Network/ })
       .getAttribute('href')
-  ).toBe('/runs/current/network?location=12');
+  ).toBe('/runs/current/search?location=12');
   expect(best.querySelectorAll('p')).toHaveLength(1);
   expect(within(best).getByText('Best logged score, including migrant arrivals.')).toBeTruthy();
   const target = screen.getByRole('heading', { name: 'Known global optimum' }).closest('article')!;

@@ -88,8 +88,8 @@ describe('NewRunPage start', () => {
     expect(start.textContent).toBe('Run started');
     expect(start.disabled).toBe(true);
     await wait(600);
-    // The run streams, so it opens on its live network.
-    expect(window.location.pathname).toBe('/runs/run-new/network');
+    // The run streams, so it opens on its live search view.
+    expect(window.location.pathname).toBe('/runs/run-new/search');
   });
 
   it('sends custom non-TSP reference settings only to the analysis', async () => {

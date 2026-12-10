@@ -146,8 +146,8 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
     setSubmit({ phase: 'busy', error: '', runId: '' });
     try {
       const run = await createRun.mutateAsync(toNewRun(form));
-      // A streamed run opens on its live network; one that only reports at the end opens on its overview.
-      setSubmit({ phase: 'done', error: '', runId: run.run_id, tab: run.stream ? 'network' : 'overview' });
+      // A streamed run opens on its live search view; one that only reports at the end opens on its overview.
+      setSubmit({ phase: 'done', error: '', runId: run.run_id, tab: run.stream ? 'search' : 'overview' });
     } catch (reason) {
       setSubmit({ phase: 'failed', error: (reason as Error).message, runId: '' });
     }

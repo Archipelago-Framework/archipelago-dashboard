@@ -4,7 +4,7 @@ import type { LonAnalysis, LonEdge, LonNetwork } from '@/types.ts';
 
 import LonGraph from '../lon/LonGraph.tsx';
 import { CATEGORIES, MIGRATION_EDGE } from '../lon/referenceScene.ts';
-import { useWheelGate } from './NetworkPreview.tsx';
+import { useWheelGate } from './SearchPreview.tsx';
 import OverviewCard from './OverviewCard.tsx';
 
 import '../lon/lon.css';

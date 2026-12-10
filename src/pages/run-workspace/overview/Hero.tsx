@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { compactNumber, duration, fitness, numberFormat } from '@/format.ts';
+import { compactNumber, duration, fitness, numberFormat, plural } from '@/format.ts';
 import { budgetPerIsland, reasonPhrase } from '@/pages/run-workspace/stops.ts';
 import { reducedMotion } from '@/style.ts';
 import type { TerminationReason } from '@/types.ts';
 
 import IslandMap from './IslandMap.tsx';
-import { capitalise, changeText, levelPoint, listed, percent, plural, runNotes, type OverviewData } from './overview.ts';
+import { capitalise, changeText, levelPoint, listed, percent, runNotes, type OverviewData } from './overview.ts';
 
 import './hero.css';
 

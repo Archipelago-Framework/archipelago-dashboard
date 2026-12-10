@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 
 import type { LonNetwork } from '@/types.ts';
 
-import { drawOverlay, type OverlayFrame } from '../network/overlay.ts';
-import { DEFAULT_SETTINGS } from '../network/settings.ts';
+import { drawOverlay, type OverlayFrame } from '@/pages/run-workspace/viewer/graph/overlay.ts';
+import { DEFAULT_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import { CATEGORIES, MIGRATION_EDGE, referenceScene } from './referenceScene.ts';
 
 const graph: LonNetwork = {

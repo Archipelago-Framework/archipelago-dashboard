@@ -1,0 +1,50 @@
+.network-viewport {
+  position: absolute;
+  inset: 0;
+}
+.network-canvas.network-dragging {
+  cursor: grabbing;
+}
+.network-hover {
+  z-index: 4;
+}
+.network-scale {
+  position: absolute;
+  top: 50%;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  transform: translateY(-50%);
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.network-scale i {
+  width: 3px;
+  height: 120px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ink) 12%, transparent), color-mix(in srgb, var(--ink) 75%, transparent));
+}
+.network-scale.network-scale-off {
+  opacity: 0;
+}
+
+@media (max-width: 960px) {
+  .network-viewport {
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    min-height: clamp(260px, 50dvh, 600px);
+    overflow: hidden;
+  }
+  .network-scale {
+    right: 10px;
+  }
+  .network-scale i {
+    height: 72px;
+  }
+}

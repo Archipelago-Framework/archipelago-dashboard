@@ -1,6 +1,6 @@
 import type { LonEdge, LonNetwork, LonNode } from '@/types.ts';
 
-import type { Scene } from '../network/scene.ts';
+import type { Scene } from '@/pages/run-workspace/viewer/graph/scene.ts';
 
 export const CATEGORIES: Record<LonNode['category'], { color: string; label: string }> = {
   global: { color: '#ff786e', label: 'Global optimum' },

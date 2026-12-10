@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
-import HoverTip, { hoverStore } from '@/pages/run-workspace/network/HoverTip.tsx';
-import { createRenderer, type Renderer } from '@/pages/run-workspace/network/renderer.ts';
-import { buildScene } from '@/pages/run-workspace/network/scene.ts';
-import { DEFAULT_SETTINGS } from '@/pages/run-workspace/network/settings.ts';
-import { HeightScale } from '@/pages/run-workspace/network/Toolbar.tsx';
+import { plural } from '@/format.ts';
+import { HeightScale, HoverTip, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
+import { createRenderer, type Renderer } from '@/pages/run-workspace/viewer/graph/renderer.ts';
+import { buildScene } from '@/pages/run-workspace/viewer/graph/scene.ts';
+import { DEFAULT_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import { locationHref, navigate } from '@/route.ts';
 
 import OverviewCard from './OverviewCard.tsx';
-import { plural, type OverviewData } from './overview.ts';
+import type { OverviewData } from './overview.ts';
 
-import '@/pages/run-workspace/network/network.css';
+import '@/pages/run-workspace/viewer/graph/graph.css';
 import '@/pages/run-workspace/viewer/viewer.css';
-import './network-preview.css';
+import './preview.css';
 
 // The wheel scrolls the page until the reader clicks in, then zooms until the pointer leaves.
 // Capture phase, so the canvas never sees a blocked wheel.
@@ -32,7 +32,7 @@ export function useWheelGate() {
   return { ref, engaged, onPointerDown: () => setEngaged(true), onPointerLeave: () => setEngaged(false) };
 }
 
-// The Network tab's 3D view, heights set to best fitness.
+// The Search tab's 3D view, heights set to best fitness.
 function Orbit({ data }: { data: OverviewData }) {
   const { result, run } = data;
   const scene = useMemo(() => buildScene(result.graph, result.run.islands, result.run.maximising, result.migration_routes), [result]);
@@ -46,7 +46,7 @@ function Orbit({ data }: { data: OverviewData }) {
   useEffect(() => {
     const created = createRenderer(canvas.current!, overlay.current!, {
       onHover: (node, x, y) => hover.set(node >= 0 ? { node, x, y } : null),
-      onSelect: (node) => node >= 0 && navigate(locationHref(run.run_id, 'network', scene.ids[node]!)),
+      onSelect: (node) => node >= 0 && navigate(locationHref(run.run_id, 'search', scene.ids[node]!)),
       onTour: () => {},
     });
     if (!created) {
@@ -75,25 +75,25 @@ function Orbit({ data }: { data: OverviewData }) {
           </button>
         </>
       ) : (
-        <p className="preview-unsupported">This browser can&apos;t draw the network (WebGL2 is unavailable).</p>
+        <p className="preview-unsupported">This browser can&apos;t draw the search network (WebGL2 is unavailable).</p>
       )}
       <span className="preview-hint">{engaged ? 'Scroll to zoom · click a cluster to open it' : 'Drag to rotate · click to enable zoom'}</span>
     </div>
   );
 }
 
-export default function NetworkPreview({ data }: { data: OverviewData }) {
+export default function SearchPreview({ data }: { data: OverviewData }) {
   const { graph } = data.result;
   return (
     <OverviewCard
-      title="Network"
+      title="Search"
       subtitle={
         <>
           {plural(graph.nodes.id.length, 'cluster')} · {plural(graph.edges.id.length, 'search path')}
         </>
       }
       runId={data.run.run_id}
-      tab="network"
+      tab="search"
       className="preview-card"
     >
       <Orbit data={data} />

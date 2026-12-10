@@ -4,7 +4,7 @@ import type { Camera } from './camera.ts';
 import { createRenderer, type Renderer, type RendererEvents, type ViewSettings } from './renderer.ts';
 import type { Scene } from './scene.ts';
 
-export function useNetworkRenderer(scene: Scene, view: ViewSettings, events: Partial<RendererEvents>, cameraRef?: RefObject<Camera | null>) {
+export function useGraphRenderer(scene: Scene, view: ViewSettings, events: Partial<RendererEvents>, cameraRef?: RefObject<Camera | null>) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<Renderer | null>(null);

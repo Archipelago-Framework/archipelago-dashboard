@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 // A run page's tabs in display order; the first is where a run opens.
 export const RUN_TABS = [
   'overview',
-  'network',
+  'search',
   'attractors',
   'lon',
   'migration',
@@ -18,7 +18,7 @@ export type RunTab = (typeof RUN_TABS)[number];
 
 export const RUN_TAB_LABELS: Record<RunTab, string> = {
   overview: 'Overview',
-  network: 'Network',
+  search: 'Search',
   attractors: 'Attractors',
   lon: 'LON analysis',
   migration: 'Migration',
@@ -36,7 +36,7 @@ export const runsHref = '/runs';
 export const newRunHref = '/runs/new';
 export const rerunHref = (id: string) => `${newRunHref}?${new URLSearchParams({ from: id })}`;
 export const runHref = (id: string, tab?: RunTab) => `/runs/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
-export const locationHref = (id: string, tab: 'network' | 'attractors', location: string | number) =>
+export const locationHref = (id: string, tab: 'search' | 'attractors', location: string | number) =>
   `${runHref(id, tab)}?${new URLSearchParams({ location: String(location) })}`;
 
 const isRunTab = (value: string | undefined): value is RunTab => RUN_TABS.includes(value as RunTab);
@@ -51,7 +51,7 @@ function parseRoute({ pathname, searchParams }: URL): Route {
   }
   if (second) {
     const tab = isRunTab(third) ? third : RUN_TABS[0];
-    const linkable = tab === 'network' || tab === 'attractors';
+    const linkable = tab === 'search' || tab === 'attractors';
     return { name: 'run', id: decodeURIComponent(second), tab, location: linkable ? searchParams.get('location') : null };
   }
   return { name: 'runs' };

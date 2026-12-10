@@ -4,12 +4,11 @@ import Link from '@/components/Link.tsx';
 import { locationHref } from '@/route.ts';
 import type { LonAlignment, LonComparison, LonNetwork, LonNode, OperatorLon, TrajectoryLon } from '@/types.ts';
 
-import { hoverStore } from '../network/HoverTip.tsx';
-import type { ViewSettings } from '../network/renderer.ts';
-import { DEFAULT_SETTINGS } from '../network/settings.ts';
-import { HeightScale } from '../network/Toolbar.tsx';
+import { HeightScale, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
+import type { ViewSettings } from '@/pages/run-workspace/viewer/graph/renderer.ts';
+import { DEFAULT_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import { ToolButton } from '../viewer/controls.tsx';
-import { useNetworkRenderer } from '../network/useNetworkRenderer.ts';
+import { useGraphRenderer } from '@/pages/run-workspace/viewer/graph/useGraphRenderer.ts';
 import { displayScore, number } from './analysis.ts';
 import { CATEGORIES, MIGRATION_EDGE, referenceScene } from './referenceScene.ts';
 
@@ -128,7 +127,7 @@ export default function LonGraph({
     }),
     [global, height, selected, selectableEdges, selectedEdges, endpoints]
   );
-  const { canvas, overlay, renderer, supported } = useNetworkRenderer(scene, view, {
+  const { canvas, overlay, renderer, supported } = useGraphRenderer(scene, view, {
     onHover: (node, x, y) => hover.set(node >= 0 ? { node, x, y } : null),
     onSelect: (node) => {
       if (!compact) setSelectedId(reference.nodes[node]?.id ?? null);
@@ -252,7 +251,7 @@ export default function LonGraph({
               {activeReference.funnel_ids.length ? activeReference.funnel_ids.join(', ') : 'Funnel unavailable'}
             </p>
           )}
-          {runId && cluster != null && <Link href={locationHref(runId, 'network', cluster)}>Open STN cluster {cluster}</Link>}
+          {runId && cluster != null && <Link href={locationHref(runId, 'search', cluster)}>Open STN cluster {cluster}</Link>}
         </div>
       )}
     </>

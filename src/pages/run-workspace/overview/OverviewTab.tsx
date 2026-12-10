@@ -10,7 +10,7 @@ import Hero from './Hero.tsx';
 import Lineage from './Lineage.tsx';
 import LonPreview, { hasLonPreview } from './LonPreview.tsx';
 import Migration from './Migration.tsx';
-import NetworkPreview from './NetworkPreview.tsx';
+import SearchPreview from './SearchPreview.tsx';
 import { overviewData } from './overview.ts';
 import RunTimeline from './RunTimeline.tsx';
 
@@ -32,8 +32,8 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
       </div>
       <RunTimeline data={data} />
       <div className={`overview-maps${beside ? '' : ' overview-maps-alone'}`}>
-        <div className="overview-network">
-          <NetworkPreview data={data} />
+        <div className="overview-search">
+          <SearchPreview data={data} />
         </div>
         {beside && (
           <div className="overview-stack">

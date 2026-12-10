@@ -14,7 +14,7 @@ import { basinComponents, componentView } from './components.ts';
 import MigrationEvidence from './MigrationEvidence.tsx';
 import TransferExplorer from './TransferExplorer.tsx';
 import { transferRecords } from './transferRecords.ts';
-import '../network/network.css';
+import '@/pages/run-workspace/viewer/graph/graph.css';
 import './lon.css';
 
 function Counts({ evidence, runId }: { evidence: LonAnalysis; runId: string }) {
@@ -27,7 +27,7 @@ function Counts({ evidence, runId }: { evidence: LonAnalysis; runId: string }) {
         best_fitness !== null && best_cluster !== null ? (
           <Link
             className="lon-cluster-link"
-            href={locationHref(runId, 'network', best_cluster)}
+            href={locationHref(runId, 'search', best_cluster)}
             title={`View in Network · cluster ${best_cluster}`}
             aria-label={`${bestScore} · View in Network, cluster ${best_cluster}`}
           >
@@ -138,7 +138,7 @@ function LandscapePanel({
           )}
         </div>
         {run && (
-          <Link href={runHref(run.run_id, 'network')} title="Open the clustered STN in Network">
+          <Link href={runHref(run.run_id, 'search')} title="Open the clustered STN in Network">
             <Icon name="arrowR" size={15} />
             <span>Network</span>
           </Link>

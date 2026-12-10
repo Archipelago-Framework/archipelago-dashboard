@@ -16,7 +16,7 @@ import './header.css';
 
 const RUN_TAB_ICONS = {
   overview: 'dashboard',
-  network: 'network',
+  search: 'search',
   attractors: 'converge',
   lon: 'target',
   migration: 'arrowsAcross',
@@ -26,7 +26,7 @@ const RUN_TAB_ICONS = {
   lineage: 'lineage',
   details: 'info',
 } satisfies Record<RunTab, IconName>;
-const MORE_VIEWS: RunTab[] = RUN_TABS.filter((tab) => tab !== 'overview' && tab !== 'network');
+const MORE_VIEWS: RunTab[] = RUN_TABS.filter((tab) => tab !== 'overview' && tab !== 'search');
 
 // Active runs count up every second. The header shows when the run started or was created.
 function RunTime({ run }: { run: Run }) {

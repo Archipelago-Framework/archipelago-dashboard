@@ -242,10 +242,10 @@ function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResul
   const better = count('arrival-better');
   const matching = outcome === 'all' ? arrivals : arrivals.filter((arrival) => toneOf(arrival) === outcome);
   const shown = showAll ? matching : matching.slice(0, 10);
-  // Each cluster opens in the Network tab, selected and centred.
+  // Each cluster opens in the Search tab, selected and centred.
   const cluster = (id: number, best: number | null) => (
     <>
-      <Link className="cluster-link" href={locationHref(runId, 'network', id)} title="Show this cluster in the network">
+      <Link className="cluster-link" href={locationHref(runId, 'search', id)} title="Show this cluster in Search">
         #{id}
       </Link>{' '}
       <span className="muted">· {fitness(best)}</span>
