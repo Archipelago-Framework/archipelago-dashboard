@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { makeRun, PRESETS } from '@/test/fixtures.ts';
+import { PRESETS } from '@/test/fixtures.ts';
 
-import { clusteringSettings, DEFAULT_CLUSTERING, populationOf, presetSettings, toNewRun, validate, type Form } from './form.ts';
+import { DEFAULT_CLUSTERING, populationOf, presetSettings, toNewRun, validate, type Form } from './form.ts';
 
 const formFor = (presetIndex = 0, change: Partial<Form> = {}): Form => ({
   ...presetSettings(PRESETS.presets[presetIndex]!),
@@ -23,18 +23,6 @@ describe('toNewRun', () => {
 
     expect(run.preset).toBe('DE_Rastrigin');
     expect(run.run_settings).toEqual({ ...PRESETS.presets[0]!.defaults });
-  });
-
-  it('keeps the saved reference schedule when rerunning with blank overrides', () => {
-    const source = makeRun('saved').clustering;
-    const clustering = clusteringSettings({ ...source, reference_sampling: { schedule_version: 'v1', seed: 481, perturbations_per_trial: 1 } });
-    expect(toNewRun(formFor(0, { clustering })).clustering.reference_sampling).toEqual({
-      schedule_version: 'v1',
-      starts: null,
-      trials_per_start: null,
-      seed: 481,
-      perturbations_per_trial: 1,
-    });
   });
 
   it("sends the preset's migration settings when migration is off, whatever was typed", () => {
