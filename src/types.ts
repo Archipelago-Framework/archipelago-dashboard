@@ -413,6 +413,8 @@ export type RunResult = {
     // From the runner's run_start; null for logs that lack them. 0 stagnation generations means the rule was off.
     budget_per_island: number | null;
     stagnation_generations: number | null;
+    // The benchmark's best possible value, from the runner or the stock-instance catalogue; null when it has none.
+    known_optimum: number | null;
   };
   layout: { method: 'pca' | 'mds' | 'none'; variance_kept_2d: number; variance_kept_3d: number };
   graph: Graph;

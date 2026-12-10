@@ -27,7 +27,7 @@ function SingleOptimum() {
   );
 }
 
-function landscapeDomain(landscape: LonAnalysis) {
+export function landscapeDomain(landscape: LonAnalysis) {
   return [...landscape.reference.optima, ...landscape.paths.basins].map((node) => node.fitness);
 }
 
@@ -131,7 +131,7 @@ function linkedNode(location: string | null, graph: 'reference' | 'paths', ids: 
   return index >= 0 ? index : null;
 }
 
-function ReferenceGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
+export function ReferenceGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
   const { reference } = landscape;
   const { nodes, globals, legend } = useMemo(() => {
     const { slotOf, global, named, rest } = funnelSlots(reference.optima);
@@ -189,7 +189,7 @@ function ReferenceGraph({ landscape, location = null, onOpen, views, ...shared }
   );
 }
 
-function PathsGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
+export function PathsGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
   const found = useMemo(() => groups(landscape.paths), [landscape.paths]);
   const [choice, setChoice] = useState(-1);
   const group = shared.compact ? undefined : found[choice];
@@ -329,6 +329,9 @@ function Optima({ run, result, location, views }: { run: Run; result: RunResult;
     </div>
   );
 }
+
+// The landscape the Overview previews, when there is one.
+export const previewLandscape = (lon: RunResult['explainability']['lon']) => (lon.status === 'ready' ? lon : null);
 
 export default function OptimaTab({ run, result, location, views }: { run: Run; result: ResultQuery; location: string | null; views: OptimaViews }) {
   if (!result.data) return <NoResult run={run} result={result} />;

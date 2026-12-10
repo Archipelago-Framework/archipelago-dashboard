@@ -1,0 +1,28 @@
+.optima-preview {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+
+.optima-corner .segmented-control.network-glass {
+  padding: 3px;
+}
+
+@media (max-width: 960px) {
+  .optima-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .optima-preview .optima-panel-compact .optima-stage {
+    --stage-height: clamp(320px, 56vh, 460px);
+  }
+}
+
+.optima-preview .optima-panel-compact .network-viewport {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}

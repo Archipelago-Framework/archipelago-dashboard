@@ -6,6 +6,7 @@ import { HeightScale, HoverTip, hoverStore } from '@/pages/run-workspace/viewer/
 import { createRenderer, type Renderer } from '@/pages/run-workspace/viewer/graph/renderer.ts';
 import { buildScene } from '@/pages/run-workspace/viewer/graph/scene.ts';
 import { DEFAULT_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
+import { useWheelGate } from '@/pages/run-workspace/viewer/graph/useGraphRenderer.ts';
 import { locationHref, navigate } from '@/route.ts';
 
 import OverviewCard from './OverviewCard.tsx';
@@ -14,23 +15,6 @@ import type { OverviewData } from './overview.ts';
 import '@/pages/run-workspace/viewer/graph/graph.css';
 import '@/pages/run-workspace/viewer/viewer.css';
 import './preview.css';
-
-// The wheel scrolls the page until the reader clicks in, then zooms until the pointer leaves.
-// Capture phase, so the canvas never sees a blocked wheel.
-function useWheelGate() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [engaged, setEngaged] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      if (!engaged) event.stopPropagation();
-    };
-    element.addEventListener('wheel', onWheel, { capture: true });
-    return () => element.removeEventListener('wheel', onWheel, { capture: true });
-  }, [engaged]);
-  return { ref, engaged, onPointerDown: () => setEngaged(true), onPointerLeave: () => setEngaged(false) };
-}
 
 // The Search tab's 3D view, heights set to best fitness.
 function Orbit({ data }: { data: OverviewData }) {

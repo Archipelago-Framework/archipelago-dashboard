@@ -36,3 +36,20 @@ export function useGraphRenderer(scene: Scene, view: ViewSettings, events: Parti
   useEffect(() => renderer.current?.setScene(scene), [scene]);
   return { canvas, overlay, renderer, supported };
 }
+
+// The wheel scrolls the page until the reader clicks in, then zooms until the pointer leaves.
+// Capture phase, so the canvas never sees a blocked wheel.
+export function useWheelGate() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [engaged, setEngaged] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!engaged) event.stopPropagation();
+    };
+    element.addEventListener('wheel', onWheel, { capture: true });
+    return () => element.removeEventListener('wheel', onWheel, { capture: true });
+  }, [engaged]);
+  return { ref, engaged, onPointerDown: () => setEngaged(true), onPointerLeave: () => setEngaged(false) };
+}

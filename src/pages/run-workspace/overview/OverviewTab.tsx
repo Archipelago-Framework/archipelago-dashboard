@@ -9,6 +9,7 @@ import Diversity from './Diversity.tsx';
 import Hero from './Hero.tsx';
 import Lineage from './Lineage.tsx';
 import Migration from './Migration.tsx';
+import OptimaPreview from './OptimaPreview.tsx';
 import SearchPreview from './SearchPreview.tsx';
 import { overviewData } from './overview.ts';
 import RunTimeline from './RunTimeline.tsx';
@@ -43,6 +44,7 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         <Contributions data={data} />
         <Diversity data={data} />
       </div>
+      <OptimaPreview lon={result.explainability.lon} run={run} maximising={result.run.maximising} />
       {migrated && <Lineage result={result} runId={run.run_id} />}
     </div>
   );
