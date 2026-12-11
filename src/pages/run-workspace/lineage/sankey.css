@@ -221,40 +221,11 @@
   stroke-width: 1.5;
   pointer-events: none;
 }
-.sankey-details {
-  position: relative;
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font-size: 13px;
-  animation: enter 0.25s var(--ease);
-}
-.sankey-details .lineage-tip-head {
+.tap-details .lineage-tip-head {
   padding-right: 36px;
 }
-.sankey-details .hover-tip-row {
+.tap-details .hover-tip-row {
   gap: 12px;
-}
-.sankey-details-close {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  color: var(--ink-2);
-}
-.sankey-details-close:active {
-  background: var(--hover);
-}
-@media (prefers-reduced-motion: reduce) {
-  .sankey-details {
-    animation: none;
-  }
 }
 
 .sankey-band.shared {
@@ -303,5 +274,11 @@
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+@media (max-width: 640px) {
+  .chart-scroll.chart-scroll-overflows:has(> .sankey-canvas) {
+    padding-bottom: 16px;
   }
 }

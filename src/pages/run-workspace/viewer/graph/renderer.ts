@@ -604,7 +604,7 @@ export function createRenderer(
     shown.group = approach(shown.group, view.group ? 1 : 0, 5);
     shown.reveal = approach(shown.reveal, view.reveal, 14);
     scene.islands.forEach((island, k) => {
-      shown.alpha[k] = approach(shown.alpha[k]!, view.hiddenIslands.includes(island) ? 0.045 : 1, 9);
+      shown.alpha[k] = approach(shown.alpha[k]!, view.hiddenIslands.includes(island) ? 0 : 1, 9);
       shown.focus[k] = approach(shown.focus[k]!, view.focusIsland === null || view.focusIsland === island ? 1 : 0.12, 10);
     });
     if (moveProgress < 1) {

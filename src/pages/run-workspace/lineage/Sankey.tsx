@@ -1,12 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
-import Icon from '@/components/Icon.tsx';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { usePhoneLayout } from '@/responsive.ts';
 import { reducedMotion } from '@/style.ts';
 import type { BestLineage } from '@/types.ts';
-import { ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { ScrollRegion, TapDetails } from '@/pages/run-workspace/shared.tsx';
 
 import { curveThrough, MARK_GAP, markedMoments, markRows, momentsOf, placedGenerations, type Moment } from './dominant.ts';
 import { easeOut, percent, sankeyLayout, spreadLabels, type SankeyBand, type SankeyNode } from './lineage.ts';
@@ -328,10 +327,7 @@ export default function Sankey({ lineage, dominant, shared }: { lineage: BestLin
         </ScrollRegion>
       </div>
       {picked && (
-        <div className="sankey-details" role="region" aria-label="Picked part of the flow">
-          <button className="sankey-details-close" aria-label="Close the details" onClick={() => setPicked(null)}>
-            <Icon name="x" size={16} />
-          </button>
+        <TapDetails label="Picked part of the flow" onClose={() => setPicked(null)}>
           {'moment' in picked ? (
             dominant && <MomentTip moment={picked.moment} title={dominant.title} length={line.length} />
           ) : 'band' in picked ? (
@@ -339,7 +335,7 @@ export default function Sankey({ lineage, dominant, shared }: { lineage: BestLin
           ) : (
             <BarTip lineage={lineage} node={picked.node} />
           )}
-        </div>
+        </TapDetails>
       )}
       {overlay && <MomentKey moments={moments} total={migrations} />}
     </div>
