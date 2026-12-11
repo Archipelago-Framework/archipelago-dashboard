@@ -87,6 +87,7 @@ export function graphVertices(scene: Scene, { from, to, born }: Glide, ring: Off
   const nodes = new Float32Array(scene.count * GRAPH_FLOATS);
   // Clusters are never filtered by traversals, so they get a weight above any threshold.
   for (let i = 0; i < scene.count; i++) write(nodes, i * GRAPH_FLOATS, i, scene.reveal[i]!, 1e9, born[i]!);
+  if (scene.directed) return { nodes, edges: new Float32Array(0) };
   const { a, b, reveal, weight } = scene.edges;
   const edges = new Float32Array(a.length * 2 * GRAPH_FLOATS);
   for (let k = 0; k < a.length; k++) {

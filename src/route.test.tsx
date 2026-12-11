@@ -22,8 +22,8 @@ describe('routing', () => {
     window.history.replaceState(null, '', locationHref(id, 'attractors', 'attractor-node-1'));
     expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'attractors', location: 'attractor-node-1' });
 
-    window.history.replaceState(null, '', locationHref(id, 'network', 12));
-    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'network', location: '12' });
+    window.history.replaceState(null, '', locationHref(id, 'search', 12));
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'search', location: '12' });
 
     window.history.replaceState(null, '', `${runHref(id, 'details')}?location=12`);
     expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'details', location: null });

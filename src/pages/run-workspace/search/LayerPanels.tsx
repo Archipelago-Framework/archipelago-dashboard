@@ -3,8 +3,8 @@ import { numberFormat } from '@/format.ts';
 import { IslandSwatch, routeKey, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { vars } from '@/style.ts';
 
-import type { Scene } from './scene.ts';
-import type { Change, Settings } from './settings.ts';
+import type { Scene } from '@/pages/run-workspace/viewer/graph/scene.ts';
+import type { Change, Settings } from '@/pages/run-workspace/viewer/graph/settings.ts';
 
 export function PathsPanel({ scene, settings, change }: { scene: Scene; settings: Settings; change: Change }) {
   // Past a quarter of the busiest step the slider would hide nearly everything.

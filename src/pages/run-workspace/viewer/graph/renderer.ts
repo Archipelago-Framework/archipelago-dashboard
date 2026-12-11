@@ -28,13 +28,21 @@ export type ViewSettings = {
   // How much of the replay is shown, 0 to 1.
   reveal: number;
   selected: number;
+  rings?: readonly { node: number; color: string }[];
+  directedFocus?: readonly number[];
+  selectableEdges?: ReadonlySet<number>;
+  // Room a directed graph keeps clear on each side when it frames itself, for controls drawn over the stage.
+  insets?: { top: number; bottom: number };
+  // The furthest out the camera may go, as a share of the view a reset frames (0.5 stops at 50%).
+  minZoom?: number;
 };
 
 export type TourState = { node: number; progress: number; paused: boolean };
 
-type RendererEvents = {
+export type RendererEvents = {
   onHover: (node: number, x: number, y: number) => void;
   onSelect: (node: number) => void;
+  onSelectDirectedEdge?: (edge: number) => void;
   // While the tour runs: the best it is at (-1 between bests), how far through its stops it is (0 to 1), and whether
   // it is paused.
   onTour: (tour: TourState | null) => void;
@@ -142,6 +150,9 @@ export function createRenderer(
   let onScreen = new Uint8Array(0);
   // How many CSS pixels each cluster's core has grown past its unscaled size, so markers and picking reach past it.
   let screenGrow = new Float32Array(0);
+  let screenRadius = new Float32Array(0);
+  const directedPaths = new Map<number, Path2D>();
+  let overlayScale = 1;
 
   // How much wider the grouped ring spreads: up to 1.8 times as the run's links go from 100 to 400, and more past five islands.
   const spread = () => {
@@ -238,6 +249,7 @@ export function createRenderer(
     screenY = new Float32Array(next.count);
     onScreen = new Uint8Array(next.count);
     screenGrow = new Float32Array(next.count);
+    screenRadius = new Float32Array(next.directed ? next.count : 0);
     centroids = next.islands.map((_, k) => {
       const members = Array.from({ length: next.count }, (_, i) => i).filter((i) => next.slot[i] === k);
       const mean = (key: 'x' | 'y') => members.reduce((sum, i) => sum + glides.to[key][i]!, 0) / Math.max(1, members.length);
@@ -275,15 +287,20 @@ export function createRenderer(
       points.push(...islandRing(current.islands.length, radius).map(([x, z]): Vec3 => [x, 0, z]));
     }
     // Centre in the space between the toolbar, the bottom bar and the height scale.
+    const insets = { top: 50, bottom: 28, ...settings?.insets, side: Math.min(38, canvas.clientWidth * 0.07) };
+    if (current.directed) return fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, insets, angle) ?? angle;
     return fitStage(points, angle) ?? angle;
   }
 
-  // Reset view: top down for a flat ungrouped graph, otherwise tilted.
+  // View fitness vertically in a directed LON, with a slight tilt to make depth visible.
   const resetCamera = () => {
-    const home = fitGraph(settings?.group ? GROUPED : settings?.height === 'flat' ? TOP_DOWN : HOME);
+    const home = fitGraph(settings?.group ? GROUPED : settings?.height === 'flat' ? TOP_DOWN : scene?.directed ? { ...HOME, el: 0.15 } : HOME);
     homeDistance = home.dist;
     return home;
   };
+
+  // How far back the camera may go: the fixed cap, or nearer when the settings set a minimum zoom.
+  const farthest = () => (settings?.minZoom && homeDistance ? Math.min(16, homeDistance / settings.minZoom) : 16);
 
   const stopMotion = () => {
     tween = null;
@@ -313,7 +330,7 @@ export function createRenderer(
     for (let i = 0; i < scene.count; i++) {
       if (!onScreen[i]) continue;
       const d2 = (screenX[i]! - x) ** 2 + (screenY[i]! - y) ** 2;
-      const reach = 14 + screenGrow[i]!;
+      const reach = Math.max(14 + screenGrow[i]!, (screenRadius[i] ?? 0) + 4);
       if (d2 > reach * reach) continue;
       // Big clusters win close calls, so the one that looks hit is the one picked.
       const score = scene.size[i]! / (1 + d2 * 0.08);
@@ -405,7 +422,7 @@ export function createRenderer(
       if (pinch && next && next.distance > 0 && pinch.distance > 0) {
         stopMotion();
         pan(next.x - pinch.x, next.y - pinch.y);
-        const dist = Math.max(0.05, Math.min(16, cam.dist * (pinch.distance / next.distance)));
+        const dist = Math.max(0.05, Math.min(farthest(), cam.dist * (pinch.distance / next.distance)));
         zoomTo((next.x / canvas.clientWidth) * 2 - 1, 1 - (next.y / canvas.clientHeight) * 2, -1, dist);
         pinch = next;
         invalidate();
@@ -427,6 +444,17 @@ export function createRenderer(
     invalidate();
   };
 
+  const pickDirectedEdge = (x: number, y: number) => {
+    if (!settings?.selectableEdges?.size || !directedPaths.size) return;
+    ctx.save();
+    ctx.setTransform(overlayScale, 0, 0, overlayScale, 0, 0);
+    ctx.lineWidth = 10;
+    const paths = [...directedPaths].reverse();
+    const hit = paths.find(([, path]) => ctx.isPointInStroke(path, x * overlayScale, y * overlayScale));
+    ctx.restore();
+    return hit?.[0];
+  };
+
   const onPointerUp = (event: PointerEvent) => {
     if (touches.delete(event.pointerId)) pinch = gesture();
     if (!touches.size) canvas.classList.remove('network-dragging');
@@ -436,7 +464,9 @@ export function createRenderer(
     if (event.type === 'pointercancel' || ended.travel > 5 || ended.mode === 'pan') return;
     stopMotion();
     const [x, y] = local(event);
-    events.onSelect(pick(x, y));
+    const edge = pickDirectedEdge(x, y);
+    if (edge != null && events.onSelectDirectedEdge) events.onSelectDirectedEdge(edge);
+    else events.onSelect(pick(x, y));
   };
 
   const onDoubleClick = (event: MouseEvent) => {
@@ -454,7 +484,7 @@ export function createRenderer(
     const delta = Math.max(-240, Math.min(240, event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1)));
     const base = zoom?.target ?? cam.dist;
     zoom = {
-      target: Math.max(0.05, Math.min(16, base * Math.exp(delta * (event.ctrlKey ? 0.012 : 0.0022)))),
+      target: Math.max(0.05, Math.min(farthest(), base * Math.exp(delta * (event.ctrlKey ? 0.012 : 0.0022)))),
       nx: (x / canvas.clientWidth) * 2 - 1,
       ny: 1 - (y / canvas.clientHeight) * 2,
       node: pick(x, y),
@@ -574,7 +604,7 @@ export function createRenderer(
     shown.group = approach(shown.group, view.group ? 1 : 0, 5);
     shown.reveal = approach(shown.reveal, view.reveal, 14);
     scene.islands.forEach((island, k) => {
-      shown.alpha[k] = approach(shown.alpha[k]!, view.hiddenIslands.includes(island) ? 0.045 : 1, 9);
+      shown.alpha[k] = approach(shown.alpha[k]!, view.hiddenIslands.includes(island) ? 0 : 1, 9);
       shown.focus[k] = approach(shown.focus[k]!, view.focusIsland === null || view.focusIsland === island ? 1 : 0.12, 10);
     });
     if (moveProgress < 1) {
@@ -649,7 +679,7 @@ export function createRenderer(
     const colours = new Float32Array(MAX_ISLANDS * 3);
     scene.islands.forEach((island, k) =>
       colours.set(
-        hexChannels(islandColor(island)).map((channel) => channel / 255),
+        hexChannels(scene!.directed?.palette[k] ?? islandColor(island)).map((channel) => channel / 255),
         k * 3
       )
     );
@@ -677,16 +707,18 @@ export function createRenderer(
       gl!.uniform1f(u.uNow!, t);
     };
 
-    if (view.layers.paths && edgeCount) {
+    if (view.layers.paths && edgeCount && !scene.directed) {
       graphUniforms(lines, 0.05 * edgeGain, 1);
       gl!.bindVertexArray(edgeVao);
       gl!.drawArrays(gl!.LINES, 0, edgeCount * 2);
     }
     // Cluster sizes too were tuned for huge graphs; a run's few hundred clusters would be dots a pixel or two wide.
     const pointBoost = Math.min(3, Math.max(1, Math.sqrt(1500 / Math.max(scene.count, 1))));
-    const pointScale = 1.35 * dpr * pointBoost;
+    const directedScale = Math.max(3.4, 11 * Math.min(1, Math.sqrt(160 / Math.max(scene.count, 1))));
+    const pointScale = dpr * (scene.directed ? directedScale : 1.35 * pointBoost);
     // A core and halo covers less of its square than main's soft glow did, so it gets more light to look as bright.
     graphUniforms(points, (view.layers.paths ? 0.14 : 0.42) * nodeGain * 1.8, pointScale);
+    gl!.uniform1i(points.uniforms.uDirected!, Number(!!scene.directed));
     gl!.bindVertexArray(nodeVao);
     gl!.drawArrays(gl!.POINTS, 0, scene.count);
 
@@ -749,15 +781,38 @@ export function createRenderer(
       if (!p) continue;
       [screenX[i], screenY[i]] = p;
       screenGrow[i] = coreGrowth(pointScale, scene.size[i]!, p[2], view.nodeSize, dpr);
+      // The directed view uses the unscaled point shader. Its core spans up to 0.45 of the sprite diameter.
+      if (scene.directed) screenRadius[i] = (0.225 * Math.min(96, (pointScale * scene.size[i]!) / p[2])) / dpr;
     }
     const at = (i: number) => (i >= 0 && onScreen[i] ? ([screenX[i]!, screenY[i]!] as const) : null);
+    const shownNode = (i: number) => scene!.reveal[i]! <= shown.reveal && visibleSlot(scene!.slot[i]!);
+    // Where the segment from a node in front of the camera to one behind it leaves the view, so the line still points the right way.
+    const toward = (from: number, to: number) => {
+      const m = viewProjection;
+      if (!m) return null;
+      const a = worldOf(from);
+      const b = worldOf(to);
+      const depth = (p: Vec3) => m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!;
+      const wa = depth(a);
+      const wb = depth(b);
+      if (wa <= 0 || wb >= wa) return null;
+      const t = (wa - Math.max(1e-3, wa * 0.02)) / (wa - wb);
+      const p = project([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
+      return p ? ([p[0], p[1]] as const) : null;
+    };
+    overlayScale = dpr;
+    directedPaths.clear();
     drawOverlay(ctx!, dpr, {
       scene,
       view,
       width: canvas.clientWidth,
       height: canvas.clientHeight,
       at,
+      shownNode,
+      toward,
       grow: (i) => screenGrow[i] ?? 0,
+      radius: (i) => screenRadius[i] ?? 0,
+      directedPaths,
       // The card fades in once the camera has arrived at the best.
       tour: tour
         ? {
@@ -788,7 +843,7 @@ export function createRenderer(
       retarget(next, height);
       if (first && !start) cam = resetCamera();
       if (first && !start && !reducedMotion()) {
-        // The camera swings in from a wider angle the first time the network opens.
+        // The camera swings in from a wider angle the first time the graph opens.
         const from = { ...cam, az: cam.az - 0.9, el: Math.min(TOP_DOWN.el, cam.el + 0.25), dist: cam.dist * 1.4 };
         tween = { from, to: { ...cam }, start: performance.now() + 80, duration: 1800 };
         cam = from;
@@ -804,7 +859,11 @@ export function createRenderer(
         retarget(scene, next.height);
         // Ungrouped, flat is seen from straight above, so going to or from flat resets the view.
         if (!next.group && (previous.height === 'flat' || next.height === 'flat')) {
-          resetView();
+          if (scene.directed) {
+            stopMotion();
+            cam = resetCamera();
+            invalidate();
+          } else resetView();
           return;
         }
         // Otherwise a new height moves every cluster up or down; the camera follows the selected one so it stays in view.
@@ -836,7 +895,7 @@ export function createRenderer(
     zoomBy(factor) {
       tween = null;
       if (tour) stopMotion();
-      zoom = { target: Math.max(0.05, Math.min(16, (zoom?.target ?? cam.dist) / factor)), nx: 0, ny: 0, node: -1 };
+      zoom = { target: Math.max(0.05, Math.min(farthest(), (zoom?.target ?? cam.dist) / factor)), nx: 0, ny: 0, node: -1 };
       invalidate();
     },
     toggleTour,

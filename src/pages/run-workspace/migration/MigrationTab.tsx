@@ -11,6 +11,7 @@ import { useCompactLayout, useCoarsePointer } from '@/responsive.ts';
 import { locationHref } from '@/route.ts';
 import type { Run, RunResult } from '@/types.ts';
 
+import MigrantOutcomes from './MigrantOutcomes.tsx';
 import { arrivalsOf, comparison } from './migration.ts';
 
 import './migration.css';
@@ -233,19 +234,26 @@ const OUTCOMES = [
 function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResult['graph']; maximising: boolean }) {
   const compact = useCompactLayout();
   const arrivals = useMemo(() => arrivalsOf(graph), [graph]);
-  const [showAll, setShowAll] = useState(false);
+  const [page, setPage] = useState(0);
   const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]['key']>('all');
+  const pick = (key: typeof outcome) => {
+    setOutcome(key);
+    setPage(0);
+  };
   if (!arrivals.length) return null;
   const toneOf = (arrival: (typeof arrivals)[number]) => comparison(arrival, maximising)?.tone;
   const count = (key: (typeof OUTCOMES)[number]['key']) =>
     key === 'all' ? arrivals.length : arrivals.filter((arrival) => toneOf(arrival) === key).length;
   const better = count('arrival-better');
   const matching = outcome === 'all' ? arrivals : arrivals.filter((arrival) => toneOf(arrival) === outcome);
-  const shown = showAll ? matching : matching.slice(0, 10);
-  // Each cluster opens in the Network tab, selected and centred.
+  // Ten links a page keep the list as tall as the cards around it.
+  const pages = Math.max(1, Math.ceil(matching.length / 10));
+  const current = Math.min(page, pages - 1);
+  const shown = matching.slice(current * 10, current * 10 + 10);
+  // Each cluster opens in the Search tab, selected and centred.
   const cluster = (id: number, best: number | null) => (
     <>
-      <Link className="cluster-link" href={locationHref(runId, 'network', id)} title="Show this cluster in the network">
+      <Link className="cluster-link" href={locationHref(runId, 'search', id)} title="Show this cluster in Search">
         #{id}
       </Link>{' '}
       <span className="muted">· {fitness(best)}</span>
@@ -283,14 +291,14 @@ function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResul
                 </>
               ),
             }))}
-            onChange={setOutcome}
+            onChange={pick}
           />
         ) : (
           <select
             className="input arrival-filter"
             aria-label="Arrival cluster's best"
             value={outcome}
-            onChange={(event) => setOutcome(event.target.value as typeof outcome)}
+            onChange={(event) => pick(event.target.value as typeof outcome)}
           >
             {OUTCOMES.map(({ key, label }) => (
               <option key={key} value={key}>
@@ -366,12 +374,18 @@ function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResul
           </table>
         </section>
       )}
-      {matching.length > shown.length && (
-        <div className="table-foot">
-          <button className="button" onClick={() => setShowAll(true)}>
-            Show all {numberFormat.format(matching.length)} links
+      {pages > 1 && (
+        <nav className="table-foot arrival-pages" aria-label="Arrival pages">
+          <button type="button" className="button" disabled={current === 0} onClick={() => setPage(current - 1)}>
+            Previous
           </button>
-        </div>
+          <span className="muted">
+            {numberFormat.format(current * 10 + 1)}–{numberFormat.format(current * 10 + shown.length)} of {numberFormat.format(matching.length)}
+          </span>
+          <button type="button" className="button" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>
+            Next
+          </button>
+        </nav>
       )}
     </>
   );
@@ -588,6 +602,8 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
           </div>
         )}
       </div>
+
+      <MigrantOutcomes analysis={result.explainability.migration_outcomes} maximising={result.run.maximising} />
 
       <Arrivals runId={run.run_id} graph={result.graph} maximising={result.run.maximising} />
     </>

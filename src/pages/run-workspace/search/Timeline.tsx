@@ -6,7 +6,7 @@ import { numberFormat } from '@/format.ts';
 import { vars } from '@/style.ts';
 import { MorphIcon, PAUSE, PLAY } from '@/pages/run-workspace/viewer/tour.tsx';
 
-import type { Scene } from './scene.ts';
+import type { Scene } from '@/pages/run-workspace/viewer/graph/scene.ts';
 
 import './timeline.css';
 

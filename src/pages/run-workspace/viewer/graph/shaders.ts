@@ -56,12 +56,20 @@ export const POINT_FRAGMENT = `
 precision highp float;
 in vec3 vColour; in float vAlpha; in float vRing;
 uniform float uNodeSize;
+uniform bool uDirected;
 ${EMIT}
 void main(){
   float grown = 0.31 * uNodeSize + 0.69 * min(uNodeSize, 1.0);
   // The distance from the centre in the unscaled point's radii, less the core's growth, so outside the core the
   // unscaled point's shape repeats.
   float r = length(gl_PointCoord - 0.5) * 2.0 * grown / min(uNodeSize, 1.0) - 0.31 * max(uNodeSize - 1.0, 0.0);
+  if (uDirected) {
+    float core = 1.0 - smoothstep(0.31, 0.45, r);
+    float halo = 0.10 * (1.0 - smoothstep(0.40, 0.85, r));
+    float shine = 1.0 - smoothstep(0.0, 0.26, length(gl_PointCoord - vec2(0.46, 0.44)));
+    emit(mix(vColour * 0.84, vec3(1.0), 0.30 * shine), max(core, halo) * vAlpha * 1.55, 0.0);
+    return;
+  }
   float a = max(1.0 - smoothstep(0.26, 0.36, r), 0.35 * pow(smoothstep(1.0, 0.3, r), 2.0));
   float ring = smoothstep(0.50, 0.72, r) * smoothstep(1.0, 0.80, r) * vRing;
   emit(vColour, a * vAlpha, ring * vAlpha * 2.2);

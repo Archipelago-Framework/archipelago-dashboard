@@ -46,6 +46,14 @@ export type Scene = {
   islandBest: number[];
   runBest: number;
   maxTraversals: number;
+  // LONs use colour categories and show direction on each transition.
+  directed?: {
+    palette: readonly string[];
+    edgeColours: readonly (string | undefined)[];
+    // Plain edges a coloured link joins the same way; they show only while the links are hidden.
+    covered?: readonly boolean[];
+    edgeStyle?: 'muted';
+  };
 };
 
 // Heights run from -0.9 (bottom) to 0.9 (top).
