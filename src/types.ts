@@ -442,6 +442,7 @@ export type RunResult = {
     attractors: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
     lineage: LineageAttribution | ExplainabilityAnalysisUnavailable;
     lon: LonAnalysis | ExplainabilityAnalysisUnavailable;
+    migration_outcomes: { status: 'ready'; outcomes: MigrationOutcome[] } | ExplainabilityAnalysisUnavailable;
   };
   malformed_rows: number;
   warnings: string[];
@@ -510,4 +511,20 @@ type PathMigration = {
   target_island: number;
   generation: number;
   improved: boolean;
+};
+
+export type MigrationOutcome = {
+  generation: number;
+  source: number;
+  target: number;
+  migrant: number;
+  // The receiving population's leader just before the delivery, or the island's best so far when the runner didn't log the leader.
+  baseline: number | null;
+  baseline_kind: 'leader' | 'best_so_far';
+  // The best score among the migrant's descendants on the receiving island until the next delivery there.
+  descendant_before_next: number | null;
+  // Whether the island's leader a few generations later descends from the migrant; null when that can't be settled.
+  reached_leader: boolean | null;
+  unknown_reason: 'no_window' | 'several_deliveries' | 'another_migration' | 'no_leader' | 'no_lineage' | null;
+  leader_after: number | null;
 };

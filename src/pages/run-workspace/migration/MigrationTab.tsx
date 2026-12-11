@@ -11,6 +11,7 @@ import { useCompactLayout, useCoarsePointer } from '@/responsive.ts';
 import { locationHref } from '@/route.ts';
 import type { Run, RunResult } from '@/types.ts';
 
+import MigrantOutcomes from './MigrantOutcomes.tsx';
 import { arrivalsOf, comparison } from './migration.ts';
 
 import './migration.css';
@@ -588,6 +589,8 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
           </div>
         )}
       </div>
+
+      <MigrantOutcomes analysis={result.explainability.migration_outcomes} maximising={result.run.maximising} />
 
       <Arrivals runId={run.run_id} graph={result.graph} maximising={result.run.maximising} />
     </>
