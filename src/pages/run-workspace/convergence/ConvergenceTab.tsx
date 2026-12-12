@@ -9,9 +9,10 @@ import LineChart from '@/pages/run-workspace/charts/LineChart.tsx';
 import { historyByIsland } from '@/pages/run-workspace/history.ts';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { usePhoneLayout } from '@/responsive.ts';
-import type { IslandEnd, Run, RunResult } from '@/types.ts';
+import type { IslandEnd, Run } from '@/types.ts';
 
 import { convergenceVerdict, describeDiversity, diversitySample, meanSpread, pointAt } from './convergence.ts';
+import { type ConvergenceData, LiveMark, type LiveView, useLiveConvergence } from './live.tsx';
 
 import './convergence.css';
 
@@ -34,10 +35,26 @@ const lastOf = (values: (number | null)[]) => values.filter((value) => value !==
 const afterFormat = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 });
 const percentAfter = (share: number) => (share > 0 && share < 0.0001 ? '<0.01%' : afterFormat.format(share));
 
+// A running island is flagged once its time without improving reaches this share of the stagnation limit.
+const NEAR_LIMIT = 0.75;
+
 const formatDiversity = (value: number | null) => (value === null ? '—' : value.toFixed(3));
 
-// Generations the island went without improving before it stopped: from runner
-function WithoutImprovement({ end, limit }: { end: IslandEnd | null; limit: number }) {
+// Generations the island went without improving before it stopped, from the runner; while it runs, so far.
+function WithoutImprovement({ end, limit, running }: { end: IslandEnd | null; limit: number; running?: number }) {
+  if (!end && running !== undefined) {
+    const near = limit > 0 && running >= limit * NEAR_LIMIT;
+    return (
+      <>
+        {running} {limit > 0 && <span className="muted">/ {numberFormat.format(limit)}</span>} generations
+        {near && (
+          <span className="stagnation-flag" title={`Stops after ${numberFormat.format(limit)} generations without improving`}>
+            Stagnating
+          </span>
+        )}
+      </>
+    );
+  }
   const since = end?.since_improvement ?? null;
   const stagnated = end?.reason === 'stagnation';
   return (
@@ -96,7 +113,16 @@ function fullWidth(row: HTMLElement | null) {
   return width;
 }
 
-function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers }: { result: RunResult } & StagnationControl) {
+// live, a streamed run's status and generations without improving per island, marks its progress standing in for the result.
+function Convergence({
+  result,
+  live: stream,
+  showStagnationMarkers,
+  onToggleStagnationMarkers,
+}: { result: ConvergenceData; live?: LiveView } & StagnationControl) {
+  const live = stream !== undefined;
+  const liveSince = stream?.since;
+
   const phone = usePhoneLayout();
   const maximising = result.run.maximising;
   const histories = useMemo(() => historyByIsland(result.history), [result]);
@@ -206,10 +232,10 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
         },
         {
           name: 'Without improvement',
-          value: <WithoutImprovement end={islands.get(island)?.end ?? null} limit={stagnationLimit} />,
+          value: <WithoutImprovement end={islands.get(island)?.end ?? null} limit={stagnationLimit} running={liveSince?.get(island)} />,
         },
-        { name: 'Final mean', value: fitness(lastOf(mean)) },
-        { name: 'Final diversity', value: formatDiversity(lastOf(diversity)) },
+        { name: live ? 'Latest mean' : 'Final mean', value: fitness(lastOf(mean)) },
+        { name: live ? 'Latest diversity' : 'Final diversity', value: formatDiversity(lastOf(diversity)) },
       ],
     };
   });
@@ -228,6 +254,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
     <>
       <div ref={controls} className={`convergence-controls${shortIslands ? ' convergence-controls-short' : ''}`}>
         <Segmented label="Metric" value={metric} options={METRICS} onChange={setMetric} />
+        {stream && <LiveMark connection={stream.connection} updatedAt={stream.updatedAt} />}
         <div className="island-toggles" role="group" aria-label="Islands">
           {histories.map(({ island }) => (
             <button
@@ -385,7 +412,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
         <section className="card island-results" aria-label="Island results">
           <div className="island-results-heading">
             <h3>Island results</h3>
-            <span>Final best</span>
+            <span>{live ? 'Best so far' : 'Final best'}</span>
           </div>
           {islandRows.map((row) => (
             <details key={row.island}>
@@ -411,7 +438,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
             <thead>
               <tr>
                 <th>Island</th>
-                <th className="align-right">Final best</th>
+                <th className="align-right">{live ? 'Best so far' : 'Final best'}</th>
                 {islandRows[0]?.details.map(({ name }) => (
                   <th className="align-right" key={name}>
                     {name}
@@ -445,6 +472,9 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
 }
 
 export default function ConvergenceTab({ run, result, ...stagnationControl }: { run: Run; result: ResultQuery } & StagnationControl) {
-  if (!result.data) return <NoResult run={run} result={result} />;
-  return <Convergence result={result.data} {...stagnationControl} />;
+  const live = useLiveConvergence(run, result);
+  if (result.data) return <Convergence result={result.data} {...stagnationControl} />;
+  if (live === 'waiting') return <EmptyState icon="spinner" title="Waiting for live data" />;
+  if (live) return <Convergence result={live.data} live={live} {...stagnationControl} />;
+  return <NoResult run={run} result={result} />;
 }

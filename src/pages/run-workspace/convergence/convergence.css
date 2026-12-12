@@ -414,3 +414,14 @@
     order: 1;
   }
 }
+
+.live-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  margin-left: 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}

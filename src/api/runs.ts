@@ -6,6 +6,10 @@ export const NAME_MAX = 100;
 
 export const isFinished = (status: RunStatusName) => status === 'done' || status === 'failed' || status === 'cancelled';
 
+const STREAMING: RunStatusName[] = ['queued', 'running', 'clustering'];
+
+export const isStreamingRun = (run: Run) => run.stream && STREAMING.includes(run.status);
+
 type RunQuery = { status?: RunStatusName; cursor?: string };
 
 export function getRuns(query: RunQuery, signal?: AbortSignal): Promise<RunPage> {

@@ -117,7 +117,7 @@ describe('RunWorkspace loading', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     let status: 'running' | 'done' = 'running';
     const fetchMock = await openApp('/runs/run-1/convergence', {
-      'GET /runs/run-1': () => ({ body: makeRun('run-1', { status }) }),
+      'GET /runs/run-1': () => ({ body: makeRun('run-1', { status, stream: false }) }),
       'GET /runs/run-1/result': () => ({ body: makeResult() }),
     });
     await settle();

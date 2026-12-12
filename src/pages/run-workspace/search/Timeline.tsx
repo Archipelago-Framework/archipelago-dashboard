@@ -37,7 +37,7 @@ function Counts({ scene, progress, evaluations }: { scene: Scene; progress: numb
   );
 }
 
-const CONNECTION: Record<LiveGraphState['connection'], { label: string; dot: 'open' | 'waiting' | 'lost' }> = {
+export const CONNECTION: Record<LiveGraphState['connection'], { label: string; dot: 'open' | 'waiting' | 'lost' }> = {
   connecting: { label: 'Connecting…', dot: 'waiting' },
   open: { label: 'Live', dot: 'open' },
   reconnecting: { label: 'Reconnecting…', dot: 'waiting' },
