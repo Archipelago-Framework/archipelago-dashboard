@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 import { useLiveGraph, type LiveGraphState } from '@/api/events.ts';
+import { isStreamingRun } from '@/api/runs.ts';
 import Icon from '@/components/Icon.tsx';
 import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
@@ -246,10 +247,8 @@ function Search({
   );
 }
 
-const STREAMING: Run['status'][] = ['queued', 'running', 'clustering'];
-
 export default function SearchTab({ run, result, ...view }: { run: Run; result: ResultQuery } & ViewProps) {
-  const streaming = run.stream && STREAMING.includes(run.status) && !result.data;
+  const streaming = isStreamingRun(run) && !result.data;
   const live = useLiveGraph(run.run_id, streaming);
   if (result.data) return <Search run={run} graph={result.data.search.graph} result={result.data} live={null} {...view} />;
   if (live.graph?.nodes.id.length) return <Search run={run} graph={live.graph} result={null} live={live} {...view} />;
@@ -259,6 +258,7 @@ export default function SearchTab({ run, result, ...view }: { run: Run; result: 
         <RetryCountdown live={live} />
       </EmptyState>
     );
-  if (streaming) return <EmptyState icon="spinner" title={live.connection === 'reconnecting' ? 'Reconnecting to the run' : 'Waiting for clusters'} />;
+  if (streaming)
+    return <EmptyState icon="spinner" title={live.connection === 'reconnecting' ? 'Reconnecting to the run' : 'Waiting for live data'} />;
   return <NoResult run={run} result={result} />;
 }

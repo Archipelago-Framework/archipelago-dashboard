@@ -76,21 +76,27 @@ describe('live convergence', () => {
     expect(liveConvergence({ ...progress(), history: arrived([]) })).toBeNull();
   });
 
-  it('shows a streamed run’s convergence as it goes and flags an island near the stagnation limit', async () => {
+  it('shows a streamed run’s convergence as it goes, flags an island near the stagnation limit, and dims the tabs with nothing live', async () => {
     stream.progress = progress();
     await renderWorkspace('convergence', { run: makeRun('run-1', { status: 'running', stream: true }) });
     expect(document.querySelector('.live-mark .network-live')?.textContent).toBe('Live');
     expect(screen.getByText('Best so far', { selector: 'th' })).toBeTruthy();
     expect(screen.getAllByText('Stagnating')).toHaveLength(1);
+    const dimmed = [...document.querySelectorAll('.run-tab.run-tab-later')].map((tab) => tab.textContent);
+    expect(dimmed).toContain('Overview');
+    expect(dimmed).not.toContain('Search');
+    expect(dimmed).not.toContain('Convergence');
+    expect(document.querySelector<HTMLAnchorElement>('.run-tab.run-tab-later')?.getAttribute('href')).toBeTruthy();
   });
 
-  it('waits for live data, and shows a finished run as usual', async () => {
+  it('waits for live data, and leaves a finished run’s tabs and chart as usual', async () => {
     stream.progress = null;
     await renderWorkspace('convergence', { run: makeRun('run-1', { status: 'running', stream: true }) });
     expect(screen.getByText('Waiting for live data')).toBeTruthy();
 
     cleanup();
     await renderWorkspace('convergence');
+    expect(document.querySelector('.run-tab-later')).toBeNull();
     expect(document.querySelector('.live-mark')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useRenameRun } from '@/api/queries.ts';
-import { isFinished, NAME_MAX } from '@/api/runs.ts';
+import { isFinished, isStreamingRun, NAME_MAX } from '@/api/runs.ts';
 import { useNow } from '@/clock.ts';
 import Icon, { type IconName } from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
@@ -26,6 +26,7 @@ const RUN_TAB_ICONS = {
   lineage: 'lineage',
   details: 'info',
 } satisfies Record<RunTab, IconName>;
+const LIVE_TABS: RunTab[] = ['search', 'convergence'];
 const MORE_VIEWS: RunTab[] = RUN_TABS.filter((tab) => tab !== 'overview' && tab !== 'search');
 
 // Active runs count up every second. The header shows when the run started or was created.
@@ -162,6 +163,8 @@ function RunMenu({ run }: { run: Run }) {
 
 // The underline slides between tabs; it is placed without a transition the first time.
 function Tabs({ run, tab }: { run: Run; tab: RunTab }) {
+  // During a streamed run only Search and Convergence show anything; the rest fill in when it finishes.
+  const later = (name: RunTab) => isStreamingRun(run) && !LIVE_TABS.includes(name);
   const id = run.run_id;
   const moreTab = MORE_VIEWS.includes(tab) ? tab : null;
   const nav = useRef<HTMLElement>(null);
@@ -197,7 +200,7 @@ function Tabs({ run, tab }: { run: Run; tab: RunTab }) {
       {RUN_TABS.map((name) => (
         <Link
           key={name}
-          className={`run-tab${name === tab ? ' run-tab-active' : ''}${MORE_VIEWS.includes(name) ? ' run-tab-secondary' : ''}`}
+          className={`run-tab${name === tab ? ' run-tab-active' : ''}${MORE_VIEWS.includes(name) ? ' run-tab-secondary' : ''}${later(name) ? ' run-tab-later' : ''}`}
           href={runHref(id, name)}
           aria-current={name === tab ? 'page' : undefined}
         >

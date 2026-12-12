@@ -433,3 +433,10 @@
 .run-tabs.run-tabs-more-right {
   --fade-right: 40px;
 }
+
+.run-tab.run-tab-later:not(.run-tab-active) {
+  opacity: 0.4;
+}
+.run-tab.run-tab-later:not(.run-tab-active):hover {
+  opacity: 0.75;
+}
