@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { mockBackend } from '@/test/backend.ts';
 import { makeResult, makeRun } from '@/test/fixtures.ts';
-import type { Graph, GraphDelta, RunPage, RunStatusName } from '@/types.ts';
+import type { Graph, GraphDelta, History, RunPage, RunStatusName } from '@/types.ts';
 
 import { useLiveGraph } from './events.ts';
 import { useRun } from './queries.ts';
@@ -32,10 +32,16 @@ class FakeSource {
     this.readyState = 1;
     this.onopen?.();
   }
-  send(nodes: number) {
-    this.emit(
-      new MessageEvent('update', { data: JSON.stringify({ status: 'live', search: { graph: firstNodes(nodes) }, migration: { routes: [] } }) })
-    );
+  send(nodes: number, generations: number[] = []) {
+    const update = {
+      status: 'live',
+      run: result.run,
+      islands: result.islands,
+      history: rows(generations),
+      search: { graph: firstNodes(nodes) },
+      migration: { routes: [] },
+    };
+    this.emit(new MessageEvent('update', { data: JSON.stringify(update) }));
   }
   // The browser gives up on the connection, as it does when the backend answers with an error.
   giveUp() {
@@ -51,7 +57,21 @@ class FakeSource {
 }
 
 const none = { id: [] } as never;
-const graph: Graph = makeResult().search.graph;
+const result = makeResult();
+const graph: Graph = result.search.graph;
+// Island 0's summaries for the given generations, as one update's new history.
+const rows = (generations: number[]): History => ({
+  ...result.history,
+  island: generations.map(() => 0),
+  generation: generations,
+  evaluations: generations.map((generation) => (generation + 1) * 10),
+  best: generations.map(() => 1),
+  best_so_far: generations.map(() => 1),
+  mean: generations.map(() => 1),
+  std: generations.map(() => 1),
+  diversity: generations.map(() => 0.5),
+  diversity_sample_size: generations.map(() => null),
+});
 // An update holding the graph's first `count` nodes, as a stream replaying from the start sends them.
 function firstNodes(count: number): GraphDelta {
   const nodes = Object.fromEntries(
@@ -110,6 +130,32 @@ describe('useLiveGraph', () => {
     expect(nodes()).toBe(3);
     act(() => FakeSource.opened[2]!.send(5));
     expect(nodes()).toBe(5);
+  });
+
+  it('adds each update’s new generations to the ones before, and starts again from none when a new connection replays', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('EventSource', FakeSource);
+    FakeSource.opened = [];
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result: live } = renderHook(() => useLiveGraph('run-1', true), { wrapper });
+    const generations = () => live.current.progress?.history.generation;
+
+    act(() => {
+      FakeSource.opened[0]!.open();
+      FakeSource.opened[0]!.send(0, [0, 1]);
+      FakeSource.opened[0]!.send(0, [2]);
+    });
+    expect(generations()).toEqual([0, 1, 2]);
+    expect(live.current.progress?.run?.islands).toEqual(result.run.islands);
+
+    act(() => FakeSource.opened[0]!.giveUp());
+    act(() => vi.advanceTimersByTime(2000));
+    act(() => {
+      FakeSource.opened[1]!.open();
+      FakeSource.opened[1]!.send(0, [0, 1]);
+    });
+    expect(generations()).toEqual([0, 1]);
   });
 
   it('pauses polling the run while its stream is open, resumes when the stream is lost, and keeps the lists in step', async () => {

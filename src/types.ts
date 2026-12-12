@@ -68,7 +68,7 @@ export type Health = { status: 'ok' | 'unavailable'; version: string; ready: boo
 // archipelago's Result and streamed Update.
 // Tables that grow with the run are columns: row i is position i in every list.
 
-type RunInfo = {
+export type RunInfo = {
   run_id: string;
   algorithm: string;
   benchmark: string;
@@ -92,7 +92,7 @@ export type TerminationReason = 'stagnation' | 'max_evaluations' | 'max_generati
 export type IslandEnd = { reason: TerminationReason; generations: number; evaluations: number; since_improvement: number | null };
 
 // best is null without a usable evaluation, end is null when the island crashed.
-type Island = { island: number; best: IslandBest | null; end: IslandEnd | null };
+export type Island = { island: number; best: IslandBest | null; end: IslandEnd | null };
 
 // The runner's generation_end statistics, one row per island and generation, sorted by both. Empty without them.
 export type History = {
@@ -470,6 +470,10 @@ export type GraphDelta = {
 export type RunUpdate = {
   status: 'warming_up' | 'live';
   maximising: boolean | null;
+  // From the runner's events, so they arrive while clustering warms up; history holds only the generations new since the last update.
+  run: RunInfo | null;
+  islands: Island[];
+  history: History;
   search: { graph: GraphDelta; layout: LayoutInfo | null; pipeline: Pipeline };
   migration: { routes: MigrationRoute[] };
   issues: Issues;
