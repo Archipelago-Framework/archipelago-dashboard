@@ -4,10 +4,23 @@ import Icon from '@/components/Icon.tsx';
 import { usePhoneLayout } from '@/responsive.ts';
 import { maxOf, minOf } from '@/math.ts';
 import { ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { reducedMotion } from '@/style.ts';
 
 import './chart.css';
 
-type Series = { key: number; label: string; color: string; xs: number[]; ys: (number | null)[]; endCross?: boolean };
+type Series = {
+  key: number;
+  label: string;
+  color: string;
+  xs: number[];
+  ys: (number | null)[];
+  endCross?: boolean;
+  // A range shaded around the line in its colour, e.g. a mean ± one standard deviation.
+  // Switching a band on grows it out of its line and switching it off shrinks it back; only a shown band counts toward the axis.
+  band?: { low: (number | null)[]; high: (number | null)[]; hidden?: boolean };
+  // Extra text after a point's value in the tooltip.
+  note?: (index: number) => ReactNode;
+};
 
 type Props = {
   label: string;
@@ -44,6 +57,40 @@ export type Guide = { x: number; mark: 'up' | 'down' | 'both' };
 
 const MARGIN = { top: 12, right: 16, bottom: 46, left: 60 };
 const END_STAGNATION_CROSS = 'M0,0L-4.5,-4.5M0,0L4.5,4.5M0,0L-4.5,4.5M0,0L4.5,-4.5';
+
+// A pair of numbers to draw with, such as the y range, eased from the pair on screen when it changes, so a line or band coming or going moves the rest smoothly.
+// A new replayKey redraws the chart from scratch, so it jumps.
+type Easing = { key: string; from: readonly [number, number]; range: readonly [number, number] };
+function useEased(target: readonly [number, number] | null, replayKey: string) {
+  const [last, setLast] = useState({ target, replayKey });
+  const [easing, setEasing] = useState<Easing | null>(null);
+  const [low, high] = target ?? [NaN, NaN];
+  // Starting the ease during render keeps the old range on screen; set in an effect, the new range would flash for a frame first.
+  if (last.replayKey !== replayKey || last.target?.[0] !== target?.[0] || last.target?.[1] !== target?.[1]) {
+    const shown = easing?.key === replayKey ? easing.range : last.target;
+    setLast({ target, replayKey });
+    setEasing(last.replayKey === replayKey && shown && target && !reducedMotion() ? { key: replayKey, from: shown, range: shown } : null);
+  }
+  // Frames set whole values from the starting range this render holds: an updater reading the previous state can see a stale one.
+  const from = easing?.key === replayKey ? easing.from : null;
+  useEffect(() => {
+    if (!from || Number.isNaN(low)) return;
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 400));
+      const eased = 1 - (1 - t) ** 3;
+      setEasing(t < 1 ? { key: replayKey, from, range: [from[0] + (low - from[0]) * eased, from[1] + (high - from[1]) * eased] } : null);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [from, low, high, replayKey]);
+  return easing?.key === replayKey ? easing.range : target;
+}
+
+// A band's edges can reach zero or below even when the line can't, so on a log axis those points are left out.
+const bandY = (value: number | null | undefined, log: boolean) => (value == null || (log && value <= 0) ? null : log ? Math.log10(value) : value);
 
 const tickFormat = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 });
 
@@ -154,10 +201,27 @@ export default function LineChart({
   // On a log axis every value is plotted as its log10; the caller only offers log when all values are positive.
   const toY = (value: number | null) => (value === null ? null : log ? Math.log10(value) : value);
 
+  const target = useMemo(() => {
+    const ys = series
+      .flatMap((s) => [
+        ...s.ys.map((value) => (value === null ? null : log ? Math.log10(value) : value)),
+        ...(s.band && !s.band.hidden ? [...s.band.low, ...s.band.high].map((value) => bandY(value, log)) : []),
+      ])
+      .filter((v) => v !== null);
+    if (!ys.length) return null;
+    const low = minOf(ys);
+    const high = maxOf(ys);
+    const pad = (high - low) * 0.05 || Math.abs(low) * 0.1 || 1;
+    return [low - pad, high + pad] as const;
+  }, [series, log]);
+  const range = useEased(target, replayKey);
+  const bandsShown = series.some((s) => s.band && !s.band.hidden);
+  // How far the bands reach from their lines, from 0 to 1, so switching them animates on every run, not only when the axis moves.
+  const grow = useEased(bandsShown ? [1, 1] : [0, 0], replayKey)?.[0] ?? 0;
+
   const scales = useMemo(() => {
     const xs = series.flatMap((s) => s.xs);
-    const ys = series.flatMap((s) => s.ys.map((value) => (value === null ? null : log ? Math.log10(value) : value))).filter((v) => v !== null);
-    if (!xs.length || !ys.length || width === 0 || height === 0) return null;
+    if (!xs.length || !range || width === 0 || height === 0) return null;
     const x0 = minOf(xs);
     const x1 = maxOf(xs);
     const plotRight = width - MARGIN.right;
@@ -165,11 +229,7 @@ export default function LineChart({
     const sx = (x: number) => MARGIN.left + ((x - x0) / (x1 - x0 || 1)) * plotWidth;
     const plotTop = MARGIN.top + shadeTop;
     const plotBottom = height - MARGIN.bottom - shadeBottom;
-    let y0 = minOf(ys);
-    let y1 = maxOf(ys);
-    const pad = (y1 - y0) * 0.05 || Math.abs(y0) * 0.1 || 1;
-    y0 -= pad;
-    y1 += pad;
+    const [y0, y1] = range;
     const plotHeight = plotBottom - plotTop;
 
     // Text widths are estimated from the character count; the pills' padding absorbs the difference.
@@ -201,7 +261,7 @@ export default function LineChart({
       xTicks: niceTicks(x0, x1, Math.max(3, Math.floor(plotWidth / 110))),
       yTicks: (log ? logTicks(y0, y1) : niceTicks(y0, y1, 5)).filter((tick) => tick >= y0 && tick <= y1),
     };
-  }, [series, log, width, height, shades, shadeTop, shadeBottom]);
+  }, [series, range, log, width, height, shades, shadeTop, shadeBottom]);
 
   const paths = useMemo(() => {
     if (!scales) return [];
@@ -221,9 +281,36 @@ export default function LineChart({
         d += `${pen ? 'L' : 'M'}${plotX},${plotY}`;
         pen = true;
       });
-      return { key: s.key, color: s.color, d, endCross: s.endCross && d ? `translate(${plotX},${plotY})` : null };
+      let band = '';
+      if (s.band && grow > 0) {
+        const { low, high } = s.band;
+        let run: number[] = [];
+        const close = () => {
+          if (run.length > 1) {
+            const edge = (values: (number | null)[], i: number) => {
+              const reach = bandY(values[i], log)!;
+              const line = bandY(s.ys[i], log);
+              return `${scales.sx(s.xs[i]!).toFixed(1)},${scales.sy(line === null ? reach : line + (reach - line) * grow).toFixed(1)}`;
+            };
+            band += `M${run.map((i) => edge(high, i)).join('L')}L${[...run]
+              .reverse()
+              .map((i) => edge(low, i))
+              .join('L')}Z`;
+          }
+          run = [];
+        };
+        s.xs.forEach((_, i) => (bandY(low[i], log) === null || bandY(high[i], log) === null ? close() : run.push(i)));
+        close();
+      }
+      return {
+        key: s.key,
+        color: s.color,
+        d,
+        band,
+        endCross: s.endCross && d ? `translate(${plotX},${plotY})` : null,
+      };
     });
-  }, [series, scales, log]);
+  }, [series, scales, log, grow]);
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     if (!scales) return;
@@ -247,7 +334,7 @@ export default function LineChart({
           .filter((s) => s.xs.length)
           .map((s) => {
             const i = nearest(s.xs, crossX);
-            return { series: s, x: s.xs[i]!, y: s.ys[i] ?? null };
+            return { series: s, x: s.xs[i]!, y: s.ys[i] ?? null, note: s.note?.(i) };
           })
           .sort((a, b) => (a.y === null ? 1 : b.y === null ? -1 : better === 'lower' ? a.y - b.y : b.y - a.y));
 
@@ -277,7 +364,10 @@ export default function LineChart({
         <div key={row.series.key} className="hover-tip-row">
           <i className="swatch" style={{ background: row.series.color }} />
           {row.series.label}
-          <b>{formatY(row.y)}</b>
+          <b>
+            {formatY(row.y)}
+            {row.note && <span className="muted"> {row.note}</span>}
+          </b>
         </div>
       ))}
     </div>
@@ -286,7 +376,7 @@ export default function LineChart({
     <svg width={width} height={height} role="img" aria-label={label}>
       <g className="chart-grid">
         {scales.yTicks.map((tick) => (
-          <g key={tick}>
+          <g key={tick} className="chart-y-tick">
             <line x1={MARGIN.left} x2={width - MARGIN.right} y1={scales.sy(tick)} y2={scales.sy(tick)} />
             <text x={MARGIN.left - 10} y={scales.sy(tick)} textAnchor="end" dominantBaseline="middle">
               {tickFormat.format(log ? 10 ** tick : tick)}
@@ -387,6 +477,18 @@ export default function LineChart({
         </g>
       )}
       <g key={replayKey}>
+        {paths.map(
+          (path) =>
+            path.band && (
+              <path
+                key={`band-${path.key}`}
+                d={path.band}
+                fill={path.color}
+                fillOpacity={0.12}
+                opacity={highlight === null || highlight === path.key ? 1 : 0.15}
+              />
+            )
+        )}
         {paths.map((path) => (
           <path
             key={path.key}
