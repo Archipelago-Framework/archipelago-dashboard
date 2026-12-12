@@ -259,7 +259,6 @@ export default function SearchTab({ run, result, ...view }: { run: Run; result: 
         <RetryCountdown live={live} />
       </EmptyState>
     );
-  if (streaming)
-    return <EmptyState icon="spinner" title={live.connection === 'reconnecting' ? 'Reconnecting to the run' : 'Waiting for the first clusters'} />;
+  if (streaming) return <EmptyState icon="spinner" title={live.connection === 'reconnecting' ? 'Reconnecting to the run' : 'Waiting for clusters'} />;
   return <NoResult run={run} result={result} />;
 }
