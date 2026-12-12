@@ -280,7 +280,12 @@ function Divergence({ run, result, divergence }: { run: Run; result: RunResult; 
     const count = result.migration.deliveries.source_generation.filter((generation) => shownRounds.has(generation)).length;
     return (
       <>
-        <span className="divergence-hover-window">{windowLabel(index)}</span>
+        <span className="divergence-hover-window">
+          {windowLabel(index)}
+          <span className="divergence-hover-scale">
+            Genome distance {value(divergence.windows.typical_distance[index] ?? null)} · whole run {value(divergence.typical_distance)}
+          </span>
+        </span>
         {count > 0 && previous !== undefined && <MigrationHover change={merged} count={count} gap={[previous + 1, x]} />}
       </>
     );

@@ -198,6 +198,13 @@
   color: var(--ink);
   font-weight: 600;
 }
+.divergence-hover-scale {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
 .divergence-hover-migrations {
   display: grid;
   gap: 7px;

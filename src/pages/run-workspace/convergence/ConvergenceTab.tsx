@@ -11,7 +11,7 @@ import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/ru
 import { usePhoneLayout } from '@/responsive.ts';
 import type { IslandEnd, Run, RunResult } from '@/types.ts';
 
-import { convergenceVerdict, describeDiversity, meanSpread, pointAt } from './convergence.ts';
+import { convergenceVerdict, describeDiversity, diversitySample, meanSpread, pointAt } from './convergence.ts';
 
 import './convergence.css';
 
@@ -104,6 +104,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
   const runBest = result.run.best_island;
   const best = runBest === null ? null : (islands.get(runBest)?.best ?? null);
   const diversityName = describeDiversity(result.history);
+  const sample = diversitySample(result.history);
   const stagnationLimit = result.run.stagnation_generations ?? 0;
   const stagnatedIslands = useMemo(
     () => new Set(result.islands.filter(({ end }) => end?.reason === 'stagnation').map(({ island }) => island)),
@@ -257,7 +258,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
                 ? maximising
                   ? 'Higher is better'
                   : 'Lower is better'
-                : `${diversityName ?? 'As the runner measures it'} · higher means a more varied population`}
+                : `${diversityName ?? 'As the runner measures it'}${sample ? ` (${sample})` : ''} · higher means a more varied population`}
             </span>
             {phone && info('card-header-end')}
           </div>

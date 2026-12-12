@@ -1,4 +1,4 @@
-import { fitness, humanise } from '@/format.ts';
+import { fitness, humanise, numberFormat } from '@/format.ts';
 import type { Analyses, ConvergencePoint, History } from '@/types.ts';
 
 // The worker's crossing point for a share of the improvement along the axis, if the run had one.
@@ -10,6 +10,14 @@ export function pointAt(convergence: Analyses['convergence'], share: number, axi
 // The runner names its diversity measure in snake case, e.g. mean_pairwise_hamming_normalised.
 export function describeDiversity(history: History): string | null {
   return history.diversity_metric ? humanise(history.diversity_metric) : null;
+}
+
+// How many individuals the runner measured diversity on, when it sampled them rather than using the whole population.
+export function diversitySample(history: History): string | null {
+  const sizes = history.diversity_sample_size.filter((size) => size !== null);
+  if (!sizes.length) return null;
+  const [low, high] = [Math.min(...sizes), Math.max(...sizes)];
+  return `sampled on ${low === high ? numberFormat.format(low) : `${numberFormat.format(low)}–${numberFormat.format(high)}`} individuals`;
 }
 
 // A band of one standard deviation either side of an island's mean fitness, with the deviation beside the mean in the tooltip while shown.

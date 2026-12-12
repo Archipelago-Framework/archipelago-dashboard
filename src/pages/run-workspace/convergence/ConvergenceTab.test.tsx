@@ -55,6 +55,20 @@ describe('ConvergenceTab', () => {
     expect(bands()).toBe(0);
   });
 
+  it('says how many individuals diversity was measured on only when the runner sampled them', async () => {
+    const result = makeResult();
+    await renderWorkspace('convergence', { result });
+    fireEvent.click(button('Diversity'));
+    expect(screen.queryByText(/sampled on/)).toBeNull();
+
+    cleanup();
+    await renderWorkspace('convergence', {
+      result: { ...result, history: { ...result.history, diversity_sample_size: result.history.island.map(() => 30) } },
+    });
+    fireEvent.click(button('Diversity'));
+    expect(screen.getByText(/\(sampled on 30 individuals\) · higher means a more varied population$/)).toBeTruthy();
+  });
+
   it('keeps at least one island on the chart', async () => {
     await renderWorkspace('convergence');
 
