@@ -336,6 +336,25 @@ describe('AttractorsTab', () => {
     expect(inspector.getByRole('heading', { name: 'Stall episodes' })).toBeTruthy();
   });
 
+  it('shows a location’s solution and dimensions, and how each stall followed the island’s previous one', async () => {
+    const attractors = makeAttractors();
+    // Island 0's second stall comes three improvements after its first, so two improvements in between were beaten too soon to stall.
+    attractors.episodes[1] = { ...attractors.episodes[1]!, improvement_ordinal: 3 };
+    await renderWorkspace('attractors', { result: resultWithAttractors(attractors) });
+    const inspector = within(screen.getByRole('complementary', { name: 'Attractor inspector' }));
+    const stat = (label: string) => inspector.getByText(label, { selector: '.attractor-fact-list dt' }).nextElementSibling?.textContent;
+    const notes = () => [...document.querySelectorAll('.attractor-step-note')].map((note) => note.textContent);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Location #0/ }));
+    expect(stat('Solution')).toBe('[1, 2]');
+    expect(stat('Dimensions')).toBe('2');
+    expect(notes()).toEqual(['The island’s first stall', 'The island’s first stall']);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Location #1/ }));
+    expect(stat('Solution')).toBe('[0, 2]');
+    expect(notes()).toEqual(['2 improvements since the island’s previous stall, each beaten before it could stall']);
+  });
+
   it('shows the episodic summary even when all locations are unavailable', async () => {
     const attractors = makeAttractors();
     await renderWorkspace('attractors', {

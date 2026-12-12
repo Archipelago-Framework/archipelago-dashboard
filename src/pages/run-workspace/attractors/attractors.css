@@ -139,6 +139,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.attractor-step-note {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
 .attractor-episode-meta .tag {
   padding: 0 6px;
   font-size: 11px;
