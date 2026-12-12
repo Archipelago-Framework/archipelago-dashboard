@@ -20,9 +20,9 @@ const place = (node: Placed['node'], x: number, y: number, radius: number, islan
 const edge = (id: string, from: string, to: string, island: number) => ({
   ...analysis.edges[0]!,
   id,
-  source_node_id: from,
-  target_node_id: to,
-  island_id: island,
+  source: from,
+  target: to,
+  island,
 });
 
 const frame = (patch: Partial<MarksFrame> = {}): MarksFrame => ({

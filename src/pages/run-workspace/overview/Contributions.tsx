@@ -171,7 +171,7 @@ export default function Contributions({ data }: { data: OverviewData }) {
     >
       {!shapley ? (
         <p className="overview-headline muted">
-          {data.result.explainability.shapley.status === 'unavailable' ? data.result.explainability.shapley.detail : 'No attribution for this run.'}
+          {data.result.analyses.attribution.status === 'unavailable' ? data.result.analyses.attribution.detail : 'No attribution for this run.'}
         </p>
       ) : (
         <Treemap shares={shares} />

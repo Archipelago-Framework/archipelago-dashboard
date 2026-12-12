@@ -33,7 +33,9 @@ class FakeSource {
     this.onopen?.();
   }
   send(nodes: number) {
-    this.emit(new MessageEvent('update', { data: JSON.stringify({ status: 'live', graph: firstNodes(nodes) }) }));
+    this.emit(
+      new MessageEvent('update', { data: JSON.stringify({ status: 'live', search: { graph: firstNodes(nodes) }, migration: { routes: [] } }) })
+    );
   }
   // The browser gives up on the connection, as it does when the backend answers with an error.
   giveUp() {
@@ -49,7 +51,7 @@ class FakeSource {
 }
 
 const none = { id: [] } as never;
-const graph: Graph = makeResult().graph;
+const graph: Graph = makeResult().search.graph;
 // An update holding the graph's first `count` nodes, as a stream replaying from the start sends them.
 function firstNodes(count: number): GraphDelta {
   const nodes = Object.fromEntries(

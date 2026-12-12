@@ -5,9 +5,8 @@ import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import { numberFormat } from '@/format.ts';
 import { HelpPanel, MenuButton, NodeSize, ToolButton } from '@/pages/run-workspace/viewer/controls.tsx';
-import type { AttractorAnalysis } from '@/types.ts';
-
 import { DEFAULT_NODE_SIZE, type Settings } from './plot.ts';
+import type { AttractorSummary } from './summaries.ts';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/viewer/toolbar.css';
@@ -182,7 +181,7 @@ export function PlotLayers({
   onToggleTransitions,
   onToggleFinalStalls,
 }: {
-  summaries: AttractorAnalysis['island_summaries'];
+  summaries: AttractorSummary[];
   islands: ReadonlySet<number>;
   showTransitions: boolean;
   showFinalStalls: boolean;
@@ -195,25 +194,25 @@ export function PlotLayers({
     <div className="network-glass network-layers attractor-filters">
       <span className="network-island-label">Islands</span>
       <div className="network-island-row" role="group" aria-label="Filter by island">
-        {summaries.map(({ island_id, episode_count }) => {
-          if (island_id === null) return null;
-          const visible = islands.has(island_id);
+        {summaries.map(({ island, episode_count }) => {
+          if (island === null) return null;
+          const visible = islands.has(island);
           return (
             <button
-              key={island_id}
+              key={island}
               className={`network-island-dot${visible ? '' : ' network-island-dot-hidden'}`}
-              aria-label={`Island ${island_id}`}
+              aria-label={`Island ${island}`}
               aria-pressed={visible}
-              title={`Island ${island_id} · ${numberFormat.format(episode_count)} ${episode_count === 1 ? 'stall' : 'stalls'}`}
-              onPointerEnter={() => visible && onIslandHover(island_id)}
+              title={`Island ${island} · ${numberFormat.format(episode_count)} ${episode_count === 1 ? 'stall' : 'stalls'}`}
+              onPointerEnter={() => visible && onIslandHover(island)}
               onPointerLeave={() => onIslandHover(null)}
               onClick={() => {
                 if (visible) onIslandHover(null);
-                onIslandChange(island_id);
+                onIslandChange(island);
               }}
             >
-              <i style={{ background: visible ? islandColor(island_id) : undefined }} />
-              <span>{island_id}</span>
+              <i style={{ background: visible ? islandColor(island) : undefined }} />
+              <span>{island}</span>
             </button>
           );
         })}

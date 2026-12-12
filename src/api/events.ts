@@ -73,14 +73,14 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
       };
       current.addEventListener('update', (event) => {
         const message = JSON.parse((event as MessageEvent<string>).data) as RunUpdate;
-        live = applyDelta(live, message.graph);
+        live = applyDelta(live, message.search.graph);
         const graph = liveGraphColumns(live);
         // While a rebuild is behind the graph on screen, keep showing that one; a graph that shrank (DenStream drops
         // clusters) would never catch up, so after two seconds the rebuild shows regardless.
         if (catchingUp && graph.nodes.id.length < shownNodes && Date.now() - opened < 2000) return;
         catchingUp = false;
         shownNodes = graph.nodes.id.length;
-        update({ graph, maximising: message.maximising, routes: message.migration_routes, connection: 'open', updatedAt: Date.now(), retryAt: null });
+        update({ graph, maximising: message.maximising, routes: message.migration.routes, connection: 'open', updatedAt: Date.now(), retryAt: null });
       });
       current.addEventListener('status', (event) => {
         const { status } = JSON.parse((event as MessageEvent<string>).data) as { status: string };

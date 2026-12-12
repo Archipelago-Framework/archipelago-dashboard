@@ -9,14 +9,14 @@ import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery, routeKey, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { useCompactLayout, useCoarsePointer } from '@/responsive.ts';
 import { locationHref } from '@/route.ts';
-import type { Run, RunResult } from '@/types.ts';
+import type { Graph, MigrationRoute, Run, RunResult } from '@/types.ts';
 
 import MigrantOutcomes from './MigrantOutcomes.tsx';
 import { arrivalsOf, comparison } from './migration.ts';
 
 import './migration.css';
 
-type Route = RunResult['migration_routes'][number];
+type Route = MigrationRoute;
 
 type OnHover = (key: string | null, event?: PointerEvent) => void;
 type OnIsland = (island: number | null, event?: PointerEvent) => void;
@@ -61,8 +61,8 @@ function FlowDiagram({
         }
       : {};
 
-  const touches = (route: Route, island: number) => route.source === island || route.destination === island;
-  const linked = new Set(focusIsland === null ? [] : routes.filter((route) => touches(route, focusIsland)).flatMap((r) => [r.source, r.destination]));
+  const touches = (route: Route, island: number) => route.source === island || route.target === island;
+  const linked = new Set(focusIsland === null ? [] : routes.filter((route) => touches(route, focusIsland)).flatMap((r) => [r.source, r.target]));
   const size = 400;
   const centre = size / 2;
   const radius = size * 0.34;
@@ -84,7 +84,7 @@ function FlowDiagram({
     >
       {routes.map((route) => {
         const [x1, y1] = position.get(route.source)!;
-        const [x2, y2] = position.get(route.destination)!;
+        const [x2, y2] = position.get(route.target)!;
         const length = Math.hypot(x2 - x1, y2 - y1);
         const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
         // A sideways nudge, to the left of the direction of travel.
@@ -98,14 +98,14 @@ function FlowDiagram({
         const control = [(start[0]! + end[0]!) / 2 + ox * 1.6, (start[1]! + end[1]!) / 2 + oy * 1.6];
         const angle = (Math.atan2(end[1]! - control[1]!, end[0]! - control[0]!) * 180) / Math.PI;
         const curve = `M${start[0]},${start[1]} Q${control[0]},${control[1]} ${end[0]},${end[1]}`;
-        const key = routeKey(route.source, route.destination);
+        const key = routeKey(route.source, route.target);
         const colour = islandColor(route.source);
         const dimmed = hovered ? hovered !== key : focusIsland !== null && !touches(route, focusIsland);
         return (
           <g
             key={key}
             className={`flow-route${dimmed ? ' flow-route-dimmed' : ''}`}
-            {...pickProps(`Route ${route.source} to ${route.destination}`, key)}
+            {...pickProps(`Route ${route.source} to ${route.target}`, key)}
             onPointerMove={(event) => onHover(key, event)}
             onPointerLeave={() => onHover(null)}
           >
@@ -159,9 +159,9 @@ function RouteMatrix({
   const Cell = onPick ? 'button' : 'span';
   const lit = (source: number, destination: number) =>
     hovered ? hovered === routeKey(source, destination) : focusIsland !== null && (source === focusIsland || destination === focusIsland);
-  const between = new Map(routes.map((route) => [routeKey(route.source, route.destination), route.migrants]));
+  const between = new Map(routes.map((route) => [routeKey(route.source, route.target), route.migrants]));
   const sent = (island: number) => routes.filter((route) => route.source === island).reduce((sum, route) => sum + route.migrants, 0);
-  const received = (island: number) => routes.filter((route) => route.destination === island).reduce((sum, route) => sum + route.migrants, 0);
+  const received = (island: number) => routes.filter((route) => route.target === island).reduce((sum, route) => sum + route.migrants, 0);
   const most = Math.max(1, ...routes.map((route) => route.migrants));
   return (
     <ScrollRegion label="Migration counts by island">
@@ -231,7 +231,7 @@ const OUTCOMES = [
   { key: 'arrival-worse', label: 'Worse' },
 ] as const;
 
-function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResult['graph']; maximising: boolean }) {
+function Arrivals({ runId, graph, maximising }: { runId: string; graph: Graph; maximising: boolean }) {
   const compact = useCompactLayout();
   const arrivals = useMemo(() => arrivalsOf(graph), [graph]);
   const [page, setPage] = useState(0);
@@ -409,15 +409,15 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const islands = result.run.islands;
-  const routes = result.migration_routes.filter((route) => route.migrants > 0);
+  const routes = result.migration.routes.filter((route) => route.migrants > 0);
   const pointer = (event?: PointerEvent): At | null => {
     const box = grid.current?.getBoundingClientRect();
     return event && box ? { x: event.clientX - box.left, y: event.clientY - box.top, width: box.width } : null;
   };
   const onHover: OnHover = (key, event) => {
     if (tapToInspect) return;
-    const route = routes.find((r) => routeKey(r.source, r.destination) === key);
-    if (route && focusIsland !== null && route.source !== focusIsland && route.destination !== focusIsland) setFocusIsland(null);
+    const route = routes.find((r) => routeKey(r.source, r.target) === key);
+    if (route && focusIsland !== null && route.source !== focusIsland && route.target !== focusIsland) setFocusIsland(null);
     setHover(key ? { key, at: pointer(event) } : null);
   };
   const onIsland: OnIsland = (island, event) => {
@@ -432,18 +432,18 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
   if (!total) return <EmptyState icon="shuffle" title="No migrants moved" />;
 
   const busiest = routes.reduce((best, route) => (route.migrants > best.migrants ? route : best));
-  const shapley = result.explainability.shapley;
+  const shapley = result.analyses.attribution;
   const routesGame = shapley.status === 'ready' ? shapley.routes : null;
   const topology = result.run.migration_topology ?? run.run_settings['migration.topology'];
-  const focus = hoveredKey ? routes.find((route) => routeKey(route.source, route.destination) === hoveredKey) : null;
+  const focus = hoveredKey ? routes.find((route) => routeKey(route.source, route.target) === hoveredKey) : null;
   const islandTip = tapToInspect ? activeIsland : hover && 'island' in hover ? hover.island : null;
-  const flows = (island: number, side: 'source' | 'destination') => {
+  const flows = (island: number, side: 'source' | 'target') => {
     const own = routes.filter((route) => route[side] === island);
     return { migrants: own.reduce((sum, route) => sum + route.migrants, 0), islands: own.length };
   };
   const gain = routesGame ? routesGame.full_value - routesGame.empty_value : 0;
   const credit = (route: Route) =>
-    routesGame?.players.find((player) => Array.isArray(player.player) && player.player[0] === route.source && player.player[1] === route.destination)
+    routesGame?.players.find((player) => Array.isArray(player.player) && player.player[0] === route.source && player.player[1] === route.target)
       ?.value;
   const settings = run.run_settings;
   const tip = (
@@ -455,17 +455,17 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
             <IslandSwatch island={islandTip} />
             Island {islandTip}
           </div>
-          {(['destination', 'source'] as const).map((side) => {
+          {(['target', 'source'] as const).map((side) => {
             const { migrants, islands: count } = flows(islandTip, side);
             return (
               <div key={side} className="hover-tip-row">
-                {side === 'destination' ? 'Migrants in' : 'Migrants out'}
+                {side === 'target' ? 'Migrants in' : 'Migrants out'}
                 <b>
                   {numberFormat.format(migrants)}
                   {count > 0 && (
                     <span className="muted">
                       {' '}
-                      · {side === 'destination' ? 'from' : 'to'} {count} {count === 1 ? 'island' : 'islands'}
+                      · {side === 'target' ? 'from' : 'to'} {count} {count === 1 ? 'island' : 'islands'}
                     </span>
                   )}
                 </b>
@@ -479,8 +479,8 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
           <div className="hover-tip-title route-name">
             <IslandSwatch island={focus.source} />
             Island {focus.source} →
-            <IslandSwatch island={focus.destination} />
-            Island {focus.destination}
+            <IslandSwatch island={focus.target} />
+            Island {focus.target}
           </div>
           <div className="hover-tip-row">
             Migrants
@@ -539,7 +539,7 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
         <div>
           <span className="muted">Busiest route</span>
           <strong>
-            {busiest.source} → {busiest.destination}
+            {busiest.source} → {busiest.target}
           </strong>
           <span className="stat-note">
             {busiest.migrants} migrants · {percent(busiest.migrants / total)} of traffic
@@ -603,9 +603,9 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
         )}
       </div>
 
-      <MigrantOutcomes analysis={result.explainability.migration_outcomes} maximising={result.run.maximising} />
+      <MigrantOutcomes analysis={result.analyses.migration_outcomes} maximising={result.run.maximising} />
 
-      <Arrivals runId={run.run_id} graph={result.graph} maximising={result.run.maximising} />
+      <Arrivals runId={run.run_id} graph={result.search.graph} maximising={result.run.maximising} />
     </>
   );
 }

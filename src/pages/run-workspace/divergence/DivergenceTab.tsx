@@ -7,7 +7,7 @@ import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import LineChart, { Sparkline, type Guide } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { useCompactLayout } from '@/responsive.ts';
-import type { Run, RunResult } from '@/types.ts';
+import type { Divergence as DivergenceAnalysis, Run, RunResult } from '@/types.ts';
 
 import {
   describeTrend,
@@ -176,13 +176,12 @@ function useSummaryFit(summary: RefObject<HTMLElement | null>, measured: boolean
   return fit;
 }
 
-function Divergence({ run, result }: { run: Run; result: RunResult }) {
+function Divergence({ run, result, divergence }: { run: Run; result: RunResult; divergence: DivergenceAnalysis }) {
   const compact = useCompactLayout();
-  const { separation } = result;
   const islands = result.run.islands;
-  const pairs = useMemo(() => wholeRunPairs(separation), [separation]);
-  const windows = useMemo(() => windowValues(separation), [separation]);
-  const starts = separation.windows.from_generation;
+  const pairs = useMemo(() => wholeRunPairs(divergence), [divergence]);
+  const windows = useMemo(() => windowValues(divergence), [divergence]);
+  const starts = divergence.windows.from_generation;
   const byValue = [...pairs].sort((x, y) => y.value - x.value);
   const most = byValue[0]!;
   const least = byValue.at(-1)!;
@@ -213,14 +212,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
   const migrationEnabled = run.run_settings['migration.enabled'];
   const changesByGeneration = new Map<number, MigrationChange>();
   // The migration rounds that happened, named by the generation the migrants were sent at.
-  const groups = useMemo(
-    () =>
-      migrationGroups(
-        result.migration_arrivals.map((arrival) => arrival.source_generation),
-        starts
-      ),
-    [result, starts]
-  );
+  const groups = useMemo(() => migrationGroups(result.migration.deliveries.source_generation, starts), [result, starts]);
   // The rounds after which the mean of all pairs jumped, marked on the chart with the pairs' and counted above it.
   const meanChanges = migrationEnabled ? notableMigrations(groups, means) : { measured: 0, notable: [] };
   const meanMigrations = meanChanges.notable;
@@ -257,14 +249,16 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
   // Each island's own mean diversity over the shown period (the whole run, or the window's generations).
   const diversity = new Map<number, number>();
   for (const island of islands) {
-    const own = result.generation_history.filter(
-      (row) =>
-        row.island_id === island &&
-        row.diversity !== null &&
-        (view === 'whole' ||
-          (row.generation >= starts[windowIndex]! && (windowIndex === starts.length - 1 || row.generation < starts[windowIndex + 1]!)))
-    );
-    if (own.length) diversity.set(island, own.reduce((sum, row) => sum + row.diversity!, 0) / own.length);
+    const { history } = result;
+    const own = history.diversity.filter((value, i): value is number => {
+      const generation = history.generation[i]!;
+      return (
+        history.island[i] === island &&
+        value !== null &&
+        (view === 'whole' || (generation >= starts[windowIndex]! && (windowIndex === starts.length - 1 || generation < starts[windowIndex + 1]!)))
+      );
+    });
+    if (own.length) diversity.set(island, own.reduce((sum, value) => sum + value, 0) / own.length);
   }
   const shortWindowLabel = (index: number) =>
     index < starts.length - 1 ? `Gen ${starts[index]}–${starts[index + 1]! - 1}` : `Gen ${starts[index]}+`;
@@ -283,7 +277,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
       merged.generations.push(...change.generations);
     }
     const shownRounds = new Set(merged.generations);
-    const count = result.migration_arrivals.filter((arrival) => shownRounds.has(arrival.source_generation)).length;
+    const count = result.migration.deliveries.source_generation.filter((generation) => shownRounds.has(generation)).length;
     return (
       <>
         <span className="divergence-hover-window">{windowLabel(index)}</span>
@@ -528,6 +522,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
 
 export default function DivergenceTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} />;
-  if (!result.data.separation.pairs.a.length) return <EmptyState icon="alert" title="Nothing to compare" />;
-  return <Divergence run={run} result={result.data} />;
+  const { divergence } = result.data.analyses;
+  if (divergence.status !== 'ready' || !divergence.pairs.a.length) return <EmptyState icon="alert" title="Nothing to compare" />;
+  return <Divergence run={run} result={result.data} divergence={divergence} />;
 }

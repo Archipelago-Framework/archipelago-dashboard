@@ -15,9 +15,10 @@ import Stats from './Stats.tsx';
 
 import './lineage.css';
 
-type Lineages = Extract<RunResult['explainability']['lineage'], { status: 'ready' }>['islands'];
+type Lineages = Extract<RunResult['analyses']['lineage'], { status: 'ready' }>['islands'];
+type Bests = { island: number; best: IslandBest }[];
 type PickerProps = {
-  bests: IslandBest[];
+  bests: Bests;
   lineages: Lineages;
   runBest: number | null;
   selected: number;
@@ -46,20 +47,15 @@ function IslandPicker({ bests, lineages, runBest, selected, onSelect }: PickerPr
   }, [selected]);
   return (
     <div ref={row} className="island-picker" role="group" aria-label="Island bests">
-      {bests.map((best) => {
-        const lineage = lineages[best.island_id];
+      {bests.map(({ island, best }) => {
+        const lineage = lineages[island];
         return (
-          <button
-            key={best.island_id}
-            className={selected === best.island_id ? 'on' : ''}
-            aria-pressed={selected === best.island_id}
-            onClick={() => onSelect(best.island_id)}
-          >
-            <IslandSwatch island={best.island_id} />
-            Island {best.island_id}
+          <button key={island} className={selected === island ? 'on' : ''} aria-pressed={selected === island} onClick={() => onSelect(island)}>
+            <IslandSwatch island={island} />
+            Island {island}
             <b>{fitness(best.fitness)}</b>
             {lineage?.status === 'ready' && <ChipNote lineage={lineage} />}
-            {runBest === best.island_id && <RunBestTag />}
+            {runBest === island && <RunBestTag />}
           </button>
         );
       })}
@@ -85,7 +81,7 @@ function SheetNote({ lineages, island }: { lineages: Lineages; island: number })
 
 function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerProps) {
   const [open, setOpen] = useState(false);
-  const best = bests.find((entry) => entry.island_id === selected);
+  const best = bests.find((entry) => entry.island === selected)?.best;
   return (
     <>
       <button className="island-sheet-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
@@ -104,25 +100,25 @@ function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerPro
         <Sheet label="Island bests" onClose={() => setOpen(false)}>
           <ul className="island-sheet-list">
             {bests.map((entry) => (
-              <li key={entry.island_id}>
+              <li key={entry.island}>
                 <button
-                  className={entry.island_id === selected ? 'on' : undefined}
-                  aria-pressed={entry.island_id === selected}
+                  className={entry.island === selected ? 'on' : undefined}
+                  aria-pressed={entry.island === selected}
                   onClick={() => {
-                    onSelect(entry.island_id);
+                    onSelect(entry.island);
                     setOpen(false);
                   }}
                 >
-                  <IslandSwatch island={entry.island_id} />
+                  <IslandSwatch island={entry.island} />
                   <span className="island-sheet-text">
-                    <span>Island {entry.island_id}</span>
-                    <SheetNote lineages={lineages} island={entry.island_id} />
+                    <span>Island {entry.island}</span>
+                    <SheetNote lineages={lineages} island={entry.island} />
                   </span>
                   <span className="island-sheet-value">
-                    {runBest === entry.island_id && <RunBestTag />}
-                    <b>{fitness(entry.fitness)}</b>
+                    {runBest === entry.island && <RunBestTag />}
+                    <b>{fitness(entry.best.fitness)}</b>
                   </span>
-                  <span className="island-sheet-check">{entry.island_id === selected && <Icon name="check" size={16} />}</span>
+                  <span className="island-sheet-check">{entry.island === selected && <Icon name="check" size={16} />}</span>
                 </button>
               </li>
             ))}
@@ -134,12 +130,12 @@ function SheetPicker({ bests, lineages, runBest, selected, onSelect }: PickerPro
 }
 
 function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }) {
-  const bests = result.island_bests;
+  const bests: Bests = result.islands.flatMap(({ island, best }) => (best ? [{ island, best }] : []));
   // Other tabs can link here with ?island=.
   const [island, setIsland] = useState(() => {
     const linked = new URLSearchParams(window.location.search).get('island');
-    const fallback = result.run_best_island ?? bests[0]?.island_id ?? 0;
-    return linked !== null && bests.some((best) => best.island_id === Number(linked)) ? Number(linked) : fallback;
+    const fallback = result.run.best_island ?? bests[0]?.island ?? 0;
+    return linked !== null && bests.some((entry) => entry.island === Number(linked)) ? Number(linked) : fallback;
   });
   const [dominantShown, setDominantShown] = useState(true);
   const [dismissed, setDismissed] = useState<ReadonlySet<number>>(new Set());
@@ -148,17 +144,17 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
     window.history.replaceState(null, '', `${window.location.pathname}?island=${next}`);
   };
   const lineage = lineages[island];
-  const best = bests.find((entry) => entry.island_id === island);
-  const title = result.run_best_island === island ? 'Run best' : `Island ${island} best`;
+  const best = bests.find((entry) => entry.island === island)?.best;
+  const title = result.run.best_island === island ? 'Run best' : `Island ${island} best`;
   const Picker = usePhoneLayout() ? SheetPicker : IslandPicker;
   const ready = Object.values(lineages).filter((entry): entry is BestLineage => entry.status === 'ready');
   const origin = lineage?.status === 'ready' ? migrantOrigin(lineage) : null;
-  const copiesBest = origin !== null && bests.find((entry) => entry.island_id === origin.foundOn)?.individual_id === origin.originId;
+  const copiesBest = origin !== null && bests.find((entry) => entry.island === origin.foundOn)?.best.individual_id === origin.originId;
   const shared = sharedSteps(ready);
 
   return (
     <>
-      <Picker bests={bests} lineages={lineages} runBest={result.run_best_island} selected={island} onSelect={select} />
+      <Picker bests={bests} lineages={lineages} runBest={result.run.best_island} selected={island} onSelect={select} />
       {origin && !dismissed.has(island) && (
         <p className="lineage-migrant-note">
           <Icon name="arrowsAcross" size={14} />
@@ -231,7 +227,7 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
 
 export default function LineageTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} />;
-  const { lineage } = result.data.explainability;
+  const { lineage } = result.data.analyses;
   if (lineage.status === 'unavailable') return <EmptyState icon="alert" title="No lineage for this run" detail={lineage.detail} />;
   if (!run.run_settings['migration.enabled']) return <EmptyState icon="migrationOff" title="Migration was off" />;
   return <Lineage result={result.data} lineages={lineage.islands} />;

@@ -108,7 +108,7 @@ export default function Sankey({ lineage, dominant, shared }: { lineage: BestLin
   const placed = placedGenerations(line);
   const points = lineage.columns.flatMap((generation, column) => {
     const step = [...line].reverse().find((candidate) => placed.get(candidate)! <= generation) ?? line[0]!;
-    const node = nodes.find((entry) => entry.column === column && entry.island === step.island_id);
+    const node = nodes.find((entry) => entry.column === column && entry.island === step.island);
     return node ? [{ x: x(column) + NODE_WIDTH / 2, y: centreOf(node) }] : [];
   });
   const curve = curveThrough(points);
@@ -189,7 +189,7 @@ export default function Sankey({ lineage, dominant, shared }: { lineage: BestLin
                   .sort((a, b) => b.thickness - a.thickness)
                   .map((band) => (
                     <path
-                      key={`${band.flow.step}-${band.flow.source}-${band.flow.destination}-${band.flow.founder}`}
+                      key={`${band.flow.step}-${band.flow.source}-${band.flow.target}-${band.flow.founder}`}
                       className="sankey-hit"
                       d={bandPath(band)}
                       strokeWidth={Math.max(0, HIT - band.thickness)}

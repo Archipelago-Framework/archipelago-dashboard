@@ -227,14 +227,8 @@ function CardHead({ title, subtitle, help }: { title: string; subtitle: string; 
   );
 }
 
-export default function MigrantOutcomes({
-  analysis,
-  maximising,
-}: {
-  analysis: RunResult['explainability']['migration_outcomes'];
-  maximising: boolean;
-}) {
-  const items = useMemo(() => (analysis.status === 'ready' ? classify(analysis.outcomes, maximising) : []), [analysis, maximising]);
+export default function MigrantOutcomes({ analysis, maximising }: { analysis: RunResult['analyses']['migration_outcomes']; maximising: boolean }) {
+  const items = useMemo(() => (analysis.status === 'ready' ? classify(analysis, maximising) : []), [analysis, maximising]);
   const gains = useMemo(() => gainsOf(items, maximising), [items, maximising]);
   if (!items.length) return null;
   const flowHelp = (

@@ -7,18 +7,18 @@ import { barMix, presence, sankeyLayout, spreadLabels } from './lineage.ts';
 // Island 0's founders move to island 1 and back; island 1's stay home until the best on island 0.
 const lineage: BestLineage = {
   status: 'ready',
-  island_id: 0,
+  island: 0,
   ancestry_size: 10,
   founders: [
-    { island_id: 1, share: 0.6 },
-    { island_id: 0, share: 0.4 },
+    { island: 1, share: 0.6 },
+    { island: 0, share: 0.4 },
   ],
   columns: [0, 5, 10],
   flows: [
-    { step: 0, source: 0, destination: 1, founder: 0, share: 0.4 },
-    { step: 0, source: 1, destination: 1, founder: 1, share: 0.6 },
-    { step: 1, source: 1, destination: 0, founder: 1, share: 0.6 },
-    { step: 1, source: 1, destination: 0, founder: 0, share: 0.4 },
+    { step: 0, source: 0, target: 1, founder: 0, share: 0.4 },
+    { step: 0, source: 1, target: 1, founder: 1, share: 0.6 },
+    { step: 1, source: 1, target: 0, founder: 1, share: 0.6 },
+    { step: 1, source: 1, target: 0, founder: 0, share: 0.4 },
   ],
   migration_count: 0,
   cohort_foreign_shares: [],
@@ -32,9 +32,7 @@ describe('sankeyLayout', () => {
     for (const node of nodes) {
       const sides = [
         bands.filter((band) => band.flow.step === node.column && band.flow.source === node.island).map((band) => [band.sourceY, band.thickness]),
-        bands
-          .filter((band) => band.flow.step + 1 === node.column && band.flow.destination === node.island)
-          .map((band) => [band.targetY, band.thickness]),
+        bands.filter((band) => band.flow.step + 1 === node.column && band.flow.target === node.island).map((band) => [band.targetY, band.thickness]),
       ];
       for (const side of sides.filter((stack) => stack.length)) {
         const sorted = side.sort((a, b) => a[0]! - b[0]!);

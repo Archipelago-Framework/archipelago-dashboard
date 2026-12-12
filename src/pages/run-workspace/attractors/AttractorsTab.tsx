@@ -5,12 +5,13 @@ import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx'
 import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { useCompactLayout } from '@/responsive.ts';
-import type { AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
+import type { Attractors as AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
 
 import AttractorPlot from './AttractorPlot.tsx';
 import { finalStallStops, type StallTour, type TourPlayback } from './FinalStallTour.tsx';
 import LocationDetails from './LocationDetails.tsx';
 import { locationLabel, scopeOf, type Settings } from './plot.ts';
+import { attractorSummaries } from './summaries.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/viewer/inspector.css';
@@ -61,7 +62,7 @@ function StallOverview({
   onTour: () => void;
   onPause: () => void;
 }) {
-  const { summary, island_summaries: islands, settings } = analysis;
+  const { summary, islands } = attractorSummaries(analysis);
   return (
     <section className="network-inspector-section attractor-overview">
       <h3>Stall episodes</h3>
@@ -74,12 +75,12 @@ function StallOverview({
         </span>
       </p>
       <ul className="network-best-list attractor-island-list" role="list" aria-label="Island stall counts">
-        {islands.map(({ island_id, episode_count, completed_count, censored_count }) =>
-          island_id === null ? null : (
-            <li className={`network-best${tour?.stop?.island_id === island_id ? ' network-best-touring' : ''}`} key={island_id}>
-              <IslandSwatch island={island_id} />
+        {islands.map(({ island, episode_count, completed_count, censored_count }) =>
+          island === null ? null : (
+            <li className={`network-best${tour?.stop?.island === island ? ' network-best-touring' : ''}`} key={island}>
+              <IslandSwatch island={island} />
               <span className="network-best-text">
-                Island {island_id}
+                Island {island}
                 <small>
                   {numberFormat.format(completed_count)} improved · {numberFormat.format(censored_count)} final
                 </small>
@@ -98,7 +99,7 @@ function StallOverview({
         onPause={onPause}
       />
       <div className="attractor-settings">
-        <AttractorSettingsList settings={settings} layout={analysis.layout} />
+        <AttractorSettingsList settings={analysis.settings} layout={analysis.layout} />
       </div>
     </section>
   );
@@ -115,12 +116,13 @@ type ViewProps = {
 function Attractors({
   run,
   analysis,
+  maximising,
   initialLocation,
   settings,
   onSettingsChange,
   savedCamera,
   onSaveCamera,
-}: { run: Run; analysis: AttractorAnalysis; initialLocation: string | null } & ViewProps) {
+}: { run: Run; analysis: AttractorAnalysis; maximising: boolean; initialLocation: string | null } & ViewProps) {
   const { hiddenIslands } = settings;
   const islands = useMemo(
     () => new Set(analysis.coverage.included_islands.filter((island) => !hiddenIslands.includes(island))),
@@ -150,7 +152,8 @@ function Attractors({
     const hidden = analysis.coverage.included_islands.every((id) => next.includes(id)) ? [] : next;
     stopTour();
     onSettingsChange((current) => ({ ...current, hiddenIslands: hidden }));
-    if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && !hidden.includes(usage.island_id))) setSelected(null);
+    if (selected && !attractorSummaries(analysis).usage.some((usage) => usage.node_id === selected && !hidden.includes(usage.island)))
+      setSelected(null);
   };
   return (
     <section
@@ -165,6 +168,7 @@ function Attractors({
       <AttractorPlot
         run={run}
         analysis={analysis}
+        maximising={maximising}
         scope={scope}
         islands={islands}
         onIslandChange={chooseIsland}
@@ -183,7 +187,7 @@ function Attractors({
       />
       <aside className="network-inspector" aria-label="Attractor inspector">
         {location && !detailsSheet ? (
-          <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
+          <LocationDetails key={location.node.id} location={location} analysis={analysis} maximising={maximising} onClose={() => setSelected(null)} />
         ) : (
           <StallOverview
             analysis={analysis}
@@ -200,7 +204,13 @@ function Attractors({
       {detailsSheet && (
         <Sheet label={locationLabel(location.node.id)} className="network-details-sheet" onClose={() => setSelected(null)}>
           <div className="network-inspector">
-            <LocationDetails key={location.node.id} location={location} analysis={analysis} onClose={() => setSelected(null)} />
+            <LocationDetails
+              key={location.node.id}
+              location={location}
+              analysis={analysis}
+              maximising={maximising}
+              onClose={() => setSelected(null)}
+            />
           </div>
         </Sheet>
       )}
@@ -211,7 +221,7 @@ function Attractors({
 export default function AttractorsTab({ run, result, location, ...view }: { run: Run; result: ResultQuery; location: string | null } & ViewProps) {
   if (!result.data) return <NoResult run={run} result={result} />;
 
-  const { attractors } = result.data.explainability;
+  const { attractors } = result.data.analyses;
   if (attractors.status === 'unavailable')
     return (
       <EmptyState icon="alert" title="No attractor analysis for this run">
@@ -219,7 +229,7 @@ export default function AttractorsTab({ run, result, location, ...view }: { run:
       </EmptyState>
     );
 
-  if (attractors.summary.episode_count === 0) return <AttractorEmptyState settings={attractors.settings} />;
+  if (attractors.episodes.length === 0) return <AttractorEmptyState settings={attractors.settings} />;
 
-  return <Attractors run={run} analysis={attractors} initialLocation={location} {...view} />;
+  return <Attractors run={run} analysis={attractors} maximising={result.data.run.maximising} initialLocation={location} {...view} />;
 }

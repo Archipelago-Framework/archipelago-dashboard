@@ -42,7 +42,7 @@ function Search({
   const islands = useMemo(() => result?.run.islands ?? Array.from({ length: run.run_settings.num_islands }, (_, i) => i), [result, run]);
   // A live graph is only shown once updates are live, and those always say which way fitness points.
   const maximising = result?.run.maximising ?? live?.maximising ?? false;
-  const routes = result?.migration_routes ?? live?.routes;
+  const routes = result?.migration.routes ?? live?.routes;
   const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
   const [selectedId, setSelectedId] = useState(() => {
@@ -240,7 +240,7 @@ function Search({
         progress={progress}
         onProgress={setProgress}
         live={live}
-        evaluations={result ? result.clustering.counts.evaluations : null}
+        evaluations={result ? result.search.pipeline.counts.evaluations : null}
       />
     </div>
   );
@@ -251,7 +251,7 @@ const STREAMING: Run['status'][] = ['queued', 'running', 'clustering'];
 export default function SearchTab({ run, result, ...view }: { run: Run; result: ResultQuery } & ViewProps) {
   const streaming = run.stream && STREAMING.includes(run.status) && !result.data;
   const live = useLiveGraph(run.run_id, streaming);
-  if (result.data) return <Search run={run} graph={result.data.graph} result={result.data} live={null} {...view} />;
+  if (result.data) return <Search run={run} graph={result.data.search.graph} result={result.data} live={null} {...view} />;
   if (live.graph?.nodes.id.length) return <Search run={run} graph={live.graph} result={null} live={live} {...view} />;
   if (streaming && live.connection === 'lost')
     return (

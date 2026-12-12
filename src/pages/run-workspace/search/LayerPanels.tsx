@@ -46,10 +46,10 @@ function MouseClick() {
 // Island by island grid of routes; each cell turns its route on or off. Shift-click shows only that route.
 export function RoutesPanel({ scene, settings, change }: { scene: Scene; settings: Settings; change: Change }) {
   const islands = scene.islands;
-  const byKey = new Map(scene.routes.map((route) => [routeKey(route.source, route.destination), route]));
+  const byKey = new Map(scene.routes.map((route) => [routeKey(route.source, route.target), route]));
   const hidden = new Set(settings.hiddenRoutes);
   const toggle = (key: string, only: boolean) => {
-    const all = scene.routes.map((route) => routeKey(route.source, route.destination));
+    const all = scene.routes.map((route) => routeKey(route.source, route.target));
     if (only) {
       const alreadyOnly = all.every((other) => (other === key) !== hidden.has(other));
       return change({ hiddenRoutes: alreadyOnly ? [] : all.filter((other) => other !== key) });
@@ -67,7 +67,7 @@ export function RoutesPanel({ scene, settings, change }: { scene: Scene; setting
           </button>
           <button
             className="network-text-button"
-            onClick={() => change({ hiddenRoutes: scene.routes.map((route) => routeKey(route.source, route.destination)) })}
+            onClick={() => change({ hiddenRoutes: scene.routes.map((route) => routeKey(route.source, route.target)) })}
           >
             None
           </button>

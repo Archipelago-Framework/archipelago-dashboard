@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { makeResult, makeRun } from '@/test/fixtures.ts';
 import { button, findButton, renderWorkspace } from '@/test/workspace.tsx';
+import type { Divergence } from '@/types.ts';
 
 describe('DivergenceTab', () => {
   it('starts with the most different and most alike pairs on the chart, highlighted in the matrix', async () => {
@@ -60,10 +61,16 @@ describe('DivergenceTab', () => {
       run,
       result: {
         ...result,
-        migration_arrivals: [{ generation: 12, source: 0, destination: 1, migrants: 2, source_generation: 10 }],
-        separation: {
-          ...result.separation,
-          window_pairs: { window: [0, 0, 0, 1, 1], a: [0, 0, 1, 0, 1], b: [1, 2, 2, 1, 2], mmd2: [0.4, 0.2, 0.45, 0.6, 0.15] },
+        migration: {
+          ...result.migration,
+          deliveries: { generation: [12], source: [0], target: [1], migrants: [2], source_generation: [10] },
+        },
+        analyses: {
+          ...result.analyses,
+          divergence: {
+            ...(result.analyses.divergence as Divergence),
+            window_pairs: { window: [0, 0, 0, 1, 1], a: [0, 0, 1, 0, 1], b: [1, 2, 2, 1, 2], mmd2: [0.4, 0.2, 0.45, 0.6, 0.15] },
+          },
         },
       },
     });
@@ -116,7 +123,8 @@ describe('DivergenceTab', () => {
 
   it('explains when there are too few islands to compare', async () => {
     const result = makeResult();
-    await renderWorkspace('divergence', { result: { ...result, separation: { ...result.separation, pairs: { a: [], b: [], mmd2: [], p: [] } } } });
+    const divergence = { ...(result.analyses.divergence as Divergence), pairs: { a: [], b: [], mmd2: [], p: [] } };
+    await renderWorkspace('divergence', { result: { ...result, analyses: { ...result.analyses, divergence } } });
 
     expect(screen.getByText('Nothing to compare')).toBeTruthy();
   });

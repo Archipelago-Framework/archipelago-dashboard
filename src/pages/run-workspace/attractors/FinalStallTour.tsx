@@ -3,15 +3,14 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
-import type { AttractorAnalysis } from '@/types.ts';
+import type { AttractorEpisode, Attractors } from '@/types.ts';
 
 import { locationLabel, type PlotScope } from './plot.ts';
 import type { AttractorCamera, Motion } from './useAttractorCamera.ts';
 
 import './tour.css';
 
-type Episode = AttractorAnalysis['episodes'][number];
-type LocatedStall = Episode & { node_id: string };
+type LocatedStall = AttractorEpisode & { node_id: string };
 export type TourPlayback = { session: number; step: number; paused: boolean };
 export type StallTour = TourPlayback & { stop: LocatedStall | null; total: number };
 
@@ -50,14 +49,14 @@ function flight(from: AttractorCamera, to: AttractorCamera, width: number) {
   };
 }
 
-export function finalStallStops(analysis: AttractorAnalysis, scope: PlotScope, islands: ReadonlySet<number>) {
+export function finalStallStops(analysis: Attractors, scope: PlotScope, islands: ReadonlySet<number>) {
   const visible = new Set(scope.nodes.map(({ node }) => node.id));
   return analysis.episodes
     .filter(
       (episode): episode is LocatedStall =>
-        episode.status === 'censored' && episode.node_id !== null && visible.has(episode.node_id) && islands.has(episode.island_id)
+        episode.status === 'censored' && episode.node_id !== null && visible.has(episode.node_id) && islands.has(episode.island)
     )
-    .sort((a, b) => a.island_id - b.island_id || a.start_eval - b.start_eval);
+    .sort((a, b) => a.island - b.island || a.start_eval - b.start_eval);
 }
 
 type Leg = {
@@ -224,8 +223,8 @@ export function FinalStallAnnotation({
       {/* Keyed by the stop, so a new stall at the same location fades its details in while the card stays. */}
       <div key={step} className="attractor-tour-note-body">
         <div className="attractor-tour-note-heading">
-          <IslandSwatch island={stop.island_id} />
-          <strong>Island {stop.island_id} final stall</strong>
+          <IslandSwatch island={stop.island} />
+          <strong>Island {stop.island} final stall</strong>
           <small>
             {step + 1} of {total}
           </small>

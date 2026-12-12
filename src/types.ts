@@ -65,24 +65,147 @@ export type Presets = { overrides: Partial<Record<keyof RunSettings, OverrideSpe
 
 export type Health = { status: 'ok' | 'unavailable'; version: string; ready: boolean };
 
-// One island's generation_end statistics as the runner logged them; archipelago passes them through unchanged.
-export type GenerationSummary = {
-  island_id: number;
-  generation: number;
-  evaluations_total: number | null;
-  best_fitness: number | null;
-  best_so_far_fitness: number | null;
-  mean_fitness: number | null;
-  std_fitness: number | null;
-  diversity: number | null;
+// archipelago's Result and streamed Update.
+// Tables that grow with the run are columns: row i is position i in every list.
+
+type RunInfo = {
+  run_id: string;
+  algorithm: string;
+  benchmark: string;
+  migration_topology: string | null;
+  islands: number[];
+  maximising: boolean;
+  // From the runner's run_start; null for logs that lack them. 0 stagnation generations means the rule was off.
+  budget_per_island: number | null;
+  stagnation_generations: number | null;
+  // From the runner or the stock-instance catalogue; null when the problem has none.
+  known_optimum: number | null;
+  best_island: number | null;
+};
+
+// The first of the island's evaluations to reach its best fitness; evaluations is the island's count at the end of that generation.
+export type IslandBest = { fitness: number; individual_id: string; generation: number; evaluations: number | null };
+
+// The runner's TerminationReason values, which archipelago passes through as they are.
+export type TerminationReason = 'stagnation' | 'max_evaluations' | 'max_generations' | 'target_fitness_reached' | 'time_limit' | 'error' | 'aborted';
+
+export type IslandEnd = { reason: TerminationReason; generations: number; evaluations: number; since_improvement: number | null };
+
+// best is null without a usable evaluation, end is null when the island crashed.
+type Island = { island: number; best: IslandBest | null; end: IslandEnd | null };
+
+// The runner's generation_end statistics, one row per island and generation, sorted by both. Empty without them.
+export type History = {
+  island: number[];
+  generation: number[];
+  // Cumulative, at the end of the generation.
+  evaluations: (number | null)[];
+  best: (number | null)[];
+  best_so_far: (number | null)[];
+  mean: (number | null)[];
+  std: (number | null)[];
+  diversity: (number | null)[];
+  diversity_sample_size: (number | null)[];
   // The runner's diversity definition, which depends on the genome representation.
   diversity_metric: string | null;
-  diversity_sample_size: number | null;
 };
+
+export type MigrationRoute = { source: number; target: number; migrants: number };
+
+// One row per migration that brought migrants, sorted by generation.
+// generation is the target's generation at arrival, source_generation the source's when it sent them.
+type Deliveries = { generation: number[]; source: number[]; target: number[]; migrants: number[]; source_generation: number[] };
+
+type Migration = { routes: MigrationRoute[]; deliveries: Deliveries };
+
+// x and y place a cluster on the layout's ground plane and z is the layout's third axis.
+export type GraphNodes = {
+  id: number[];
+  island: number[];
+  x: number[];
+  y: number[];
+  z: number[];
+  // Evaluations that landed in the cluster, and how many distinct genomes they were.
+  visits: number[];
+  members: number[];
+  mean_fitness: (number | null)[];
+  best_fitness: (number | null)[];
+  fitness_percentile: number[];
+  // The cluster's mean evaluation index as a share of its island's budget.
+  progress: number[];
+  first_eval: number[];
+  last_eval: number[];
+  islands_sharing: number[];
+  faded: boolean[];
+  genome_hash: string[];
+  // DenStream's decaying weight; null without DenStream.
+  weight: (number | null)[] | null;
+};
+
+// Parent -> child steps within an island; weight is how many times the step was taken.
+export type GraphEdges = { id: number[]; source: number[]; target: number[]; weight: number[] };
+
+// Migrant origin cluster -> arrival cluster; count is how many migrants took it.
+export type GraphMigrations = { id: number[]; source: number[]; target: number[]; count: number[] };
+
+export type Graph = {
+  nodes: GraphNodes;
+  edges: GraphEdges;
+  migrations: GraphMigrations;
+  island_best: number[];
+  overall_best: number | null;
+  // Mean number of islands per occupied cluster.
+  overlap: number;
+};
+
+type LayoutInfo = { method: 'pca' | 'mds' | 'none'; variance_kept_2d: number; variance_kept_3d: number };
 
 export type StageDiagnostic = number | string | boolean | number[] | null;
 
-// A Shapley player: an island, or a [source, destination] migration route.
+export type Pipeline = {
+  stages: string[];
+  counts: { evaluations: number; rows_clustered: number; nodes: number; faded_nodes: number | null };
+  resolved: {
+    birch_threshold: number | null;
+    denstream_epsilon: number | null;
+    denstream_half_life: number | null;
+    lsh_bucket_width: number | null;
+  };
+  // Each stage reports its own values, which also differ between batch and streamed runs; resolved distances aren't repeated.
+  diagnostics: Record<string, Record<string, StageDiagnostic>>;
+  elapsed_seconds: number;
+};
+
+type Search = { graph: Graph; layout: LayoutInfo; pipeline: Pipeline };
+
+type Unavailable = { status: 'unavailable'; detail: string };
+
+// Where the run first had made a share of its improvement along one axis, and the share of the search after that.
+export type ConvergencePoint = { island: number; x: number; fitness: number; after: number };
+
+// From the best starting value to the run's best, on a fixed scale; levels are empty when the best never moved.
+export type Convergence = {
+  status: 'ready';
+  scale: 'log' | 'linear';
+  start_fitness: number;
+  final_fitness: number;
+  levels: { share: number; generation: ConvergencePoint; evaluations: ConvergencePoint | null }[];
+};
+
+// How far apart islands' populations sit in genome space, as MMD² between them (0 = the same).
+export type Divergence = {
+  status: 'ready';
+  // The run's typical distance between two genomes, the scale the whole-run values are measured at.
+  typical_distance: number | null;
+  // Each island pair over the whole run; p is a generation-swap test, small meaning a real difference.
+  pairs: { a: number[]; b: number[]; mmd2: number[]; p: number[] };
+  // Windows of generations, each measured at its own typical distance.
+  windows: { from_generation: number[]; typical_distance: number[] };
+  // One entry per window and pair with both islands present; window indexes into windows.
+  window_pairs: { window: number[]; a: number[]; b: number[]; mmd2: number[] };
+};
+
+// A Shapley player: an island, or a [source, target] migration route.
 export type Player = number | [number, number];
 
 // Players' values add up to full_value - empty_value: the improvement the players are needed for. A coalition's value
@@ -100,7 +223,7 @@ export type ShapleyGame = {
   orders: { player: Player; before: number; after: number }[][];
 };
 
-export type ShapleyAttribution = {
+export type Attribution = {
   status: 'ready';
   // Gains in orders of magnitude (log) or in fitness
   scale: 'log' | 'linear';
@@ -114,31 +237,29 @@ export type ShapleyAttribution = {
   routes: ShapleyGame;
 };
 
-type ExplainabilityAnalysisUnavailable = { status: 'unavailable'; detail: string };
-
-export type LineageFlow = { step: number; source: number; destination: number; founder: number; share: number };
+export type LineageFlow = { step: number; source: number; target: number; founder: number; share: number };
 
 export type LineageMoment = 'founder' | 'migration' | 'improvement' | 'best';
 
 export type LineageStep = {
   individual_id: string;
-  island_id: number;
+  island: number;
   generation: number;
   fitness: number;
   operator: string | null;
   share: number;
-  others: { island_id: number; share: number }[];
+  others: { island: number; share: number }[];
   moments: LineageMoment[];
 };
 
 // Where an island best's inheritance came from, splitting each child between its parents by pedigree.
 export type BestLineage = {
   status: 'ready';
-  island_id: number;
+  island: number;
   // Evaluations in the best's ancestry, the best included.
   ancestry_size: number;
   // Largest share first; the shares sum to one.
-  founders: { island_id: number; share: number }[];
+  founders: { island: number; share: number }[];
   // The generations the flows are sampled at, from 0 to the best's generation.
   columns: number[];
   flows: LineageFlow[];
@@ -152,18 +273,20 @@ export type BestLineage = {
   dominant_lineage: LineageStep[];
 };
 
-type LineageAttribution = { status: 'ready'; islands: Record<number, BestLineage | ExplainabilityAnalysisUnavailable> };
+type Lineage = { status: 'ready'; islands: Record<number, BestLineage | Unavailable> };
 
 // A best-so-far interval on one island. Evaluation counts are one-based and a censored end is the last observation.
-type AttractorEpisode = {
+// Consecutive episodes on an island are its transitions.
+// A transition's gap is the difference of their start_evals, and its skipped improvements the difference of their improvement_ordinals minus one.
+export type AttractorEpisode = {
   id: string;
-  island_id: number;
+  island: number;
   improvement_ordinal: number;
   incumbent_id: string;
   incumbent_genome_hash: string;
   incumbent_fitness: number;
+  // Null when the incumbent's genome gave no usable location.
   node_id: string | null;
-  location_status: 'located' | 'unavailable';
   start_eval: number;
   end_eval: number;
   gap_evaluations: number;
@@ -175,50 +298,24 @@ type AttractorEpisode = {
   termination_reason: string | null;
 };
 
-type AttractorNode = {
+// A location stalls were found at, represented by the first stall found there; min and max are over its stalls' fitness.
+export type AttractorNode = {
   id: string;
   representative_episode_id: string;
   representative_location: number[] | string;
-  encoding: string;
   x: number;
   y: number;
   representative_fitness: number;
   min_fitness: number;
   max_fitness: number;
-  episode_count: number;
-  completed_count: number;
-  censored_count: number;
-  island_count: number;
 };
 
-type AttractorNodeUsage = {
-  node_id: string;
-  island_id: number;
-  episode_count: number;
-  completed_count: number;
-  censored_count: number;
-  completed_gap_median: number | null;
-  max_observed_gap: number;
-};
-
-// Successive qualifying episodes on one island. Their locations may be unavailable.
-type AttractorTransition = {
+// Transitions between two located nodes on one island, with their establishment gaps.
+export type AttractorEdge = {
   id: string;
-  island_id: number;
-  source_episode_id: string;
-  target_episode_id: string;
-  source_node_id: string | null;
-  target_node_id: string | null;
-  establishment_gap_evaluations: number;
-  skipped_improvements: number;
-};
-
-type AttractorEdge = {
-  id: string;
-  island_id: number;
-  source_node_id: string;
-  target_node_id: string;
-  transition_ids: string[];
+  island: number;
+  source: string;
+  target: string;
   transition_count: number;
   establishment_gap_min: number;
   establishment_gap_median: number;
@@ -229,15 +326,12 @@ type AttractorLayout = {
   method: 'original' | 'pca' | 'mds' | 'none';
   x_axis: string;
   y_axis: string;
-  representation: string;
   original_dimension: number | null;
-  feature_metric: 'l2' | 'hamming' | 'jaccard' | null;
   normalisation: 'benchmark-bounds' | 'raw-units' | 'feature-adapter' | 'none';
   variance_kept: number | null;
-  seed: number;
 };
 
-type AttractorIslandIssue = { island_id: number; reason: string };
+type AttractorIslandIssue = { island: number; reason: string };
 
 type AttractorCoverage = {
   included_islands: number[];
@@ -247,223 +341,14 @@ type AttractorCoverage = {
   complete: boolean;
 };
 
-type AttractorSummary = {
-  island_id: number | null;
-  island_count: number;
-  episode_count: number;
-  completed_count: number;
-  censored_count: number;
-  location_count: number;
-  transition_count: number;
-  completed_gap_median: number | null;
-  max_observed_gap: number | null;
-};
-
-export type AttractorAnalysis = {
+export type Attractors = {
   status: 'ready';
   settings: AttractorSettings;
-  maximising: boolean;
-  matching_rule: 'representative-linf' | 'exact-decoded';
   layout: AttractorLayout;
   coverage: AttractorCoverage;
-  summary: AttractorSummary;
-  island_summaries: AttractorSummary[];
   nodes: AttractorNode[];
-  node_usage: AttractorNodeUsage[];
   episodes: AttractorEpisode[];
-  transitions: AttractorTransition[];
   edges: AttractorEdge[];
-  warnings: string[];
-  elapsed_seconds: number;
-};
-
-// How far apart islands' populations sit in genome space, as MMD² between them (0 = the same).
-export type Separation = {
-  // The run's typical distance between two genomes, the scale the whole-run values are measured at.
-  typical_distance: number | null;
-  // Each island pair over the whole run; p is a generation-swap test, small meaning a real difference.
-  pairs: { a: number[]; b: number[]; mmd2: number[]; p: number[] };
-  // Windows of generations, each measured at its own typical distance.
-  windows: { from_generation: number[]; typical_distance: number[] };
-  // One entry per window and pair with both islands present; window indexes into windows.
-  window_pairs: { window: number[]; a: number[]; b: number[]; mmd2: number[] };
-};
-
-// The search clusters as columns: cluster i is position i in each list. x and y place a cluster on the layout's
-// ground plane and z is the layout's third axis.
-export type GraphNodes = {
-  id: number[];
-  island: number[];
-  x: number[];
-  y: number[];
-  z: number[];
-  // Evaluations that landed in the cluster, and how many distinct genomes they were.
-  visits: number[];
-  members: number[];
-  mean_fitness: (number | null)[];
-  best_fitness: (number | null)[];
-  fitness_percentile: number[];
-  // The cluster's mean evaluation index as a share of its island's budget.
-  progress: number[];
-  first_eval: number[];
-  last_eval: number[];
-  in_degree: number[];
-  out_degree: number[];
-  islands_sharing: number[];
-  island_best: boolean[];
-  overall_best: boolean[];
-  faded: boolean[];
-  migration_endpoint: boolean[];
-  genome_hash: string[];
-  // DenStream's decaying weight; null without DenStream.
-  weight: (number | null)[] | null;
-};
-
-// Parent -> child steps within an island; weight is how many times the step was taken.
-export type GraphEdges = { id: number[]; source: number[]; target: number[]; weight: number[] };
-
-// Migrants that went from one cluster (source id) to another (target id), and how many.
-export type GraphMigrations = { id: number[]; source: number[]; target: number[]; count: number[] };
-
-export type Graph = {
-  nodes: GraphNodes;
-  edges: GraphEdges;
-  migrations: GraphMigrations;
-  // Mean number of islands per occupied cluster.
-  overlap: number;
-};
-
-type Columns<T extends string> = { id: number[] } & Record<T, unknown[]>;
-
-// What changed since the previous streamed update, applied in field order; removed nodes take their edges and
-// migrations with them before new ones are added.
-export type GraphDelta = {
-  new_nodes: GraphNodes;
-  updated_nodes: Columns<
-    | 'x'
-    | 'y'
-    | 'z'
-    | 'visits'
-    | 'members'
-    | 'mean_fitness'
-    | 'best_fitness'
-    | 'progress'
-    | 'first_eval'
-    | 'last_eval'
-    | 'in_degree'
-    | 'out_degree'
-    | 'islands_sharing'
-    | 'migration_endpoint'
-    | 'faded'
-  >;
-  percentiles: Columns<'fitness_percentile'>;
-  weights: Columns<'weight'> | null;
-  removed_nodes: number[];
-  // Every node's position, sent when the layout was refitted.
-  positions: Columns<'x' | 'y' | 'z'> | null;
-  new_edges: GraphEdges;
-  edge_updates: Columns<'weight'>;
-  new_migrations: GraphMigrations;
-  migration_updates: Columns<'count'>;
-  island_best: number[];
-  overall_best: number | null;
-  overlap: number;
-};
-
-export type MigrationRoute = { source: number; destination: number; migrants: number };
-
-// Migrants that arrived on an island in one migration, at the destination island's generation.
-// source_generation is when they were sent, which names the migration round.
-type MigrationArrival = { generation: number; source: number; destination: number; migrants: number; source_generation: number };
-
-// One streamed update of a live run. maximising is null while warming up; migration_routes counts every migrant so far.
-export type RunUpdate = { status: 'warming_up' | 'live'; maximising: boolean | null; migration_routes: MigrationRoute[]; graph: GraphDelta };
-
-// An island's best evaluation as the worker picked it: the first to reach the island's best fitness.
-// evaluations is the island's evaluations_total at the end of that generation, and node the cluster holding it.
-export type IslandBest = {
-  island_id: number;
-  fitness: number;
-  individual_id: string;
-  generation: number;
-  evaluations: number | null;
-  node: number;
-};
-
-// Where the run first had made a share of its improvement along one axis, and the share of the search after that.
-export type ConvergencePoint = { island_id: number; x: number; fitness: number; after: number };
-
-// From the best starting value to the run's best, on a fixed scale; levels are empty when the best never moved.
-export type Convergence = {
-  scale: 'log' | 'linear';
-  start_fitness: number;
-  final_fitness: number;
-  levels: { share: number; generation: ConvergencePoint; evaluations: ConvergencePoint | null }[];
-};
-
-// archipelago's Result, trimmed to the parts the run page reads so far.
-export type RunResult = {
-  run: {
-    run_id: string;
-    algorithm: string;
-    benchmark: string;
-    migration_topology: string | null;
-    islands: number[];
-    maximising: boolean;
-    // From the runner's run_start; null for logs that lack them. 0 stagnation generations means the rule was off.
-    budget_per_island: number | null;
-    stagnation_generations: number | null;
-    // The benchmark's best possible value, from the runner or the stock-instance catalogue; null when it has none.
-    known_optimum: number | null;
-  };
-  layout: { method: 'pca' | 'mds' | 'none'; variance_kept_2d: number; variance_kept_3d: number };
-  graph: Graph;
-  separation: Separation;
-  migration_routes: MigrationRoute[];
-  // Every migration that brought migrants, sorted by generation.
-  migration_arrivals: MigrationArrival[];
-  clustering: {
-    stages: string[];
-    counts: { evaluations: number; rows_clustered: number; nodes: number; faded_nodes: number | null };
-    resolved: {
-      birch_threshold: number | null;
-      denstream_epsilon: number | null;
-      denstream_half_life: number | null;
-      lsh_bucket_width: number | null;
-    };
-    // Keyed by stage; each stage reports its own set of values, which also differs between batch and streamed runs.
-    diagnostics: Record<string, Record<string, StageDiagnostic>>;
-    elapsed_seconds: number;
-  };
-  // Sorted by island, then generation. Empty when the logs had no generation summaries.
-  generation_history: GenerationSummary[];
-  explainability: {
-    shapley: ShapleyAttribution | ExplainabilityAnalysisUnavailable;
-    attractors: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
-    lineage: LineageAttribution | ExplainabilityAnalysisUnavailable;
-    lon: LonAnalysis | ExplainabilityAnalysisUnavailable;
-    migration_outcomes: { status: 'ready'; outcomes: MigrationOutcome[] } | ExplainabilityAnalysisUnavailable;
-  };
-  malformed_rows: number;
-  warnings: string[];
-  // One per island that logged island_end, sorted by island; an island that crashed has none.
-  island_ends: IslandEnd[];
-  // One per island with an evaluation, sorted by island; run_best_island names the one holding the run best.
-  island_bests: IslandBest[];
-  run_best_island: number | null;
-  convergence: Convergence | null;
-};
-
-// The runner's TerminationReason values, which archipelago passes through as they are.
-export type TerminationReason = 'stagnation' | 'max_evaluations' | 'max_generations' | 'target_fitness_reached' | 'time_limit' | 'error' | 'aborted';
-
-// Why and when an island stopped, from the runner's island_end event.
-export type IslandEnd = {
-  island_id: number;
-  termination_reason: TerminationReason;
-  generations_completed: number;
-  evaluations_total: number;
-  generations_since_improvement: number | null;
 };
 
 export type LonEdge = [string, string, number];
@@ -487,22 +372,6 @@ type IslandBasin = {
   generations: number;
   is_global: boolean;
 };
-// The Optima tab's analysis: a reference LON of the problem and the basins the island leaders sat in.
-export type LonAnalysis = {
-  status: 'ready';
-  problem: string;
-  target: number | null;
-  reference: {
-    method: string;
-    patience: number;
-    capped: number;
-    optima: ReferenceOptimum[];
-    edges: LonEdge[];
-    funnels: number;
-  };
-  paths: { basins: IslandBasin[]; edges: LonEdge[]; migrations: PathMigration[] };
-  depths: { island: number; fitness: number; deeper_than: number }[];
-};
 // A migrant whose genes reached the receiving island's leader while that leader's basin changed.
 type PathMigration = {
   source: string;
@@ -512,19 +381,96 @@ type PathMigration = {
   generation: number;
   improved: boolean;
 };
+// The Optima tab's analysis: a reference LON of the problem and the basins the island leaders sat in.
+// The reference is a monotonic ILS sample: `starts` chains, each stopping after `patience` failed kicks in a row or at `kick_cap` kicks.
+export type Optima = {
+  status: 'ready';
+  problem: string;
+  target: number | null;
+  reference: {
+    method: string;
+    starts: number;
+    patience: number;
+    kick_cap: number;
+    // Chains stopped by the kick cap before the patience ran out.
+    capped: number;
+    optima: ReferenceOptimum[];
+    edges: LonEdge[];
+    funnels: number;
+  };
+  paths: { basins: IslandBasin[]; edges: LonEdge[]; migrations: PathMigration[] };
+  depths: { island: number; fitness: number; deeper_than: number }[];
+};
 
-export type MigrationOutcome = {
-  generation: number;
-  source: number;
-  target: number;
-  migrant: number;
+type UnknownReason = 'no_window' | 'several_deliveries' | 'another_migration' | 'no_leader' | 'no_lineage';
+
+// One row per migrant, sorted by generation, target and source.
+export type MigrationOutcomes = {
+  status: 'ready';
+  generation: number[];
+  source: number[];
+  target: number[];
+  migrant: number[];
   // The receiving population's leader just before the delivery, or the island's best so far when the runner didn't log the leader.
-  baseline: number | null;
-  baseline_kind: 'leader' | 'best_so_far';
+  baseline: (number | null)[];
+  baseline_kind: ('leader' | 'best_so_far')[];
   // The best score among the migrant's descendants on the receiving island until the next delivery there.
-  descendant_before_next: number | null;
+  descendant_before_next: (number | null)[];
   // Whether the island's leader a few generations later descends from the migrant; null when that can't be settled.
-  reached_leader: boolean | null;
-  unknown_reason: 'no_window' | 'several_deliveries' | 'another_migration' | 'no_leader' | 'no_lineage' | null;
-  leader_after: number | null;
+  reached_leader: (boolean | null)[];
+  unknown_reason: (UnknownReason | null)[];
+  leader_after: (number | null)[];
+};
+
+export type Analyses = {
+  convergence: Convergence | Unavailable;
+  divergence: Divergence | Unavailable;
+  attribution: Attribution | Unavailable;
+  lineage: Lineage | Unavailable;
+  attractors: Attractors | Unavailable;
+  optima: Optima | Unavailable;
+  migration_outcomes: MigrationOutcomes | Unavailable;
+};
+
+type Issues = { malformed_rows: number; warnings: string[] };
+
+export type RunResult = {
+  run: RunInfo;
+  islands: Island[];
+  history: History;
+  migration: Migration;
+  search: Search;
+  analyses: Analyses;
+  issues: Issues;
+};
+
+type Columns<T extends string> = { id: number[] } & Record<T, unknown[]>;
+
+// Applied in field order; removed nodes take their edges and migrations with them before new ones are added.
+export type GraphDelta = {
+  new_nodes: GraphNodes;
+  updated_nodes: Columns<
+    'x' | 'y' | 'z' | 'visits' | 'members' | 'mean_fitness' | 'best_fitness' | 'progress' | 'first_eval' | 'last_eval' | 'islands_sharing' | 'faded'
+  >;
+  percentiles: Columns<'fitness_percentile'>;
+  weights: Columns<'weight'> | null;
+  removed_nodes: number[];
+  // Every node's position, sent when the layout was refitted.
+  positions: Columns<'x' | 'y' | 'z'> | null;
+  new_edges: GraphEdges;
+  edge_updates: Columns<'weight'>;
+  new_migrations: GraphMigrations;
+  migration_updates: Columns<'count'>;
+  island_best: number[];
+  overall_best: number | null;
+  overlap: number;
+};
+
+// maximising is null while warming up, layout is sent only when it was refitted, and migration.routes counts every migrant so far.
+export type RunUpdate = {
+  status: 'warming_up' | 'live';
+  maximising: boolean | null;
+  search: { graph: GraphDelta; layout: LayoutInfo | null; pipeline: Pipeline };
+  migration: { routes: MigrationRoute[] };
+  issues: Issues;
 };

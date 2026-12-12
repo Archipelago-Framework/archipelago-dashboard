@@ -17,7 +17,7 @@ import './optima-preview.css';
 
 // Both graphs, live and small: rotate, zoom and hover them here, or click a node to open it on the Optima tab.
 // Narrow screens show one graph at a time, larger, switched from the graph's corner.
-export default function OptimaPreview({ lon, run, maximising }: { lon: RunResult['explainability']['lon']; run: Run; maximising: boolean }) {
+export default function OptimaPreview({ lon, run, maximising }: { lon: RunResult['analyses']['optima']; run: Run; maximising: boolean }) {
   const landscape = previewLandscape(lon);
   const compact = useCompactLayout();
   const [shown, setShown] = useState<'reference' | 'paths'>('reference');

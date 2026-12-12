@@ -2,10 +2,9 @@ import { useMemo } from 'react';
 
 import { hexChannels } from '@/colors.ts';
 import { maxOf, minOf } from '@/math.ts';
-import type { AttractorAnalysis } from '@/types.ts';
+import type { AttractorEdge, AttractorNode, Attractors } from '@/types.ts';
 
-type Node = AttractorAnalysis['nodes'][number];
-type Edge = AttractorAnalysis['edges'][number];
+import { attractorSummaries, type NodeUsage } from './summaries.ts';
 
 export const DEFAULT_NODE_SIZE = 1.5;
 const MIN_RADIUS = 3.75;
@@ -28,11 +27,12 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenIslands: [],
 };
 
-export function scopeOf(analysis: AttractorAnalysis, islands: ReadonlySet<number>) {
+export function scopeOf(analysis: Attractors, islands: ReadonlySet<number>) {
   const all = islands.size === analysis.coverage.included_islands.length;
-  const usage = new Map<string, AttractorAnalysis['node_usage']>();
-  for (const entry of analysis.node_usage) {
-    if (!islands.has(entry.island_id)) continue;
+  const summaries = attractorSummaries(analysis);
+  const usage = new Map<string, NodeUsage[]>();
+  for (const entry of summaries.usage) {
+    if (!islands.has(entry.island)) continue;
     const entries = usage.get(entry.node_id);
     if (entries) entries.push(entry);
     else usage.set(entry.node_id, [entry]);
@@ -41,20 +41,20 @@ export function scopeOf(analysis: AttractorAnalysis, islands: ReadonlySet<number
   const nodes = analysis.nodes.flatMap((node) => {
     const entries = usage.get(node.id) ?? [];
     if (!all && !entries.length) return [];
-    const count = all ? node.episode_count : entries.reduce((total, entry) => total + entry.episode_count, 0);
-    return [{ node, count, islands: entries.map((entry) => entry.island_id), usage: entries }];
+    const count = all ? summaries.nodes.get(node.id)!.episode_count : entries.reduce((total, entry) => total + entry.episode_count, 0);
+    return [{ node, count, islands: entries.map((entry) => entry.island), usage: entries }];
   });
   const hasStalls = all
-    ? analysis.summary.episode_count > 0
-    : analysis.island_summaries.some(({ island_id, episode_count }) => island_id !== null && islands.has(island_id) && episode_count > 0);
+    ? summaries.summary.episode_count > 0
+    : summaries.islands.some(({ island, episode_count }) => island !== null && islands.has(island) && episode_count > 0);
 
-  return { hasStalls, nodes, edges: all ? analysis.edges : analysis.edges.filter((edge) => islands.has(edge.island_id)) };
+  return { hasStalls, nodes, edges: all ? analysis.edges : analysis.edges.filter((edge) => islands.has(edge.island)) };
 }
 
 export type PlotScope = ReturnType<typeof scopeOf>;
 
 // A location's stalls on the visible islands: how many improved, how many lasted to the end, and the longest.
-export function locationTotals(usage: AttractorAnalysis['node_usage']) {
+export function locationTotals(usage: NodeUsage[]) {
   return {
     completed: usage.reduce((total, entry) => total + entry.completed_count, 0),
     censored: usage.reduce((total, entry) => total + entry.censored_count, 0),
@@ -79,7 +79,7 @@ export const FITNESS_COLORS = Array.from({ length: 65 }, (_, index) => {
   return `rgb(${from!.map((channel, i) => +(channel + (to![i]! - channel) * t).toFixed(2)).join(' ')})`;
 });
 
-export function fitnessBounds(nodes: Node[]) {
+export function fitnessBounds(nodes: AttractorNode[]) {
   const values = nodes.map((node) => node.representative_fitness);
   return { low: values.length ? minOf(values) : 0, high: values.length ? maxOf(values) : 0 };
 }
@@ -108,7 +108,7 @@ type Point = { x: number; y: number };
 
 // Every location's spot and size in one fixed frame, where the run's longest side is 500 units.
 // Each plot scales this same picture to fit, so locations keep their places among each other at any size.
-function drawLocations(nodes: Node[], every: PlotScope['nodes'], radiusFor: (count: number) => number) {
+function drawLocations(nodes: AttractorNode[], every: PlotScope['nodes'], radiusFor: (count: number) => number) {
   const xs = nodes.map((node) => node.x);
   const ys = nodes.map((node) => node.y);
   const [minX, maxX, minY, maxY] = nodes.length ? [minOf(xs), maxOf(xs), minOf(ys), maxOf(ys)] : [0, 0, 0, 0];
@@ -160,9 +160,10 @@ function placeLocations(nodes: PlotScope['nodes'], drawing: ReturnType<typeof dr
     .sort((a, b) => b.radius - a.radius);
 }
 
-export function nodeRadius(nodes: Node[]) {
+export function nodeRadius(analysis: Attractors) {
+  const counts = attractorSummaries(analysis).nodes;
   const maxCount = maxOf(
-    nodes.map((node) => node.episode_count),
+    analysis.nodes.map((node) => counts.get(node.id)!.episode_count),
     1
   );
   // The baseline keeps single-episode nodes visible. Area above it increases linearly with the episode count.
@@ -172,10 +173,10 @@ export function nodeRadius(nodes: Node[]) {
 }
 
 // Opposite directions and parallel island edges get stable lanes from the full run.
-function edgeLanes(edges: Edge[]) {
-  const pairs = new Map<string, Edge[]>();
+function edgeLanes(edges: AttractorEdge[]) {
+  const pairs = new Map<string, AttractorEdge[]>();
   for (const edge of edges) {
-    const { source_node_id: from, target_node_id: to } = edge;
+    const { source: from, target: to } = edge;
     if (from === to) continue;
     const key = JSON.stringify(from < to ? [from, to] : [to, from]);
     const group = pairs.get(key);
@@ -186,7 +187,7 @@ function edgeLanes(edges: Edge[]) {
   for (const group of pairs.values()) {
     const middle = (group.length - 1) / 2;
     group.forEach((edge, i) => {
-      const direction = edge.source_node_id < edge.target_node_id ? 1 : -1;
+      const direction = edge.source < edge.target ? 1 : -1;
       lanes.set(edge.id, ((i - middle) * direction) / Math.max(1, middle / 3));
     });
   }
@@ -229,7 +230,7 @@ export function arrowCurve(source: Circle, target: Circle, lane: number, endPadd
 // What both attractor plots draw from: the fit, node sizes, positions, colour scale and edge lanes.
 // Positions are worked out over every location, so hiding islands moves nothing.
 export function usePlotModel(
-  analysis: AttractorAnalysis,
+  analysis: Attractors,
   {
     visible,
     width,
@@ -241,9 +242,9 @@ export function usePlotModel(
   const original = analysis.layout.method === 'original';
   const every = useMemo(() => scopeOf(analysis, new Set(analysis.coverage.included_islands)).nodes, [analysis]);
   const drawing = useMemo(() => {
-    const radius = nodeRadius(analysis.nodes);
+    const radius = nodeRadius(analysis);
     return drawLocations(analysis.nodes, every, (count) => nodeSize * radius(count));
-  }, [analysis.nodes, every, nodeSize]);
+  }, [analysis, every, nodeSize]);
   const layout = useMemo(() => fitPlot(drawing, width, height), [drawing, width, height]);
   const shown = visible ?? every;
   const circles = useMemo(() => placeLocations(shown, drawing, layout.zoom), [shown, drawing, layout.zoom]);

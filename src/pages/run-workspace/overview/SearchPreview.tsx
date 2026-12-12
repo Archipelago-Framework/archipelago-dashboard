@@ -19,7 +19,7 @@ import './preview.css';
 // The Search tab's 3D view, heights set to best fitness.
 function Orbit({ data }: { data: OverviewData }) {
   const { result, run } = data;
-  const scene = useMemo(() => buildScene(result.graph, result.run.islands, result.run.maximising, result.migration_routes), [result]);
+  const scene = useMemo(() => buildScene(result.search.graph, result.run.islands, result.run.maximising, result.migration.routes), [result]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<Renderer | null>(null);
@@ -67,7 +67,7 @@ function Orbit({ data }: { data: OverviewData }) {
 }
 
 export default function SearchPreview({ data }: { data: OverviewData }) {
-  const { graph } = data.result;
+  const { graph } = data.result.search;
   return (
     <OverviewCard
       title="Search"

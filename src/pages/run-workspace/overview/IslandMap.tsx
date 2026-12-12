@@ -22,11 +22,11 @@ type MapIsland = {
 
 // What the map shows of each island, and the routes that carried migrants.
 function mapData({ run, result, shapley }: OverviewData) {
-  const routes = run.run_settings['migration.enabled'] ? result.migration_routes.filter((route) => route.migrants > 0) : [];
+  const routes = run.run_settings['migration.enabled'] ? result.migration.routes.filter((route) => route.migrants > 0) : [];
   const credit = new Map(shapley?.islands.players.map((player) => [player.player as number, Math.max(0, player.value)]) ?? []);
   const totalCredit = [...credit.values()].reduce((sum, value) => sum + value, 0);
   const hasCredit = shapley !== null && totalCredit > 0;
-  const owners = result.graph.nodes.island;
+  const owners = result.search.graph.nodes.island;
   const islands: MapIsland[] = result.run.islands.map((island) => ({
     island,
     share: hasCredit ? (credit.get(island) ?? 0) / totalCredit : null,
@@ -146,7 +146,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
   };
 
   const seed = data.run.run_id;
-  const bestIsland = data.best?.island_id ?? null;
+  const bestIsland = data.best ? data.result.run.best_island : null;
   const { islands, routes, hasCredit } = useMemo(() => mapData(data), [data]);
   const counts = useMemo(() => dotCounts(islands.map((island) => island.share ?? island.clusterShare)), [islands]);
 
@@ -175,7 +175,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
   // Migrants sail only the busiest routes, so the map stays readable.
   const sailing = [...routes].sort((a, b) => b.migrants - a.migrants).slice(0, 14);
   const lanes = routes.flatMap((route) => {
-    const [a, b] = [at.get(route.source), at.get(route.destination)];
+    const [a, b] = [at.get(route.source), at.get(route.target)];
     if (!a || !b) return [];
     const [ax, ay] = a.centre;
     const [bx, by] = b.centre;
@@ -184,7 +184,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
     return [
       {
         route,
-        key: `${route.source}-${route.destination}`,
+        key: `${route.source}-${route.target}`,
         d: `M${ax.toFixed(1)},${ay.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${bx.toFixed(1)},${by.toFixed(1)}`,
       },
     ];
@@ -207,7 +207,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
       >
         <g className="island-map-lanes">
           {lanes.map(({ route, key, d }) => {
-            const lit = hovered !== null && (route.source === hovered || route.destination === hovered);
+            const lit = hovered !== null && (route.source === hovered || route.target === hovered);
             return (
               <path
                 key={key}
@@ -227,7 +227,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
                 className={knocked.has(key) ? 'island-map-gone' : undefined}
                 r={2.6}
                 fill={islandColor(route.source)}
-                opacity={hovered === null || route.source === hovered || route.destination === hovered ? 1 : 0.1}
+                opacity={hovered === null || route.source === hovered || route.target === hovered ? 1 : 0.1}
                 onPointerEnter={(event) => knock(key, event)}
                 style={vars({
                   offsetPath: `path("${d}")`,

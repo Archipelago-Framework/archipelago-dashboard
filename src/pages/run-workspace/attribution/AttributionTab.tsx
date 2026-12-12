@@ -8,7 +8,7 @@ import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { vars } from '@/style.ts';
-import type { Player, Run, ShapleyAttribution, ShapleyGame } from '@/types.ts';
+import type { Attribution as AttributionAnalysis, Player, Run, ShapleyGame } from '@/types.ts';
 
 import { waterfallSlots } from './attribution.ts';
 
@@ -26,7 +26,7 @@ const credit = (value: number) => (value !== 0 && Math.abs(value) < 1e-3 ? value
 const gain = (value: number, scale: Scale) => (scale === 'log' ? creditFormat.format(value) : fitness(value));
 const UNITS: Record<Scale, string> = { log: 'orders of magnitude', linear: 'fitness units' };
 
-type Scale = ShapleyAttribution['scale'];
+type Scale = AttributionAnalysis['scale'];
 
 const percent = (share: number) => {
   if (share !== 0 && Math.abs(share) < 0.001) return share > 0 ? '<0.1%' : '>−0.1%';
@@ -46,7 +46,7 @@ function Swatch({ player }: { player: Player }) {
 
 // The run's improvement as a bar from its starting best to its final best. For routes, the part the islands reached
 // without any migration is set apart, since only the rest is shared between the routes.
-function Shared({ shapley, game, view, maximising }: { shapley: ShapleyAttribution; game: ShapleyGame; view: View; maximising: boolean }) {
+function Shared({ shapley, game, view, maximising }: { shapley: AttributionAnalysis; game: ShapleyGame; view: View; maximising: boolean }) {
   const shared = game.full_value - game.empty_value;
   const alone = view === 'routes' ? game.empty_value / game.full_value || 0 : 0;
   const coverage = shapley.coverage.evaluations ? shapley.coverage.supported / shapley.coverage.evaluations : 0;
@@ -395,7 +395,7 @@ function Orders({ game, scale }: { game: ShapleyGame; scale: Scale }) {
   );
 }
 
-function Attribution({ shapley, maximising, migrationEnabled }: { shapley: ShapleyAttribution; maximising: boolean; migrationEnabled: boolean }) {
+function Attribution({ shapley, maximising, migrationEnabled }: { shapley: AttributionAnalysis; maximising: boolean; migrationEnabled: boolean }) {
   // The Migration tab links here with ?view=routes.
   const [view, setView] = useState<View>(() => (new URLSearchParams(window.location.search).get('view') === 'routes' ? 'routes' : 'islands'));
   const game = shapley[view];
@@ -451,7 +451,7 @@ function Attribution({ shapley, maximising, migrationEnabled }: { shapley: Shapl
 
 export default function AttributionTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} />;
-  const { shapley } = result.data.explainability;
+  const { attribution: shapley } = result.data.analyses;
   if (shapley.status === 'unavailable') return <EmptyState icon="alert" title="No attribution for this run" detail={shapley.detail} />;
   return <Attribution shapley={shapley} maximising={result.data.run.maximising} migrationEnabled={run.run_settings['migration.enabled']} />;
 }

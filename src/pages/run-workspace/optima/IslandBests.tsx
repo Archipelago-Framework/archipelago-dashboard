@@ -3,7 +3,7 @@ import { useMemo, useState, type CSSProperties, type PointerEvent, type ReactNod
 import { islandColor } from '@/colors.ts';
 import { fitness, numberFormat, plural } from '@/format.ts';
 import { usePhoneLayout } from '@/responsive.ts';
-import type { LonAnalysis } from '@/types.ts';
+import type { Optima } from '@/types.ts';
 
 import AnalysisInfo from '../AnalysisInfo.tsx';
 import FloatingTip from '../FloatingTip.tsx';
@@ -13,7 +13,7 @@ import { FUNNEL_COLORS, funnelSlots } from './optimaScene.ts';
 import './island-bests.css';
 
 type Bottom = { value: number; color: string; size: number; global: boolean };
-type Depth = LonAnalysis['depths'][number];
+type Depth = Optima['depths'][number];
 
 type BestsScale = {
   bottoms: Bottom[];
@@ -136,7 +136,7 @@ function BestsLine({ bottoms, depths, at, best, worst, note, picked, onPick, det
 }
 
 // A funnel bottom's card: its fitness, how many optima drain to it, and how many islands got past it.
-function BottomCard({ bottom, depths, maximising }: { bottom: Bottom; depths: LonAnalysis['depths']; maximising: boolean }) {
+function BottomCard({ bottom, depths, maximising }: { bottom: Bottom; depths: Optima['depths']; maximising: boolean }) {
   const past = depths.filter((depth) => (maximising ? depth.fitness > bottom.value : depth.fitness < bottom.value)).length;
   const reached = depths.filter((depth) => depth.fitness === bottom.value).length;
   return (
@@ -165,7 +165,7 @@ function BottomCard({ bottom, depths, maximising }: { bottom: Bottom; depths: Lo
 }
 
 // Each island's best basin against the reference LON's funnel bottoms: rows on laptops, one shared line on phones.
-export default function IslandBests({ landscape, maximising }: { landscape: LonAnalysis; maximising: boolean }) {
+export default function IslandBests({ landscape, maximising }: { landscape: Optima; maximising: boolean }) {
   const { optima } = landscape.reference;
   // Each bottom in its funnel's colour from the Reference LON legend.
   const bottoms = useMemo(() => {
@@ -190,7 +190,7 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
   const worst = maximising ? Math.min(...values) : Math.max(...values);
   // Better on the left, zoomed to the funnel bottoms and island bests.
   const at = (value: number) => (best === worst ? 50 : (100 * (value - best)) / (worst - best));
-  const note = (depth: LonAnalysis['depths'][number]) =>
+  const note = (depth: Optima['depths'][number]) =>
     landscape.target !== null && depth.fitness === landscape.target
       ? 'the global optimum'
       : `better than ${numberFormat.format(depth.deeper_than)} of ${numberFormat.format(bottoms.length)}`;

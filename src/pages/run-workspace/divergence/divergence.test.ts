@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { makeResult } from '@/test/fixtures.ts';
+import type { Divergence } from '@/types.ts';
 
 import { describeTrend, meanOf, migrationGroups, notableMigrations, pairKey, windowValues } from './divergence.ts';
 
@@ -10,7 +11,7 @@ describe('divergence', () => {
   });
 
   it('leaves out pairs a window has no value for instead of counting them as 0', () => {
-    const windows = windowValues(makeResult().separation);
+    const windows = windowValues(makeResult().analyses.divergence as Divergence);
 
     expect([...windows[1]!.entries()]).toEqual([
       ['0-1', 0.6],

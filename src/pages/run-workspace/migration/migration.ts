@@ -1,5 +1,5 @@
 import { fitness } from '@/format.ts';
-import type { RunResult } from '@/types.ts';
+import type { Graph } from '@/types.ts';
 
 type Arrival = {
   key: number;
@@ -13,7 +13,7 @@ type Arrival = {
 };
 
 // Each migration link joins the cluster migrants left to the one they arrived in. Rows show the busiest first.
-export function arrivalsOf(graph: RunResult['graph']): Arrival[] {
+export function arrivalsOf(graph: Graph): Arrival[] {
   const index = new Map(graph.nodes.id.map((id, i) => [id, i]));
   return graph.migrations.id
     .flatMap((key, i) => {

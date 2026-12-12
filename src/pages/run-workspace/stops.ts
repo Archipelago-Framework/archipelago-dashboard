@@ -19,8 +19,8 @@ export const reasonPhrase = (reason: TerminationReason, count: number) => (count
 
 // One island's stop as a sentence, e.g. "Stagnated after 50 gens without improvement".
 export function stopText(end: IslandEnd): string {
-  const phrase = reasonPhrase(end.termination_reason, 1);
+  const phrase = reasonPhrase(end.reason, 1);
   const text = phrase.charAt(0).toUpperCase() + phrase.slice(1);
-  const since = end.generations_since_improvement;
-  return end.termination_reason === 'stagnation' && since !== null ? `${text} after ${since} gens without improvement` : text;
+  const since = end.since_improvement;
+  return end.reason === 'stagnation' && since !== null ? `${text} after ${since} gens without improvement` : text;
 }

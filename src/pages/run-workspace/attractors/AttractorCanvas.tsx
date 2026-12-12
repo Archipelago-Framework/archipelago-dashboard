@@ -201,8 +201,8 @@ const LocationButtons = memo(function LocationButtons({
   if (selected !== null) {
     related.add(selected);
     for (const edge of edges) {
-      if (edge.source_node_id === selected) related.add(edge.target_node_id);
-      if (edge.target_node_id === selected) related.add(edge.source_node_id);
+      if (edge.source === selected) related.add(edge.target);
+      if (edge.target === selected) related.add(edge.source);
     }
   }
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, node: string) => {

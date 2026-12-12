@@ -16,7 +16,8 @@ describe('DetailsTab', () => {
 
   it('switches clustering time from seconds to minutes past a minute', async () => {
     const result = makeResult();
-    await renderWorkspace('details', { result: { ...result, clustering: { ...result.clustering, elapsed_seconds: 75.8 } } });
+    const search = { ...result.search, pipeline: { ...result.search.pipeline, elapsed_seconds: 75.8 } };
+    await renderWorkspace('details', { result: { ...result, search } });
 
     expect(screen.getByText('Clustering time').nextElementSibling?.textContent).toBe('1m 15s');
   });
@@ -69,7 +70,8 @@ describe('DetailsTab', () => {
 
   it('says why the islands stopped, and which island left no end behind', async () => {
     const result = makeResult();
-    await renderWorkspace('details', { result: { ...result, island_ends: result.island_ends.slice(0, 2) } });
+    const islands = result.islands.map((island) => (island.island === 2 ? { ...island, end: null } : island));
+    await renderWorkspace('details', { result: { ...result, islands } });
 
     expect([...document.querySelectorAll('.budget-legend-reason')].map((reason) => reason.textContent)).toEqual([
       '2 islands stagnated',
@@ -78,7 +80,7 @@ describe('DetailsTab', () => {
   });
 
   it('flags warnings and malformed rows instead of calling the data clean', async () => {
-    await renderWorkspace('details', { result: makeResult({ warnings: ['3 rows had no genome'], malformed_rows: 2 }) });
+    await renderWorkspace('details', { result: makeResult({ issues: { warnings: ['3 rows had no genome'], malformed_rows: 2 } }) });
 
     expect(screen.getByText('2 issues')).toBeTruthy();
     expect(screen.getByText('3 rows had no genome')).toBeTruthy();

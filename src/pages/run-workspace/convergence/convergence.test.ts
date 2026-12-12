@@ -6,19 +6,20 @@ import { historyByIsland } from '@/pages/run-workspace/history.ts';
 
 import { convergenceVerdict, describeDiversity } from './convergence.ts';
 
-const rows = makeResult().generation_history;
+const history = makeResult().history;
 
 describe('generation history', () => {
   it('groups rows by island in generation order, however the backend sorted them', () => {
-    const histories = historyByIsland([...rows].reverse());
+    const reversed = Object.fromEntries(Object.entries(history).map(([key, value]) => [key, Array.isArray(value) ? [...value].reverse() : value]));
+    const histories = historyByIsland(reversed as typeof history);
 
     expect(histories.map((h) => h.island)).toEqual([0, 1, 2]);
     expect(histories[0]!.generation).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("names the runner's diversity measure in words", () => {
-    expect(describeDiversity(rows)).toBe('Mean pairwise hamming normalised');
-    expect(describeDiversity(rows.map((row) => ({ ...row, diversity_metric: null })))).toBeNull();
+    expect(describeDiversity(history)).toBe('Mean pairwise hamming normalised');
+    expect(describeDiversity({ ...history, diversity_metric: null })).toBeNull();
   });
 });
 

@@ -62,16 +62,17 @@ const at = (data: OverviewData, x: number) => (data.axis === 'evaluations' ? `${
 
 // Who found the run's best and when, then who else got there or came closest.
 function foundText(data: OverviewData): ReactNode {
-  const { best, bests, bestX, run, result } = data;
+  const { best, bestX, run, result } = data;
   if (!best) return null;
   const maximising = result.run.maximising;
+  const bests = result.islands.flatMap(({ island, best: own }) => (own ? [{ island, fitness: own.fitness }] : []));
   const ties = bests.filter((other) => other.fitness === best.fitness).length;
-  const others = bests.filter((other) => other.island_id !== best.island_id);
+  const others = bests.filter((other) => other.island !== result.run.best_island);
   const runnerUp = others.reduce<(typeof others)[number] | null>(
     (top, other) => (!top || (maximising ? other.fitness > top.fitness : other.fitness < top.fitness) ? other : top),
     null
   );
-  const parts: ReactNode[] = [<b key="island">Island {best.island_id}</b>];
+  const parts: ReactNode[] = [<b key="island">Island {result.run.best_island}</b>];
   if (bestX !== null)
     parts.push(
       data.axis === 'evaluations' ? (
@@ -83,7 +84,7 @@ function foundText(data: OverviewData): ReactNode {
       )
     );
   if (ties > 1) parts.push(ties === bests.length ? `all ${ties} islands tied` : `${plural(ties - 1, 'other island')} tied`);
-  else if (runnerUp) parts.push(`next best Island ${runnerUp.island_id} at ${fitness(runnerUp.fitness)}`);
+  else if (runnerUp) parts.push(`next best Island ${runnerUp.island} at ${fitness(runnerUp.fitness)}`);
   return parts.map((part, i) => (
     <span key={i}>
       {i > 0 && ' · '}
@@ -117,7 +118,7 @@ function progressText(data: OverviewData): ReactNode {
 // How many islands stopped for each reason, most common first. Empty for logs from before island_end.
 function stopCounts({ result }: OverviewData): [TerminationReason, number][] {
   const counts = new Map<TerminationReason, number>();
-  for (const end of result.island_ends) counts.set(end.termination_reason, (counts.get(end.termination_reason) ?? 0) + 1);
+  for (const { end } of result.islands) if (end) counts.set(end.reason, (counts.get(end.reason) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1]);
 }
 
@@ -130,7 +131,7 @@ function stopsText(data: OverviewData): string | null {
     const subject = i > 0 ? `${count}` : count === islandCount && count > 1 ? `all ${count} islands` : plural(count, 'island');
     return `${subject} ${reasonPhrase(reason, count)}`;
   });
-  const missing = islandCount - data.result.island_ends.length;
+  const missing = islandCount - data.result.islands.filter(({ end }) => end).length;
   if (missing > 0) parts.push(`${missing} left no end record`);
   return `${capitalise(listed(parts))}.`;
 }
@@ -157,7 +158,7 @@ function facts(data: OverviewData): [string, ReactNode, string?][] {
   const { run, result, histories } = data;
   const generations = histories.map((history) => (history.generation.at(-1) ?? 0) + 1);
   const [fewest, most] = [Math.min(...generations), Math.max(...generations)];
-  const evaluations = result.clustering.counts.evaluations;
+  const evaluations = result.search.pipeline.counts.evaluations;
   const budget = run.run_settings.evaluation_budget;
   const took = run.started_at && run.finished_at ? Date.parse(run.finished_at) - Date.parse(run.started_at) : null;
   const known = result.run.known_optimum;
@@ -187,7 +188,7 @@ function facts(data: OverviewData): [string, ReactNode, string?][] {
       </>,
     ],
     ['Generations', histories.length ? (fewest === most ? most : `${fewest}–${most}`) : '—'],
-    ['Search clusters', numberFormat.format(result.graph.nodes.id.length)],
+    ['Search clusters', numberFormat.format(result.search.graph.nodes.id.length)],
     ['Took', took === null ? '—' : duration(took)],
     ['Stopped', stopsShort(data), stopsText(data) ?? undefined],
   ];

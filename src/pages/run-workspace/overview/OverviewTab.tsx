@@ -20,8 +20,8 @@ import './overview.css';
 // Below, the credit sits beside a wider diversity, and lineage closes across the page.
 function Overview({ run, result }: { run: Run; result: RunResult }) {
   const data = useMemo(() => overviewData(run, result), [run, result]);
-  const migrated = run.run_settings['migration.enabled'] && result.migration_routes.some((route) => route.migrants > 0);
-  const attractors = result.explainability.attractors;
+  const migrated = run.run_settings['migration.enabled'] && result.migration.routes.some((route) => route.migrants > 0);
+  const attractors = result.analyses.attractors;
   const beside = attractors.status === 'ready' || migrated;
   return (
     <div className="overview">
@@ -35,7 +35,7 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         </div>
         {beside && (
           <div className="overview-stack">
-            {attractors.status === 'ready' && <AttractorPreview analysis={attractors} runId={run.run_id} />}
+            {attractors.status === 'ready' && <AttractorPreview analysis={attractors} maximising={result.run.maximising} runId={run.run_id} />}
             {migrated && <Migration data={data} />}
           </div>
         )}
@@ -44,7 +44,7 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         <Contributions data={data} />
         <Diversity data={data} />
       </div>
-      <OptimaPreview lon={result.explainability.lon} run={run} maximising={result.run.maximising} />
+      <OptimaPreview lon={result.analyses.optima} run={run} maximising={result.run.maximising} />
       {migrated && <Lineage result={result} runId={run.run_id} />}
     </div>
   );

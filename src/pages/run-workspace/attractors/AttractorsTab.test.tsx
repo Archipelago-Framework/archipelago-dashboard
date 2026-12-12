@@ -8,8 +8,7 @@ const readyResult = () => resultWithAttractors(makeAttractors());
 
 function threeIslandResult() {
   const original = makeAttractors();
-  const island = { ...original.island_summaries[1]!, island_id: 2 };
-  const episode = { ...original.episodes[2]!, id: 'attractor-episode-2-0', island_id: 2, node_id: 'attractor-node-2', incumbent_fitness: 8 };
+  const episode = { ...original.episodes[2]!, id: 'attractor-episode-2-0', island: 2, node_id: 'attractor-node-2', incumbent_fitness: 8 };
   const location = {
     ...original.nodes[1]!,
     id: episode.node_id,
@@ -24,11 +23,8 @@ function threeIslandResult() {
     ...original,
     layout: { ...original.layout, method: 'mds', x_axis: 'MDS 1', y_axis: 'MDS 2' },
     coverage: { ...original.coverage, included_islands: [0, 1, 2] },
-    summary: { ...original.summary, island_count: 3, episode_count: 4, location_count: 3, censored_count: 3 },
-    island_summaries: [...original.island_summaries, island],
     nodes: [...original.nodes, location],
     episodes: [...original.episodes, episode],
-    node_usage: [...original.node_usage, { ...original.node_usage[1]!, island_id: 2, node_id: location.id }],
   });
 }
 const node = (id: string) => document.querySelector<HTMLElement>(`[data-location="${id}"]`);
@@ -346,11 +342,8 @@ describe('AttractorsTab', () => {
       result: resultWithAttractors({
         ...attractors,
         nodes: [],
-        node_usage: [],
         edges: [],
-        episodes: attractors.episodes.map((episode) => ({ ...episode, node_id: null, location_status: 'unavailable' })),
-        summary: { ...attractors.summary, location_count: 0 },
-        island_summaries: attractors.island_summaries.map((summary) => ({ ...summary, location_count: 0 })),
+        episodes: attractors.episodes.map((episode) => ({ ...episode, node_id: null })),
       }),
     });
 

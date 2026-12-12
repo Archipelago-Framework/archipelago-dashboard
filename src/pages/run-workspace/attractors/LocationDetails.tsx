@@ -3,11 +3,10 @@ import Icon from '@/components/Icon.tsx';
 import { fitness, humanise, numberFormat } from '@/format.ts';
 import { CopyHash } from '@/pages/run-workspace/viewer/controls.tsx';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
-import type { AttractorAnalysis } from '@/types.ts';
+import type { AttractorEpisode, Attractors } from '@/types.ts';
 
 import { locationLabel, locationTotals, type PlotScope } from './plot.ts';
 
-type Episode = AttractorAnalysis['episodes'][number];
 type Location = PlotScope['nodes'][number];
 
 const range = (from: number, to: number) => (from === to ? numberFormat.format(from) : `${numberFormat.format(from)}–${numberFormat.format(to)}`);
@@ -20,19 +19,19 @@ const gain = (from: number, to: number, maximising: boolean) => {
 };
 
 // The stall as two steps: the best it was stuck on, then the candidate that got it out, with the runner's ids in full.
-function EpisodeRow({ episode, longest, maximising }: { episode: Episode; longest: number; maximising: boolean }) {
+function EpisodeRow({ episode, longest, maximising }: { episode: AttractorEpisode; longest: number; maximising: boolean }) {
   const censored = episode.status === 'censored';
   return (
     <details className="attractor-episode">
       <summary>
         <span className="attractor-episode-head">
-          <IslandSwatch island={episode.island_id} />
-          Island {episode.island_id}
+          <IslandSwatch island={episode.island} />
+          Island {episode.island}
           <b>{numberFormat.format(episode.gap_evaluations)} evals</b>
           <Icon name="chevR" size={13} />
         </span>
         <span className="attractor-episode-bar">
-          <i style={{ width: `${(episode.gap_evaluations / (longest || 1)) * 100}%`, background: islandColor(episode.island_id) }} />
+          <i style={{ width: `${(episode.gap_evaluations / (longest || 1)) * 100}%`, background: islandColor(episode.island) }} />
         </span>
         <span className="attractor-episode-meta">
           <span>
@@ -121,10 +120,20 @@ function FactList({ location }: { location: Location }) {
   );
 }
 
-export default function LocationDetails({ location, analysis, onClose }: { location: Location; analysis: AttractorAnalysis; onClose: () => void }) {
+export default function LocationDetails({
+  location,
+  analysis,
+  maximising,
+  onClose,
+}: {
+  location: Location;
+  analysis: Attractors;
+  maximising: boolean;
+  onClose: () => void;
+}) {
   const { node, islands, usage } = location;
   const contributing = new Set(islands);
-  const episodes = analysis.episodes.filter((episode) => episode.node_id === node.id && contributing.has(episode.island_id));
+  const episodes = analysis.episodes.filter((episode) => episode.node_id === node.id && contributing.has(episode.island));
   const { longest } = locationTotals(usage);
   return (
     <section className="network-inspector-section network-cluster">
@@ -147,7 +156,7 @@ export default function LocationDetails({ location, analysis, onClose }: { locat
       </div>
       <div className="attractor-episode-list" aria-label="Stall episodes">
         {episodes.map((episode) => (
-          <EpisodeRow key={episode.id} episode={episode} longest={longest} maximising={analysis.maximising} />
+          <EpisodeRow key={episode.id} episode={episode} longest={longest} maximising={maximising} />
         ))}
       </div>
     </section>

@@ -106,7 +106,7 @@ export function MomentTip({ moment: { step, kind, before }, title, length }: { m
       {kind === 'best' ? title : kind === 'founder' ? 'Founder' : kind === 'migration' ? 'Moved to another island' : 'Improvement'}
     </>
   );
-  const others: TipRow[] = step.others.map((other) => [`From its other parent, on Island ${other.island_id}`, percent(other.share)]);
+  const others: TipRow[] = step.others.map((other) => [`From its other parent, on Island ${other.island}`, percent(other.share)]);
   const share: TipRow = ['Share of the best through it', percent(step.share)];
   if (kind === 'migration' && before)
     return (
@@ -114,19 +114,19 @@ export function MomentTip({ moment: { step, kind, before }, title, length }: { m
         head={head}
         hero={
           <>
-            <IslandName island={before.island_id} />→<IslandName island={step.island_id} />
+            <IslandName island={before.island} />→<IslandName island={step.island} />
           </>
         }
         rows={[
-          [`Left Island ${before.island_id} at its generation`, before.generation],
-          [`Reached Island ${step.island_id} at its generation`, step.generation],
+          [`Left Island ${before.island} at its generation`, before.generation],
+          [`Reached Island ${step.island} at its generation`, step.generation],
           ['Fitness it carried', fitness(step.fitness)],
           share,
         ]}
       />
     );
   const where: TipRow[] = [
-    ['Island', <IslandName key="island" island={step.island_id} />],
+    ['Island', <IslandName key="island" island={step.island} />],
     ['Generation', step.generation],
   ];
   if (kind === 'improvement' && before)

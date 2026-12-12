@@ -37,9 +37,9 @@ const percentAfter = (share: number) => (share > 0 && share < 0.0001 ? '<0.01%' 
 const formatDiversity = (value: number | null) => (value === null ? '—' : value.toFixed(3));
 
 // Generations the island went without improving before it stopped: from runner
-function WithoutImprovement({ end, limit }: { end: IslandEnd | undefined; limit: number }) {
-  const since = end?.generations_since_improvement ?? null;
-  const stagnated = end?.termination_reason === 'stagnation';
+function WithoutImprovement({ end, limit }: { end: IslandEnd | null; limit: number }) {
+  const since = end?.since_improvement ?? null;
+  const stagnated = end?.reason === 'stagnation';
   return (
     <>
       {since === null || !end ? (
@@ -47,7 +47,7 @@ function WithoutImprovement({ end, limit }: { end: IslandEnd | undefined; limit:
       ) : (
         <>
           {since} generations
-          {end.generations_completed > 0 && <span className="muted"> ({Math.round((since / end.generations_completed) * 100)}%)</span>}
+          {end.generations > 0 && <span className="muted"> ({Math.round((since / end.generations) * 100)}%)</span>}
         </>
       )}
       {stagnated && (
@@ -99,14 +99,15 @@ function fullWidth(row: HTMLElement | null) {
 function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers }: { result: RunResult } & StagnationControl) {
   const phone = usePhoneLayout();
   const maximising = result.run.maximising;
-  const histories = useMemo(() => historyByIsland(result.generation_history), [result]);
-  const bests = useMemo(() => new Map(result.island_bests.map((best) => [best.island_id, best])), [result]);
-  const best = result.run_best_island === null ? null : (bests.get(result.run_best_island) ?? null);
-  const diversityName = describeDiversity(result.generation_history);
+  const histories = useMemo(() => historyByIsland(result.history), [result]);
+  const islands = useMemo(() => new Map(result.islands.map((island) => [island.island, island])), [result]);
+  const runBest = result.run.best_island;
+  const best = runBest === null ? null : (islands.get(runBest)?.best ?? null);
+  const diversityName = describeDiversity(result.history);
   const stagnationLimit = result.run.stagnation_generations ?? 0;
   const stagnatedIslands = useMemo(
-    () => new Set(result.island_ends.filter((end) => end.termination_reason === 'stagnation').map((end) => end.island_id)),
-    [result.island_ends]
+    () => new Set(result.islands.filter(({ end }) => end?.reason === 'stagnation').map(({ island }) => island)),
+    [result.islands]
   );
 
   const [metric, setMetric] = useState<Metric>('bestSoFar');
@@ -126,8 +127,8 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
   // The worker measures the improvement on one fixed scale, so the verdict does not follow the scale picker.
   const progress = useMemo(() => {
     const points = CONVERGENCE_THRESHOLDS.flatMap(({ label, share, remainingShare }) => {
-      const point = pointAt(result.convergence, share, axis);
-      return point ? [{ x: point.x, island: point.island_id, value: point.fitness, after: point.after, label, remainingShare }] : [];
+      const point = pointAt(result.analyses.convergence, share, axis);
+      return point ? [{ x: point.x, island: point.island, value: point.fitness, after: point.after, label, remainingShare }] : [];
     });
     // When both thresholds land on the same point, it is shown once with both labels and judged by the stricter one.
     return points.flatMap((point, i) => {
@@ -135,7 +136,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
       const labels = points.filter((other) => other.x === point.x).map((other) => other.label);
       return [{ ...point, label: labels.join(' · '), words: labels.join(' and ') }];
     });
-  }, [result.convergence, axis]);
+  }, [result.analyses.convergence, axis]);
   const { converged, spedUpAfter, stillImproving } = convergenceVerdict(progress);
   const unit = axis === 'generation' ? 'generations' : 'evaluations';
 
@@ -165,19 +166,19 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
   if (!histories.length) return <EmptyState icon="alert" title="No generation statistics" />;
 
   const bestX = best && (axis === 'generation' ? best.generation : best.evaluations);
-  const marker = metric === 'bestSoFar' && best && bestX != null && !hidden.has(best.island_id) ? { x: bestX, y: best.fitness } : null;
-  const tiedForBest = best ? result.island_bests.filter((other) => other.fitness === best.fitness).length : 0;
+  const marker = metric === 'bestSoFar' && best && bestX != null && !hidden.has(runBest!) ? { x: bestX, y: best.fitness } : null;
+  const tiedForBest = best ? result.islands.filter((other) => other.best?.fitness === best.fitness).length : 0;
   const { label: metricLabel, axis: yTitle } = METRICS.find((m) => m.key === metric)!;
 
   const islandRows = histories.map(({ island, mean, diversity }) => {
-    const own = bests.get(island);
+    const own = islands.get(island)?.best;
     return {
       island,
       label: (
         <span className="island-cell">
           <IslandSwatch island={island} />
           Island {island}
-          {best?.island_id === island && (
+          {best && runBest === island && (
             <span
               className="best-badge"
               title={tiedForBest > 1 ? `${tiedForBest} islands ended on the run's best value; this one reached it first.` : undefined}
@@ -202,7 +203,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
         },
         {
           name: 'Without improvement',
-          value: <WithoutImprovement end={result.island_ends.find((end) => end.island_id === island)} limit={stagnationLimit} />,
+          value: <WithoutImprovement end={islands.get(island)?.end ?? null} limit={stagnationLimit} />,
         },
         { name: 'Final mean', value: fitness(lastOf(mean)) },
         { name: 'Final diversity', value: formatDiversity(lastOf(diversity)) },
@@ -331,7 +332,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
             <span
               className="chart-key"
               title={
-                result.convergence?.scale === 'log'
+                result.analyses.convergence.status === 'ready' && result.analyses.convergence.scale === 'log'
                   ? 'Counted in orders of magnitude, from the best starting value to the run best'
                   : 'Counted in fitness, from the best starting value to the run best'
               }

@@ -4,7 +4,7 @@ import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import { fitness, numberFormat, plural } from '@/format.ts';
 import { usePhoneLayout } from '@/responsive.ts';
-import type { LonAnalysis, Run, RunResult } from '@/types.ts';
+import type { Optima as OptimaAnalysis, Run, RunResult } from '@/types.ts';
 
 import { MenuButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
@@ -27,7 +27,7 @@ function SingleOptimum() {
   );
 }
 
-export function landscapeDomain(landscape: LonAnalysis) {
+export function landscapeDomain(landscape: OptimaAnalysis) {
   return [...landscape.reference.optima, ...landscape.paths.basins].map((node) => node.fitness);
 }
 
@@ -47,7 +47,7 @@ type GraphSettings = {
 };
 
 // Basins joined by path moves or migrations, largest first: islands whose paths never meet form separate groups.
-function groups({ basins, edges, migrations }: LonAnalysis['paths']): Set<string>[] {
+function groups({ basins, edges, migrations }: OptimaAnalysis['paths']): Set<string>[] {
   const next = new Map(basins.map((basin) => [basin.id, [] as string[]]));
   for (const [a, b] of [...edges, ...migrations.map((m) => [m.source, m.target] as const)]) {
     next.get(a)?.push(b);
@@ -131,7 +131,7 @@ function linkedNode(location: string | null, graph: 'reference' | 'paths', ids: 
   return index >= 0 ? index : null;
 }
 
-export function ReferenceGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
+export function ReferenceGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: OptimaAnalysis } & GraphSettings) {
   const { reference } = landscape;
   const { nodes, globals, legend } = useMemo(() => {
     const { slotOf, global, named, rest } = funnelSlots(reference.optima);
@@ -189,7 +189,7 @@ export function ReferenceGraph({ landscape, location = null, onOpen, views, ...s
   );
 }
 
-export function PathsGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
+export function PathsGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: OptimaAnalysis } & GraphSettings) {
   const found = useMemo(() => groups(landscape.paths), [landscape.paths]);
   const [choice, setChoice] = useState(-1);
   const group = shared.compact ? undefined : found[choice];
@@ -299,7 +299,7 @@ export function PathsGraph({ landscape, location = null, onOpen, views, ...share
 }
 
 function Optima({ run, result, location, views }: { run: Run; result: RunResult; location: string | null; views: OptimaViews }) {
-  const lon = result.explainability.lon;
+  const lon = result.analyses.optima;
   const maximising = result.run.maximising;
   const domain = useMemo(() => (lon.status === 'ready' ? landscapeDomain(lon) : []), [lon]);
   if (lon.status === 'unavailable')
@@ -331,7 +331,7 @@ function Optima({ run, result, location, views }: { run: Run; result: RunResult;
 }
 
 // The landscape the Overview previews, when there is one.
-export const previewLandscape = (lon: RunResult['explainability']['lon']) => (lon.status === 'ready' ? lon : null);
+export const previewLandscape = (lon: RunResult['analyses']['optima']) => (lon.status === 'ready' ? lon : null);
 
 export default function OptimaTab({ run, result, location, views }: { run: Run; result: ResultQuery; location: string | null; views: OptimaViews }) {
   if (!result.data) return <NoResult run={run} result={result} />;

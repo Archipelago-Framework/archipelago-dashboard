@@ -90,8 +90,8 @@ export function drawMarks(ctx: CanvasRenderingContext2D, dpr: number, frame: Mar
   if (selected !== null) {
     related.add(selected);
     for (const edge of edges) {
-      if (edge.source_node_id === selected) related.add(edge.target_node_id);
-      if (edge.target_node_id === selected) related.add(edge.source_node_id);
+      if (edge.source === selected) related.add(edge.target);
+      if (edge.target === selected) related.add(edge.source);
     }
   }
 
@@ -111,17 +111,17 @@ export function drawMarks(ctx: CanvasRenderingContext2D, dpr: number, frame: Mar
     ctx.strokeStyle = ARROW_INK;
     ctx.fillStyle = ARROW_INK;
     for (const edge of edges) {
-      if (edge.source_node_id === edge.target_node_id) continue;
-      const source = at.get(edge.source_node_id);
-      const target = at.get(edge.target_node_id);
+      if (edge.source === edge.target) continue;
+      const source = at.get(edge.source);
+      const target = at.get(edge.target);
       if (!source || !target) continue;
-      const tourMuted = toured !== null && edge.source_node_id !== toured && edge.target_node_id !== toured;
+      const tourMuted = toured !== null && edge.source !== toured && edge.target !== toured;
       const wanted = tourMuted
         ? 0.12
-        : hoveredIsland !== null && edge.island_id !== hoveredIsland
+        : hoveredIsland !== null && edge.island !== hoveredIsland
           ? 0.06
           : selected !== null
-            ? edge.source_node_id === selected || edge.target_node_id === selected
+            ? edge.source === selected || edge.target === selected
               ? 0.9
               : 0.08
             : Math.hypot(source.x - target.x, source.y - target.y) < 16
@@ -130,7 +130,7 @@ export function drawMarks(ctx: CanvasRenderingContext2D, dpr: number, frame: Mar
       ctx.globalAlpha = opacity(edge, wanted, tourMuted ? 450 : 160);
       if (ctx.globalAlpha < 0.005) continue;
       // An arrow into the ringed location stops outside the ring, so the ring never hides its head.
-      const ringed = edge.target_node_id === selected || edge.target_node_id === toured;
+      const ringed = edge.target === selected || edge.target === toured;
       drawArrow(ctx, arrowCurve(source, target, lanes.get(edge.id) ?? 0, ringed ? RING_GAP + 1.5 + ARROW_END : ARROW_END));
     }
   }
@@ -212,9 +212,9 @@ export function transitionAt(frame: MarksFrame, point: Point) {
   const reach = 3 / magnify;
   for (let i = frame.edges.length - 1; i >= 0; i--) {
     const edge = frame.edges[i]!;
-    const source = at.get(edge.source_node_id);
-    const target = at.get(edge.target_node_id);
-    if (!source || !target || edge.source_node_id === edge.target_node_id) continue;
+    const source = at.get(edge.source);
+    const target = at.get(edge.target);
+    if (!source || !target || edge.source === edge.target) continue;
     const { start, controls, end } = arrowCurve(source, target, frame.lanes.get(edge.id) ?? 0, ARROW_END);
     const points = [start, ...controls, end];
     const left = Math.min(...points.map((p) => p.x)) - reach;
@@ -226,7 +226,7 @@ export function transitionAt(frame: MarksFrame, point: Point) {
     for (let step = 1; step <= 16; step++) {
       const next = bezierPoint(points, step / 16);
       if (segmentDistance({ x, y }, previous, next) <= reach)
-        return `Island ${edge.island_id} · ${numberFormat.format(edge.transition_count)} ${edge.transition_count === 1 ? 'transition' : 'transitions'}`;
+        return `Island ${edge.island} · ${numberFormat.format(edge.transition_count)} ${edge.transition_count === 1 ? 'transition' : 'transitions'}`;
       previous = next;
     }
   }

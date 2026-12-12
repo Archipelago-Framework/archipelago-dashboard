@@ -1,15 +1,15 @@
 import { humanise } from '@/format.ts';
-import type { Convergence, ConvergencePoint, GenerationSummary } from '@/types.ts';
+import type { Analyses, ConvergencePoint, History } from '@/types.ts';
 
 // The worker's crossing point for a share of the improvement along the axis, if the run had one.
-export function pointAt(convergence: Convergence | null, share: number, axis: 'generation' | 'evaluations'): ConvergencePoint | null {
-  return convergence?.levels.find((level) => level.share === share)?.[axis] ?? null;
+export function pointAt(convergence: Analyses['convergence'], share: number, axis: 'generation' | 'evaluations'): ConvergencePoint | null {
+  if (convergence.status !== 'ready') return null;
+  return convergence.levels.find((level) => level.share === share)?.[axis] ?? null;
 }
 
 // The runner names its diversity measure in snake case, e.g. mean_pairwise_hamming_normalised.
-export function describeDiversity(rows: GenerationSummary[]): string | null {
-  const metric = rows.find((row) => row.diversity_metric)?.diversity_metric;
-  return metric ? humanise(metric) : null;
+export function describeDiversity(history: History): string | null {
+  return history.diversity_metric ? humanise(history.diversity_metric) : null;
 }
 
 // A level counts as convergence only if the improvement left came at most this fast against the run's average pace.
