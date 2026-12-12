@@ -251,7 +251,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
 
       <div className="card chart-card">
         <div className="card-header">
-          <div className={phone ? 'card-heading convergence-heading' : 'card-heading'}>
+          <div className={phone ? `card-heading convergence-heading${isFitness ? '' : ' convergence-heading-long'}` : 'card-heading'}>
             <h3>{metricLabel}</h3>
             <span className="muted">
               {isFitness
@@ -304,7 +304,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
                     aria-checked={showStagnationMarkers}
                     onClick={onToggleStagnationMarkers}
                   >
-                    Stagnation markers
+                    Stagnation
                     <span className="stagnation-switch-track" aria-hidden="true" />
                   </button>
                 )}

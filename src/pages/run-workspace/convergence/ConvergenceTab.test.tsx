@@ -84,7 +84,7 @@ describe('ConvergenceTab', () => {
     result.islands = result.islands.map((island) => ({ ...island, end: { ...island.end!, reason: 'max_evaluations' } }));
     await renderWorkspace('convergence', { result });
 
-    expect(findButton('Stagnation markers')).toBeUndefined();
+    expect(findButton('Stagnation')).toBeUndefined();
     expect(screen.queryByText('Stagnated')).toBeNull();
   });
 
@@ -123,7 +123,7 @@ describe('ConvergenceTab', () => {
     result.history.mean[result.history.island.findIndex((island, i) => island === 1 && result.history.generation[i] === 4)] = null;
     await renderWorkspace('convergence', { result });
 
-    const markers = button('Stagnation markers');
+    const markers = button('Stagnation');
     const firstLine = document.querySelector('.chart-line');
     const firstCross = document.querySelector('.chart-end-cross')!;
     expect(markers.closest('.chart-card')).toBeTruthy();

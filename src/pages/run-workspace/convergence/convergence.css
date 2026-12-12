@@ -405,4 +405,12 @@
     align-self: flex-start;
     margin-left: auto;
   }
+  .card-header > .card-heading.convergence-heading-long {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .convergence-heading-long > .muted {
+    flex-basis: 100%;
+    order: 1;
+  }
 }

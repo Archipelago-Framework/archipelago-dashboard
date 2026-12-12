@@ -379,7 +379,7 @@
     top: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(120px, 1.3fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(136px, 1.5fr);
     gap: 3px;
     margin: 0;
     padding: 8px var(--page-gutter) 10px;

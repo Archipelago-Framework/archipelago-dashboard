@@ -144,6 +144,11 @@
   margin-top: 4px;
 }
 
+.attractor-episode-meta > span + span {
+  flex: none;
+  white-space: nowrap;
+}
+
 .attractor-episode-meta .tag {
   padding: 0 6px;
   font-size: 11px;

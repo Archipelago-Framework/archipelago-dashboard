@@ -158,6 +158,11 @@ export function ReferenceGraph({ landscape, location = null, onOpen, views, ...s
             The problem’s own local optima, sampled once per instance by iterated local search. Arrows point to the better optimum a kick escaped to.
           </p>
           <p className="network-panel-hint">A funnel is the set of optima that drain to one bottom: an optimum the search couldn’t escape.</p>
+          <p className="network-panel-hint">
+            Reference sampled by {reference.method} with {numberFormat.format(reference.starts)} chains; each stops after{' '}
+            {numberFormat.format(reference.patience)} failed kicks in a row (cap {numberFormat.format(reference.kick_cap)});{' '}
+            {numberFormat.format(reference.capped)} hit the cap.
+          </p>
         </>
       }
       saved={views?.reference}

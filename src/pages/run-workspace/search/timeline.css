@@ -38,12 +38,6 @@
 .network-play:active {
   transform: scale(0.95);
 }
-.network-timeline-caption {
-  flex: none;
-  width: 66px;
-  color: var(--ink-2);
-  font-weight: 500;
-}
 .network-timeline input[type='range'] {
   flex: 1;
   min-width: 0;
@@ -141,9 +135,6 @@
     gap: 6px 8px;
     height: auto;
     padding: 8px;
-  }
-  .network-timeline-caption {
-    width: auto;
   }
   .network-timeline-status {
     white-space: normal;

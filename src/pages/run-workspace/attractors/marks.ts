@@ -1,5 +1,3 @@
-import { numberFormat } from '@/format.ts';
-
 import { arrowCurve, FITNESS_COLORS, type ArrowCurve, type Placed, type PlotScope } from './plot.ts';
 import type { AttractorCamera } from './useAttractorCamera.ts';
 
@@ -201,48 +199,4 @@ export function locationAt(frame: MarksFrame, point: Point) {
     if (Math.hypot(x - frame.circles[i]!.x * spread, y - frame.circles[i]!.y * spread) <= radius + 0.5 / magnify) return node.id;
   }
   return null;
-}
-
-// What the transition within 3 pixels of the point is, for the canvas's tooltip.
-export function transitionAt(frame: MarksFrame, point: Point) {
-  if (!frame.showTransitions) return null;
-  const { outside, spread, magnify, x, y } = toMarks(frame, point);
-  if (outside) return null;
-  const at = placed(frame, spread);
-  const reach = 3 / magnify;
-  for (let i = frame.edges.length - 1; i >= 0; i--) {
-    const edge = frame.edges[i]!;
-    const source = at.get(edge.source);
-    const target = at.get(edge.target);
-    if (!source || !target || edge.source === edge.target) continue;
-    const { start, controls, end } = arrowCurve(source, target, frame.lanes.get(edge.id) ?? 0, ARROW_END);
-    const points = [start, ...controls, end];
-    const left = Math.min(...points.map((p) => p.x)) - reach;
-    const right = Math.max(...points.map((p) => p.x)) + reach;
-    const top = Math.min(...points.map((p) => p.y)) - reach;
-    const bottom = Math.max(...points.map((p) => p.y)) + reach;
-    if (x < left || x > right || y < top || y > bottom) continue;
-    let previous = start;
-    for (let step = 1; step <= 16; step++) {
-      const next = bezierPoint(points, step / 16);
-      if (segmentDistance({ x, y }, previous, next) <= reach)
-        return `Island ${edge.island} · ${numberFormat.format(edge.transition_count)} ${edge.transition_count === 1 ? 'transition' : 'transitions'}`;
-      previous = next;
-    }
-  }
-  return null;
-}
-
-function bezierPoint(points: Point[], t: number): Point {
-  let level = points;
-  while (level.length > 1)
-    level = level.slice(1).map((p, i) => ({ x: level[i]!.x + (p.x - level[i]!.x) * t, y: level[i]!.y + (p.y - level[i]!.y) * t }));
-  return level[0]!;
-}
-
-function segmentDistance(p: Point, a: Point, b: Point) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }

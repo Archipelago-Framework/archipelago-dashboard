@@ -130,7 +130,6 @@ export default function Timeline({
       <button className="network-play" aria-label={playing ? 'Pause the replay' : 'Replay the run'} onClick={toggle}>
         <MorphIcon from={PLAY} to={PAUSE} on={playing} />
       </button>
-      <span className="network-timeline-caption">{playing ? 'Replaying' : progress < 1 ? 'Paused' : 'Replay'}</span>
       <input
         type="range"
         aria-label="Replay position"

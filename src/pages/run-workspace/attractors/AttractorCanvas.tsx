@@ -3,7 +3,7 @@ import { memo, useCallback, useLayoutEffect, useRef, type FocusEvent, type Keybo
 import { fitness, numberFormat } from '@/format.ts';
 import { canvasPixelRatio, reducedMotion } from '@/style.ts';
 
-import { drawMarks, locationAt, transitionAt, type MarksFrame, type Opacity } from './marks.ts';
+import { drawMarks, locationAt, type MarksFrame, type Opacity } from './marks.ts';
 import { FITNESS_COLORS, FITNESS_GRADIENT, locationLabel, type fitnessScale, type Placed, type PlotScope } from './plot.ts';
 
 import './marks.css';
@@ -129,10 +129,7 @@ export default function AttractorCanvas({
   };
   const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.pointerType === 'touch') return;
-    const at = pointAt(event);
-    const id = locationAt(current(), at);
-    event.currentTarget.title = id ? '' : (transitionAt(current(), at) ?? '');
-    point(id);
+    point(locationAt(current(), pointAt(event)));
   };
   // Stable, so the hidden buttons skip re-rendering while the camera moves.
   const hover = useRef(onHover);
