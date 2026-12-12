@@ -35,6 +35,26 @@ describe('ConvergenceTab', () => {
     expect(screen.getByText('Higher is better')).toBeTruthy();
   });
 
+  it('shades each island’s mean ± one standard deviation behind the Spread switch, for mean fitness only', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(720);
+    await renderWorkspace('convergence');
+    const bands = () => document.querySelectorAll('.chart path[fill-opacity]').length;
+    expect(findButton(/^Spread/)).toBeUndefined();
+
+    fireEvent.click(button('Mean fitness'));
+    const spread = button(/^Spread/);
+    expect(spread.getAttribute('aria-checked')).toBe('false');
+    expect(bands()).toBe(0);
+
+    fireEvent.click(spread);
+    expect(bands()).toBeGreaterThan(0);
+    expect(screen.getByText(/^Band around each line/)).toBeTruthy();
+
+    fireEvent.click(button('Best so far'));
+    expect(findButton(/^Spread/)).toBeUndefined();
+    expect(bands()).toBe(0);
+  });
+
   it('keeps at least one island on the chart', async () => {
     await renderWorkspace('convergence');
 

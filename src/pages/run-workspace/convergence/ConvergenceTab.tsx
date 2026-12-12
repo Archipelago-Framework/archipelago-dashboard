@@ -11,7 +11,7 @@ import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/ru
 import { usePhoneLayout } from '@/responsive.ts';
 import type { IslandEnd, Run, RunResult } from '@/types.ts';
 
-import { convergenceVerdict, describeDiversity, pointAt } from './convergence.ts';
+import { convergenceVerdict, describeDiversity, meanSpread, pointAt } from './convergence.ts';
 
 import './convergence.css';
 
@@ -111,6 +111,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
   );
 
   const [metric, setMetric] = useState<Metric>('bestSoFar');
+  const [bandOn, setBandOn] = useState(false);
   const [axisChoice, setAxis] = useState<Axis>('evaluations');
   // Log suits minimising runs, whose best values often close in on zero over several orders of magnitude.
   const [logChoice, setLog] = useState(!maximising);
@@ -151,8 +152,9 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
           xs: axis === 'generation' ? history.generation : (history.evaluations as number[]),
           ys: history[metric],
           endCross: stagnatedIslands.has(history.island) && history[metric].some((value) => value !== null),
+          ...(metric === 'mean' ? meanSpread(history.mean, history.std, bandOn) : {}),
         })),
-    [histories, hidden, axis, metric, stagnatedIslands]
+    [histories, hidden, axis, metric, stagnatedIslands, bandOn]
   );
 
   const toggle = (island: number) =>
@@ -285,17 +287,27 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
               ]}
               onChange={setAxis}
             />
-            {stagnatedIslands.size > 0 && (
-              <button
-                className="stagnation-switch"
-                type="button"
-                role="switch"
-                aria-checked={showStagnationMarkers}
-                onClick={onToggleStagnationMarkers}
-              >
-                Stagnation markers
-                <span className="stagnation-switch-track" aria-hidden="true" />
-              </button>
+            {(metric === 'mean' || stagnatedIslands.size > 0) && (
+              <div className="chart-switches">
+                {metric === 'mean' && (
+                  <button className="stagnation-switch" type="button" role="switch" aria-checked={bandOn} onClick={() => setBandOn(!bandOn)}>
+                    Spread
+                    <span className="stagnation-switch-track" aria-hidden="true" />
+                  </button>
+                )}
+                {stagnatedIslands.size > 0 && (
+                  <button
+                    className="stagnation-switch"
+                    type="button"
+                    role="switch"
+                    aria-checked={showStagnationMarkers}
+                    onClick={onToggleStagnationMarkers}
+                  >
+                    Stagnation markers
+                    <span className="stagnation-switch-track" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -357,6 +369,12 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
             <span className="chart-key">
               <Icon name="trend" size={12} />
               {converged.length ? `Not converged to ${stillImproving.words}` : 'No estimated convergence'}: the run was still improving at the end
+            </span>
+          )}
+          {metric === 'mean' && bandOn && (
+            <span className="chart-key">
+              <span className="chart-key-band" aria-hidden="true" />
+              Band around each line: the island’s mean fitness ± one standard deviation across its population
             </span>
           )}
         </div>
