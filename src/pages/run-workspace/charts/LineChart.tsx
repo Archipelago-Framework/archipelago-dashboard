@@ -92,7 +92,13 @@ function useEased(target: readonly [number, number] | null, replayKey: string) {
 // A band's edges can reach zero or below even when the line can't, so on a log axis those points are left out.
 const bandY = (value: number | null | undefined, log: boolean) => (value == null || (log && value <= 0) ? null : log ? Math.log10(value) : value);
 
-const tickFormat = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 });
+const compactTick = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 });
+const scientificTick = new Intl.NumberFormat('en', { notation: 'scientific', maximumSignificantDigits: 3 });
+// Compact notation stops at T, so values past it, and tiny ones, read as powers of ten, e.g. 1e15.
+const tickFormat = {
+  format: (value: number) =>
+    Math.abs(value) >= 1e15 || (value !== 0 && Math.abs(value) < 1e-3) ? scientificTick.format(value).replace('E', 'e') : compactTick.format(value),
+};
 
 export function useSize() {
   const ref = useRef<HTMLDivElement>(null);
