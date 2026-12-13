@@ -1,4 +1,4 @@
-export type RunStatusName = 'queued' | 'running' | 'clustering' | 'done' | 'failed' | 'cancelling' | 'cancelled';
+export type RunStatusName = 'queued' | 'running' | 'clustering' | 'analysing' | 'done' | 'failed' | 'cancelling' | 'cancelled';
 
 export type RunSettings = {
   num_islands: number;

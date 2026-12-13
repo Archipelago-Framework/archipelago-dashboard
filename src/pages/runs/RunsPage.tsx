@@ -16,7 +16,7 @@ import './runs.css';
 
 type StatusFilter = 'all' | RunStatusName;
 
-const STATUS_FILTERS: StatusFilter[] = ['all', 'queued', 'running', 'clustering', 'done', 'failed', 'cancelled'];
+const STATUS_FILTERS: StatusFilter[] = ['all', 'queued', 'running', 'clustering', 'analysing', 'done', 'failed', 'cancelled'];
 
 const matches = (run: Run, q: string) => [run.run_name, run.run_id, run.preset].some((field) => field.toLowerCase().includes(q));
 

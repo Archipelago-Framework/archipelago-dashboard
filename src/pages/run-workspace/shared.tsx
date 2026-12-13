@@ -33,6 +33,7 @@ const WAITING: Partial<Record<Run['status'], string>> = {
   queued: 'Waiting for a runner',
   running: 'The run is in progress',
   clustering: 'Clustering the run',
+  analysing: 'Analysing the run',
   cancelling: 'Cancelling the run',
 };
 

@@ -6,7 +6,7 @@ export const NAME_MAX = 100;
 
 export const isFinished = (status: RunStatusName) => status === 'done' || status === 'failed' || status === 'cancelled';
 
-const STREAMING: RunStatusName[] = ['queued', 'running', 'clustering'];
+const STREAMING: RunStatusName[] = ['queued', 'running', 'clustering', 'analysing'];
 
 export const isStreamingRun = (run: Run) => run.stream && STREAMING.includes(run.status);
 

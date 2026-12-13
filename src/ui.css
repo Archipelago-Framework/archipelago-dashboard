@@ -97,7 +97,8 @@
   background: var(--axis);
 }
 .dot.running,
-.dot.clustering {
+.dot.clustering,
+.dot.analysing {
   width: 10px;
   height: 10px;
   margin: -1px;
