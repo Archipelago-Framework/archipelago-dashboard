@@ -23,15 +23,17 @@ export default function App() {
     if (main.current) main.current.scrollTop = 0;
   }, [pathname, search]);
   return (
-    <div className="app">
-      <Sidebar route={route} />
-      <main ref={main} className="main">
-        {route.name === 'runs' && <RunsPage />}
-        {route.name === 'new' && <NewRunPage sourceId={route.sourceId} />}
-        {route.name === 'run' && <RunWorkspace key={route.id} id={route.id} tab={route.tab} location={route.location} />}
-        {route.name === 'not-found' && <PageNotFound />}
-      </main>
+    <>
+      <div className="app">
+        <Sidebar route={route} />
+        <main ref={main} className="main">
+          {route.name === 'runs' && <RunsPage />}
+          {route.name === 'new' && <NewRunPage sourceId={route.sourceId} />}
+          {route.name === 'run' && <RunWorkspace key={route.id} id={route.id} tab={route.tab} location={route.location} />}
+          {route.name === 'not-found' && <PageNotFound />}
+        </main>
+      </div>
       <Toaster />
-    </div>
+    </>
   );
 }
