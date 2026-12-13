@@ -102,8 +102,10 @@ export const makeRun = (id: string, change: Partial<Run> = {}): Run => ({
   clustering: CLUSTERING,
   error: null,
   created_at: new Date().toISOString(),
-  started_at: null,
-  finished_at: null,
+  search_started_at: null,
+  clustering_started_at: null,
+  analysis_started_at: null,
+  run_ended_at: null,
   ...change,
 });
 

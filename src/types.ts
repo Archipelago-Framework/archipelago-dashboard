@@ -43,8 +43,10 @@ export type Run = {
   clustering: Clustering;
   error: { phase: 'runner' | 'clustering' | 'internal'; message: string } | null;
   created_at: string;
-  started_at: string | null;
-  finished_at: string | null;
+  search_started_at: string | null;
+  clustering_started_at: string | null;
+  analysis_started_at: string | null;
+  run_ended_at: string | null;
 };
 
 export type NewRun = {

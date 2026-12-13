@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { usePresets } from '@/api/queries.ts';
+import { isFinished } from '@/api/runs.ts';
+import { useNow } from '@/clock.ts';
 import Icon from '@/components/Icon.tsx';
 import {
   CLUSTERING_STAGES,
@@ -143,28 +145,42 @@ function clusteringRows(run: Run, result: RunResult | undefined): Row[] {
   ];
 }
 
-const clusteringDuration = (seconds: number) => (seconds >= 60 ? duration(seconds * 1000) : `${seconds.toFixed(1)} s`);
-
-function Timing({ run, result }: { run: Run; result: RunResult | undefined }) {
+// Batch runs time each stage. A streamed run clusters as it goes, so its run and clustering are one stage.
+// A stage lasts until the next one starts, or until the run ended or now for the stage it stopped or still is in.
+function Timing({ run }: { run: Run }) {
+  const active = run.search_started_at !== null && !isFinished(run.status);
+  const now = useNow(active);
+  const time = (at: string | null) => (at ? Date.parse(at) : null);
   const created = Date.parse(run.created_at);
-  const started = run.started_at ? Date.parse(run.started_at) : null;
-  const finished = run.finished_at ? Date.parse(run.finished_at) : null;
+  const started = time(run.search_started_at);
+  const clustering = time(run.clustering_started_at);
+  const analysing = time(run.analysis_started_at);
+  const end = time(run.run_ended_at) ?? (active ? now : null);
+  // Runs finished before the stage times were recorded have none.
+  const untimed = run.status === 'done' && analysing === null;
+  const stage = (from: number | null, ...next: (number | null)[]) => {
+    const to = next.find((at) => at !== null) ?? end;
+    return from === null || to === null || untimed ? '—' : duration(to - from);
+  };
+  const stages: [string, string, string][] = run.stream
+    ? [['Live run', stage(started, analysing), 'Time spent searching, with the logs clustered as they came in']]
+    : [
+        ['Running', stage(started, clustering, analysing), 'Time the runner spent searching for a solution'],
+        ['Clustering', stage(clustering, analysing), 'Time taken to cluster the logs'],
+      ];
   const items: [string, string, string?][] = [
-    ['Created', dateTime(run.created_at)],
-    ['Waited for a runner', started !== null ? duration(started - created) : run.status === 'queued' ? 'Still waiting' : '—'],
+    ['Created', dateTime(run.created_at), 'When the run was submitted'],
     [
-      'Elapsed time',
-      started !== null && finished !== null ? duration(finished - started) : started !== null ? 'Still running' : '—',
-      'Start to finish, including clustering',
+      'Queued',
+      started !== null ? duration(started - created) : run.status === 'queued' ? 'Still waiting' : '—',
+      'Time taken for a runner to pick up the run',
     ],
-    [
-      'Clustering time',
-      result ? clusteringDuration(result.search.pipeline.elapsed_seconds) : '—',
-      'Time spent clustering, which overlaps the run when it streams',
-    ],
+    ...stages,
+    ['Analysing', stage(analysing), 'Time taken to run the analyses'],
+    ['Total elapsed', started !== null && end !== null ? duration(end - started) : '—', 'Time from start to finish, excluding the queue'],
   ];
   return (
-    <section className="card stat-strip stat-strip-compact">
+    <section className="card stat-strip stat-strip-compact timing-strip">
       {items.map(([label, value, hint]) => (
         <div key={label} title={hint}>
           <span className="muted">{label}</span>
@@ -407,7 +423,7 @@ export default function DetailsTab({ run, result }: { run: Run; result: ResultQu
   const description = presets.data?.presets.find((preset) => preset.preset === run.preset)?.description;
   return (
     <>
-      <Timing run={run} result={result.data} />
+      <Timing run={run} />
       {result.data && <Budget run={run} result={result.data} />}
       <div className="settings-grid">
         <Settings title="Search settings" note={description} rows={searchRows(run, result.data)} />

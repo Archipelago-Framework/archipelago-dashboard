@@ -32,16 +32,16 @@ const MORE_VIEWS: RunTab[] = RUN_TABS.filter((tab) => tab !== 'overview' && tab 
 
 // Active runs count up every second. The header shows when the run started or was created.
 function RunTime({ run }: { run: Run }) {
-  const counting = run.started_at !== null && run.finished_at === null && !isFinished(run.status);
+  const counting = run.search_started_at !== null && run.run_ended_at === null && !isFinished(run.status);
   const now = useNow(counting);
 
-  if (!run.started_at) return <span title={longDateTime(run.created_at)}>Created {ago(run.created_at)}</span>;
-  const startedAt = longDateTime(run.started_at);
-  if (run.finished_at) return <span>{startedAt}</span>;
+  if (!run.search_started_at) return <span title={longDateTime(run.created_at)}>Created {ago(run.created_at)}</span>;
+  const startedAt = longDateTime(run.search_started_at);
+  if (run.run_ended_at) return <span>{startedAt}</span>;
   return (
     <span>
       Started {startedAt}
-      {counting && ` · running for ${duration(now - Date.parse(run.started_at))}`}
+      {counting && ` · running for ${duration(now - Date.parse(run.search_started_at))}`}
     </span>
   );
 }

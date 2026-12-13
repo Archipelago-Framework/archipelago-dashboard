@@ -160,7 +160,7 @@ function facts(data: OverviewData): [string, ReactNode, string?][] {
   const [fewest, most] = [Math.min(...generations), Math.max(...generations)];
   const evaluations = result.search.pipeline.counts.evaluations;
   const budget = run.run_settings.evaluation_budget;
-  const took = run.started_at && run.finished_at ? Date.parse(run.finished_at) - Date.parse(run.started_at) : null;
+  const took = run.search_started_at && run.run_ended_at ? Date.parse(run.run_ended_at) - Date.parse(run.search_started_at) : null;
   const known = result.run.known_optimum;
   const best = data.best?.fitness ?? null;
   return [

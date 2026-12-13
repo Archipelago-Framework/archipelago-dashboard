@@ -22,11 +22,11 @@ const matches = (run: Run, q: string) => [run.run_name, run.run_id, run.preset].
 
 // Done runs show their final time; started but unfinished ones count up, and failed or cancelled ones show how long they lasted.
 function useRunDuration(run: Run) {
-  const counting = run.started_at !== null && run.finished_at === null;
+  const counting = run.search_started_at !== null && run.run_ended_at === null;
   const now = useNow(counting);
 
-  const start = run.started_at ? Date.parse(run.started_at) : null;
-  const end = run.finished_at ? Date.parse(run.finished_at) : counting ? now : null;
+  const start = run.search_started_at ? Date.parse(run.search_started_at) : null;
+  const end = run.run_ended_at ? Date.parse(run.run_ended_at) : counting ? now : null;
   return start !== null && end !== null ? duration(end - start) : null;
 }
 

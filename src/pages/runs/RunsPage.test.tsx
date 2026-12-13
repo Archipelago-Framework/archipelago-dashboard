@@ -50,9 +50,9 @@ describe('RunsPage', () => {
     serveRuns({
       '|': {
         runs: [
-          makeRun('done', { started_at: at(-1000), finished_at: at(-748) }),
-          makeRun('failed', { status: 'failed', started_at: at(-10), finished_at: at(-7) }),
-          makeRun('running', { status: 'running', started_at: at(-65) }),
+          makeRun('done', { search_started_at: at(-1000), run_ended_at: at(-748) }),
+          makeRun('failed', { status: 'failed', search_started_at: at(-10), run_ended_at: at(-7) }),
+          makeRun('running', { status: 'running', search_started_at: at(-65) }),
           makeRun('queued', { status: 'queued' }),
           makeRun('old', { status: 'done' }),
         ],
