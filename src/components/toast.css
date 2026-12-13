@@ -1,0 +1,28 @@
+[data-sonner-toaster][data-theme='dark'] {
+  --normal-bg: var(--surface-2);
+  --normal-border: var(--border-strong);
+  --normal-text: var(--ink);
+  --border-radius: var(--radius);
+  font-family: var(--font);
+}
+[data-sonner-toaster] [data-sonner-toast] {
+  font-family: var(--font);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
+  font-size: 13px;
+  font-weight: 600;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+[data-sonner-toaster] [data-sonner-toast][data-type='error'] [data-icon] {
+  color: var(--critical);
+}
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--ink-2);
+}

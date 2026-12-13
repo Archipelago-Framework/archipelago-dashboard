@@ -129,10 +129,6 @@
   height: 32px;
   font-size: 13px;
 }
-.action-error {
-  color: var(--critical);
-  font-size: 12.5px;
-}
 .run-status-pill {
   display: inline-flex;
   align-items: center;
@@ -284,9 +280,6 @@
     letter-spacing: -0.045em;
     line-height: 1.08;
     overflow-wrap: anywhere;
-  }
-  .run-title .action-error {
-    flex-basis: 100%;
   }
   .run-title .run-actions {
     flex: none;

@@ -12,7 +12,7 @@ import './summary.css';
 type SummaryProps = {
   form: Form;
   errors: Record<string, string>;
-  submit: { phase: StartPhase; error: string };
+  submit: { phase: StartPhase };
   patch: Patch;
   onLaunch: () => void;
 };
@@ -97,12 +97,6 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
         <p className="start-note">
           <Icon name="alert" size={14} />
           {errorCount === 1 ? 'Fix the highlighted field to start.' : `Fix the ${errorCount} highlighted fields to start.`}
-        </p>
-      )}
-      {submit.error && (
-        <p className="start-note">
-          <Icon name="alert" size={14} />
-          {submit.error}
         </p>
       )}
       <StartButton phase={submit.phase} disabled={errorCount > 0 || submit.phase !== 'idle'} onLaunch={onLaunch} />

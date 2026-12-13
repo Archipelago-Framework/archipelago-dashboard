@@ -7,6 +7,7 @@ import Icon, { type IconName } from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
 import Menu from '@/components/Menu.tsx';
 import { CancelRunDialog, DeleteRunDialog } from '@/components/RunDialogs.tsx';
+import { toastFailure } from '@/components/toast.tsx';
 import { ago, duration, longDateTime, TOPOLOGIES } from '@/format.ts';
 import { useCompactLayout } from '@/responsive.ts';
 import { navigate, rerunHref, RUN_TAB_LABELS, RUN_TABS, runHref, runsHref, type RunTab } from '@/route.ts';
@@ -96,7 +97,8 @@ function RunName({ run }: { run: Run }) {
   const finish = () => {
     const name = draft?.trim();
     setDraft(null);
-    if (!discard.current && name && name !== run.run_name) rename.mutate(name);
+    if (!discard.current && name && name !== run.run_name)
+      rename.mutate(name, { onError: (error) => toastFailure("Couldn't rename the run", error) });
     discard.current = false;
   };
 
@@ -134,11 +136,6 @@ function RunName({ run }: { run: Run }) {
           </span>
         )}
       </h1>
-      {rename.isError && (
-        <span className="action-error" title={rename.error.message}>
-          Couldn&apos;t rename the run
-        </span>
-      )}
     </>
   );
 }

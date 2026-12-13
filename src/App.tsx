@@ -6,6 +6,7 @@ import './theme.css';
 import './ui.css';
 
 import Sidebar from './components/Sidebar.tsx';
+import { Toaster } from './components/toast.tsx';
 import NewRunPage from './pages/new-run/NewRunPage.tsx';
 import PageNotFound from './pages/not-found/PageNotFound.tsx';
 import RunWorkspace from './pages/run-workspace/RunWorkspace.tsx';
@@ -30,6 +31,7 @@ export default function App() {
         {route.name === 'run' && <RunWorkspace key={route.id} id={route.id} tab={route.tab} location={route.location} />}
         {route.name === 'not-found' && <PageNotFound />}
       </main>
+      <Toaster />
     </div>
   );
 }

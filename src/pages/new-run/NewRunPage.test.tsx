@@ -8,6 +8,9 @@ import type { Presets } from '@/types.ts';
 
 import NewRunPage from './NewRunPage.tsx';
 
+const { toastFailure } = vi.hoisted(() => ({ toastFailure: vi.fn() }));
+vi.mock('@/components/toast.tsx', () => ({ toastFailure }));
+
 type CreateReply = { status: number; body: unknown };
 
 // Renders the page on fake timers, so the start button's delays can be stepped through.
@@ -95,7 +98,7 @@ describe('NewRunPage start', () => {
     fireEvent.click(start);
     await wait(400);
     expect(start.textContent).toBe('Couldn’t start');
-    expect(screen.getByText('runner unreachable')).toBeTruthy();
+    expect(toastFailure).toHaveBeenCalledWith("Couldn't start the run", expect.objectContaining({ message: 'runner unreachable' }));
 
     await wait(1600);
     expect(start.disabled).toBe(false);
@@ -104,7 +107,7 @@ describe('NewRunPage start', () => {
 
     expect(runRequests(fetchMock)).toHaveLength(2);
     expect(start.textContent).toBe('Run started');
-    expect(screen.queryByText('runner unreachable')).toBeNull();
+    expect(toastFailure).toHaveBeenCalledTimes(1);
   });
 
   it('cannot start while a field is invalid', async () => {
