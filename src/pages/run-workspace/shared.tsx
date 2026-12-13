@@ -14,16 +14,19 @@ export function IslandSwatch({ island }: { island: number }) {
   return <i className="swatch" style={{ background: islandColor(island) }} />;
 }
 
-// A tab with nothing to show: an icon (or a spinner while something is under way) and the status, centred in the space
-// below the tabs. `detail` shows on hover.
 export function EmptyState({ icon, title, detail, children }: { icon: IconName | 'spinner'; title: string; detail?: string; children?: ReactNode }) {
   return (
-    <div className="empty-state" title={detail}>
+    <div className="empty-state">
       {icon === 'spinner' ? <span className="page-spinner" /> : <Icon name={icon} size={28} stroke={1.5} />}
       <h3>{title}</h3>
+      {detail && <p className="empty-state-detail">{detail}</p>}
       {children}
     </div>
   );
+}
+
+export function AnalysisUnavailable({ name, detail }: { name: string; detail: string }) {
+  return <EmptyState icon="info" title={`No ${name} for this run`} detail={detail} />;
 }
 
 const WAITING: Partial<Record<Run['status'], string>> = {
@@ -37,14 +40,17 @@ const WAITING: Partial<Record<Run['status'], string>> = {
 export function NoResult({ run, result }: { run: Run; result: ResultQuery }) {
   if (run.status === 'done')
     return result.isError ? (
-      <EmptyState icon="cloudOff" title="Couldn't load the result" detail={result.error.message} />
+      <EmptyState icon="cloudOff" title="Couldn't load the result">
+        <button type="button" className="button" onClick={() => result.refetch()}>
+          Try again
+        </button>
+      </EmptyState>
     ) : (
       <div className="page-state compact" aria-label="Loading the result">
         <span className="page-spinner" />
       </div>
     );
-  if (run.status === 'failed' || run.status === 'cancelled')
-    return <EmptyState icon="alert" title={run.status === 'failed' ? 'The run failed' : 'The run was cancelled'} />;
+  if (run.status === 'failed' || run.status === 'cancelled') return <EmptyState icon="alert" title="No result for this run" />;
   return <EmptyState icon="spinner" title={WAITING[run.status] ?? 'Waiting for the result'} />;
 }
 

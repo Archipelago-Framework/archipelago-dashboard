@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAct
 import { numberFormat } from '@/format.ts';
 import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { AnalysisUnavailable, EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { useCompactLayout } from '@/responsive.ts';
 import type { Attractors as AttractorAnalysis, AttractorSettings, Run } from '@/types.ts';
 
@@ -222,12 +222,7 @@ export default function AttractorsTab({ run, result, location, ...view }: { run:
   if (!result.data) return <NoResult run={run} result={result} />;
 
   const { attractors } = result.data.analyses;
-  if (attractors.status === 'unavailable')
-    return (
-      <EmptyState icon="alert" title="No attractor analysis for this run">
-        <p>{attractors.detail}</p>
-      </EmptyState>
-    );
+  if (attractors.status === 'unavailable') return <AnalysisUnavailable name="attractor analysis" detail={attractors.detail} />;
 
   if (attractors.episodes.length === 0) return <AttractorEmptyState settings={attractors.settings} />;
 

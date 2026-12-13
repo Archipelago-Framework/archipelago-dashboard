@@ -5,7 +5,7 @@ import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import LineChart, { Sparkline, type Guide } from '@/pages/run-workspace/charts/LineChart.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { AnalysisUnavailable, EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { useCompactLayout } from '@/responsive.ts';
 import type { Divergence as DivergenceAnalysis, Run, RunResult } from '@/types.ts';
 
@@ -528,6 +528,7 @@ function Divergence({ run, result, divergence }: { run: Run; result: RunResult; 
 export default function DivergenceTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} />;
   const { divergence } = result.data.analyses;
-  if (divergence.status !== 'ready' || !divergence.pairs.a.length) return <EmptyState icon="alert" title="Nothing to compare" />;
+  if (divergence.status === 'unavailable') return <AnalysisUnavailable name="divergence" detail={divergence.detail} />;
+  if (!divergence.pairs.a.length) return <EmptyState icon="alert" title="Nothing to compare" />;
   return <Divergence run={run} result={result.data} divergence={divergence} />;
 }

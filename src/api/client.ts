@@ -43,12 +43,11 @@ export async function request<T>(
     });
   } catch (reason) {
     if (signal?.aborted) throw reason;
-    throw new Error(timeout.aborted ? 'Backend request timed out.' : 'Cannot reach the backend.');
+    throw new Error(timeout.aborted ? 'The backend timed out.' : "Couldn't reach the backend. It may be stopped or restarting.");
   }
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok && response.status !== tolerate)
-    throw new ApiError(detail(payload) ?? `Backend request failed (HTTP ${response.status}).`, response.status);
+  if (!response.ok && response.status !== tolerate) throw new ApiError(detail(payload) ?? 'The backend ran into an error.', response.status);
   if (response.status === 204) return undefined as T;
-  if (payload === null) throw new Error('Backend returned a non-JSON response.');
+  if (payload === null) throw new Error("The backend sent an answer the dashboard can't read.");
   return payload as T;
 }

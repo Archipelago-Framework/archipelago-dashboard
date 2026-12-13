@@ -156,9 +156,9 @@ describe('RunWorkspace loading', () => {
     });
     await settle();
 
-    expect(screen.getByText('The run failed in the runner')).toBeTruthy();
+    expect(screen.getByText('Failed during the run')).toBeTruthy();
     expect(screen.getByText('island 2 lost its connection')).toBeTruthy();
-    expect(screen.getByText('The run failed')).toBeTruthy();
+    expect(screen.getByText('No result for this run')).toBeTruthy();
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(0);
   });
 });

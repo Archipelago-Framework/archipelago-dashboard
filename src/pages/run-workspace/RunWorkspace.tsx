@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 
 import { isNotFound } from '@/api/client.ts';
 import { useRun, useRunResult } from '@/api/queries.ts';
+import { FAILED_IN } from '@/api/runs.ts';
 import Icon from '@/components/Icon.tsx';
 import Unavailable from '@/components/Unavailable.tsx';
 import type { RunTab } from '@/route.ts';
-import type { Run } from '@/types.ts';
 
 import AttributionTab from './attribution/AttributionTab.tsx';
 import AttractorsTab from './attractors/AttractorsTab.tsx';
@@ -27,12 +27,6 @@ import RunNotFound from './RunNotFound.tsx';
 
 import './workspace.css';
 import './shared.css';
-
-const FAILED_IN: Record<NonNullable<Run['error']>['phase'], string> = {
-  runner: 'The run failed in the runner',
-  clustering: 'The run failed while clustering',
-  internal: 'The run failed inside the backend',
-};
 
 export default function RunWorkspace({ id, tab, location }: { id: string; tab: RunTab; location: string | null }) {
   const run = useRun(id);
@@ -74,7 +68,9 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
         {run.isError && isNotFound(run.error) ? (
           <RunNotFound id={id} />
         ) : (
-          <div className="page-state">{run.isError ? <Unavailable /> : <span className="page-spinner" aria-label="Loading the run" />}</div>
+          <div className="page-state">
+            {run.isError ? <Unavailable onRetry={() => run.refetch()} /> : <span className="page-spinner" aria-label="Loading the run" />}
+          </div>
         )}
       </div>
     );

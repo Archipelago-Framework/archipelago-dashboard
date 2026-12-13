@@ -43,3 +43,9 @@ export function renameRun(id: string, name: string): Promise<Run> {
 export function deleteRun(id: string): Promise<void> {
   return request<void>('DELETE', runPath(id));
 }
+
+export const FAILED_IN: Record<NonNullable<Run['error']>['phase'], string> = {
+  runner: 'Failed during the run',
+  clustering: 'Failed during clustering',
+  internal: 'Failed in the backend',
+};

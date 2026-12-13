@@ -47,6 +47,13 @@
   font-size: 16px;
   font-weight: 600;
 }
+.empty-state-detail {
+  max-width: 56ch;
+  margin: -4px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .card-header {
   display: flex;
   flex-wrap: wrap;

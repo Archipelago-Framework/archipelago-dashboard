@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useRuns } from '@/api/queries.ts';
+import { FAILED_IN } from '@/api/runs.ts';
 import Icon from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
 import Segmented from '@/components/Segmented.tsx';
@@ -35,7 +36,7 @@ function RunRow({ run }: { run: Run }) {
   return (
     <tr className="run-row-link" onClick={(event) => !(event.target as Element).closest('a') && navigate(runHref(run.run_id))}>
       <td>
-        <span className="status-cell" title={run.error ? `${run.error.phase}: ${run.error.message}` : undefined}>
+        <span className="status-cell" title={run.error ? `${FAILED_IN[run.error.phase]}. ${run.error.message}` : undefined}>
           <span className={`dot ${run.status}`} />
           <span className="status">{run.status}</span>
         </span>
@@ -148,7 +149,7 @@ export default function RunsPage() {
   const shown = needle ? loaded.filter((run) => matches(run, needle)) : loaded;
 
   let placeholder: ReactNode = null;
-  if (!runs.data) placeholder = runs.isError ? <Unavailable /> : 'Loading runs…';
+  if (!runs.data) placeholder = runs.isError ? <Unavailable onRetry={() => runs.refetch()} /> : 'Loading runs…';
   else if (!shown.length) placeholder = needle || status !== 'all' ? 'No runs match these filters.' : 'No runs yet.';
 
   return (
@@ -224,18 +225,13 @@ export default function RunsPage() {
                 <th />
               </tr>
             </thead>
-            <tbody>
-              {placeholder ? (
-                <tr>
-                  <td colSpan={10} className="table-note">
-                    {placeholder}
-                  </td>
-                </tr>
-              ) : (
-                shown.map((run) => <RunRow key={run.run_id} run={run} />)
-              )}
-            </tbody>
+            <tbody>{!placeholder && shown.map((run) => <RunRow key={run.run_id} run={run} />)}</tbody>
           </table>
+          {placeholder && (
+            <div className="table-note" role="status">
+              {placeholder}
+            </div>
+          )}
         </div>
       )}
       <div className="table-foot">

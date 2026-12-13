@@ -39,11 +39,32 @@
 }
 .unavailable {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   gap: 6px;
   color: var(--muted);
 }
-/* Backend status values, shown as sent apart from the first letter. */
+.unavailable-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.unavailable-retry {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.unavailable-retry:hover {
+  background: var(--hover);
+}
 .status {
   display: inline-block;
 }

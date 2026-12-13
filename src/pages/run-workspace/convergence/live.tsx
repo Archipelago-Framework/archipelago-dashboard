@@ -52,7 +52,7 @@ export function liveConvergence(progress: LiveGraphState['progress']): LiveConve
       return { ...entry, best: { fitness: state.best, individual_id: '', generation: state.improvedAt, evaluations: state.improvedEvaluations } };
     }),
     history: progress.history,
-    analyses: { convergence: { status: 'unavailable', detail: 'Estimated once the run ends' } },
+    analyses: { convergence: { status: 'unavailable', detail: 'Estimated once the run ends.' } },
   };
   return { data, since };
 }

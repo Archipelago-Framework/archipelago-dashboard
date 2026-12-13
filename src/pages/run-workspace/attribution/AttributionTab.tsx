@@ -6,7 +6,7 @@ import Segmented from '@/components/Segmented.tsx';
 import { fitness, numberFormat } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { AnalysisUnavailable, EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { vars } from '@/style.ts';
 import type { Attribution as AttributionAnalysis, Player, Run, ShapleyGame } from '@/types.ts';
 
@@ -452,6 +452,6 @@ function Attribution({ shapley, maximising, migrationEnabled }: { shapley: Attri
 export default function AttributionTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} />;
   const { attribution: shapley } = result.data.analyses;
-  if (shapley.status === 'unavailable') return <EmptyState icon="alert" title="No attribution for this run" detail={shapley.detail} />;
+  if (shapley.status === 'unavailable') return <AnalysisUnavailable name="attribution" detail={shapley.detail} />;
   return <Attribution shapley={shapley} maximising={result.data.run.maximising} migrationEnabled={run.run_settings['migration.enabled']} />;
 }

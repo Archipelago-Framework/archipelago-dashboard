@@ -229,7 +229,11 @@ function RerunForm({ id, presets }: { id: string; presets: Presets }) {
   const run = source.data;
   if (!run) {
     if (source.isError)
-      return <div className="page-state">{isNotFound(source.error) ? 'The original run could not be found.' : <Unavailable />}</div>;
+      return (
+        <div className="page-state">
+          {isNotFound(source.error) ? 'The original run could not be found.' : <Unavailable onRetry={() => source.refetch()} />}
+        </div>
+      );
     return (
       <div className="page-state" role="status">
         <span className="page-spinner" aria-hidden="true" />
@@ -257,7 +261,7 @@ export default function NewRunPage({ sourceId }: { sourceId?: string }) {
   else if (presets.isError)
     body = (
       <div className="page-state">
-        <Unavailable />
+        <Unavailable onRetry={() => presets.refetch()} />
       </div>
     );
   else

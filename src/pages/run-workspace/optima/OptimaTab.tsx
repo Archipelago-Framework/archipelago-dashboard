@@ -8,7 +8,7 @@ import type { Optima as OptimaAnalysis, Run, RunResult } from '@/types.ts';
 
 import { MenuButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
+import { AnalysisUnavailable, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
 import GpBadge from './GpBadge.tsx';
 import IslandBests from './IslandBests.tsx';
 import OptimaGraph, { type LegendItem, type SavedView } from './OptimaGraph.tsx';
@@ -307,22 +307,17 @@ function Optima({ run, result, location, views }: { run: Run; result: RunResult;
   const lon = result.analyses.optima;
   const maximising = result.run.maximising;
   const domain = useMemo(() => (lon.status === 'ready' ? landscapeDomain(lon) : []), [lon]);
-  if (lon.status === 'unavailable')
+  if (lon.status === 'unavailable' && result.run.benchmark === 'sphere')
     return (
       <section className="card">
-        {result.run.benchmark === 'sphere' ? (
-          <div className="empty-state">
-            <SingleOptimum />
-            <h3>Sphere has a single optimum</h3>
-            <p className="ink-2">Every start moves to the same centre, so there is no landscape to map: all islands end in one basin.</p>
-          </div>
-        ) : (
-          <EmptyState icon="optima" title="No landscape for this run">
-            <p className="ink-2">{lon.detail}</p>
-          </EmptyState>
-        )}
+        <div className="empty-state">
+          <SingleOptimum />
+          <h3>Sphere has a single optimum</h3>
+          <p className="ink-2">Every start moves to the same centre, so there is no landscape to map: all islands end in one basin.</p>
+        </div>
       </section>
     );
+  if (lon.status === 'unavailable') return <AnalysisUnavailable name="landscape" detail={lon.detail} />;
   const graph = { run, maximising, domain, location, views };
   return (
     <div className="optima-page">

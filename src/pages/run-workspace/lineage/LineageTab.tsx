@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import Icon from '@/components/Icon.tsx';
 import { fitness } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { AnalysisUnavailable, EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { Sheet } from '@/pages/run-workspace/viewer/controls.tsx';
 import { usePhoneLayout } from '@/responsive.ts';
 import { reducedMotion } from '@/style.ts';
@@ -228,7 +228,7 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
 export default function LineageTab({ run, result }: { run: Run; result: ResultQuery }) {
   if (!result.data) return <NoResult run={run} result={result} />;
   const { lineage } = result.data.analyses;
-  if (lineage.status === 'unavailable') return <EmptyState icon="alert" title="No lineage for this run" detail={lineage.detail} />;
+  if (lineage.status === 'unavailable') return <AnalysisUnavailable name="lineage" detail={lineage.detail} />;
   if (!run.run_settings['migration.enabled']) return <EmptyState icon="migrationOff" title="Migration was off" />;
   return <Lineage result={result.data} lineages={lineage.islands} />;
 }

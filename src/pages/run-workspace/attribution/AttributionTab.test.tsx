@@ -130,7 +130,7 @@ describe('AttributionTab', () => {
     expect(screen.queryByText('Whiskers show a ±1 standard error.')).toBeNull();
   });
 
-  it("says when a run could not be attributed, with the analysis's reason on hover", async () => {
+  it("says when a run could not be attributed, with the analysis's reason", async () => {
     await renderWorkspace('attribution', {
       result: makeResult({
         analyses: { ...makeResult().analyses, attribution: { status: 'unavailable', detail: 'Too few logged parents.' } },
@@ -138,6 +138,6 @@ describe('AttributionTab', () => {
     });
 
     expect(screen.getByText('No attribution for this run')).toBeTruthy();
-    expect(screen.getByText('No attribution for this run').closest('.empty-state')!.getAttribute('title')).toBe('Too few logged parents.');
+    expect(screen.getByText('Too few logged parents.')).toBeTruthy();
   });
 });

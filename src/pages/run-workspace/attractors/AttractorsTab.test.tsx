@@ -37,8 +37,8 @@ const islandStalls = () => within(screen.getByRole('list', { name: 'Island stall
 describe('AttractorsTab', () => {
   it.each([
     ['running', 'The run is in progress'],
-    ['failed', 'The run failed'],
-    ['cancelled', 'The run was cancelled'],
+    ['failed', 'No result for this run'],
+    ['cancelled', 'No result for this run'],
   ] as const)('shows the %s state without fetching a completed result', async (status, message) => {
     const fetchMock = await renderWorkspace('attractors', { run: makeRun('run-1', { status }) });
 
