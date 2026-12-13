@@ -119,7 +119,7 @@ describe('NewRunPage start', () => {
     await wait(400);
 
     expect(start.disabled).toBe(true);
-    expect(screen.getByText('Fix the highlighted field to start.')).toBeTruthy();
+    expect(screen.getByText('Fix the highlighted field.')).toBeTruthy();
     expect(runRequests(fetchMock)).toHaveLength(0);
   });
 });
@@ -371,7 +371,7 @@ describe('NewRunPage form', () => {
     fireEvent.pointerMove(plot, { clientX: 900, pointerId: 1 });
     expect(limit.value).toBe('200');
     fireEvent.change(limit, { target: { value: '201' } });
-    expect(limit.closest('.search-stagnation')!.textContent).toContain('Must not exceed target generations');
+    expect(limit.closest('.search-stagnation')!.textContent).toContain("Can't be more than the target generations.");
 
     fireEvent.click(within(limit.closest('.search-stagnation')!).getByText('Off'));
     expect(limit.value).toBe('Off');
@@ -394,7 +394,7 @@ describe('NewRunPage form', () => {
     expect(migrants.value).toBe('99');
 
     fireEvent.change(migrants, { target: { value: '100' } });
-    expect(screen.getByText("Must be below the island's population of 100")).toBeTruthy();
+    expect(screen.getByText("Must be below the island's population of 100.")).toBeTruthy();
     expect(start.disabled).toBe(true);
   });
 
