@@ -336,7 +336,7 @@ describe('RunWorkspace delete', () => {
     fireEvent.click(button('Delete run'));
     await settle();
 
-    expect(screen.getByText('run cleanup is still in progress')).toBeTruthy();
+    expect(await screen.findByText('run cleanup is still in progress')).toBeTruthy();
     expect(window.location.pathname).toBe('/runs/run-1');
   });
 });

@@ -101,6 +101,10 @@
   fill: var(--warning);
 }
 
+.run-preview-analysis-progress {
+  fill: #38bdf8;
+}
+
 .run-preview-event-tick {
   fill: var(--bg);
   opacity: 0;
