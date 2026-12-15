@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { useHealth, useRecentRuns } from '@/api/queries.ts';
 import { ago } from '@/format.ts';
@@ -23,6 +23,12 @@ function backendState(health: Health | undefined, failing: boolean): { dot: stri
   return { dot: 'failed', label: 'Unavailable' };
 }
 
+// Sidebar width limits and default, in px.
+const MIN_WIDTH = 220;
+const MAX_WIDTH = 360;
+const DEFAULT_WIDTH = 248;
+
+const WIDTH_KEY = 'sidebar-width';
 const COLLAPSED_KEY = 'sidebar-collapsed';
 
 // Storage can be blocked (private windows, site settings); the sidebar then just forgets its layout on reload.
@@ -41,6 +47,8 @@ function store(key: string, value: string) {
     // Kept for this visit only.
   }
 }
+
+const clampWidth = (width: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
 
 // A filled pane while the sidebar is out and a line while it is hidden; on hover it shows what a click would do.
 function SidebarIcon({ open, next }: { open: boolean; next: boolean }) {
@@ -68,6 +76,7 @@ export default function Sidebar({ route }: { route: Route }) {
   const [dialog, setDialog] = useState<{ kind: 'rename' | 'delete'; run: Run } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [collapsed, setCollapsed] = useState(() => stored(COLLAPSED_KEY) === 'true');
+  const [width, setWidth] = useState(() => clampWidth(Number(stored(WIDTH_KEY)) || DEFAULT_WIDTH));
   const hidden = collapsed && !compact;
   const panelId = useId();
   const sidebar = useRef<HTMLElement>(null);
@@ -120,10 +129,55 @@ export default function Sidebar({ route }: { route: Route }) {
     };
   }, [expanded]);
 
+  // On the root, so the app's grid column follows it too.
+  // Set before the first paint, so the column does not slide from a default width when the page loads.
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('--sidebar-w', `${width}px`);
+  }, [width]);
+
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
     store(COLLAPSED_KEY, String(next));
+  };
+
+  // Dragging the right edge resizes the sidebar, and a click on it without dragging hides it.
+  const resize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const startX = event.clientX;
+    const startWidth = width;
+    let next = startWidth;
+    let dragged = false;
+    document.documentElement.classList.add('sidebar-dragging');
+    const move = (moveEvent: PointerEvent) => {
+      // A few px of jitter still counts as a click.
+      dragged ||= Math.abs(moveEvent.clientX - startX) > 3;
+      if (!dragged) return;
+      next = clampWidth(startWidth + moveEvent.clientX - startX);
+      setWidth(next);
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      document.documentElement.classList.remove('sidebar-dragging');
+      if (dragged) store(WIDTH_KEY, String(next));
+      else toggle();
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
+  const nudge = (event: React.KeyboardEvent) => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = clampWidth(width + step);
+    setWidth(next);
+    store(WIDTH_KEY, String(next));
   };
 
   const runs = compact || fit === null ? recent.data?.runs : recent.data?.runs.slice(0, fit);
@@ -250,6 +304,21 @@ export default function Sidebar({ route }: { route: Route }) {
             </div>
           </div>
         </div>
+        {!compact && !hidden && (
+          <div
+            className="sidebar-resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuenow={width}
+            aria-valuemin={MIN_WIDTH}
+            aria-valuemax={MAX_WIDTH}
+            tabIndex={0}
+            title="Drag to resize, click to hide"
+            onPointerDown={resize}
+            onKeyDown={nudge}
+          />
+        )}
         {dialog?.kind === 'rename' && <RenameRunDialog run={dialog.run} onClose={() => setDialog(null)} />}
         {dialog?.kind === 'delete' && <DeleteRunDialog run={dialog.run} onClose={() => setDialog(null)} />}
       </aside>

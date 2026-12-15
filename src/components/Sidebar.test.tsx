@@ -111,10 +111,15 @@ describe('Sidebar recent runs', () => {
   });
 });
 
-describe('Sidebar hiding', () => {
+describe('Sidebar hiding and resizing', () => {
   beforeEach(() => localStorage.clear());
 
   const sidebar = () => document.querySelector('aside')!;
+  const press = (key: string, target: Element) =>
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    });
+
   it('hides with its button, remembers it across reloads, and shows again from the page', async () => {
     await renderWith({ body: { status: 'ok', version: '0.2.0', ready: true } });
 
@@ -129,5 +134,17 @@ describe('Sidebar hiding', () => {
     await act(() => screen.getByRole('button', { name: 'Show sidebar' }).click());
     expect(sidebar().classList).not.toContain('sidebar-collapsed');
     expect(localStorage.getItem('sidebar-collapsed')).toBe('false');
+  });
+
+  it('keeps a resized width within its limits and remembers it', async () => {
+    localStorage.setItem('sidebar-width', '350');
+    await renderWith({ body: { status: 'ok', version: '0.2.0', ready: true } });
+    const edge = screen.getByRole('separator', { name: 'Resize sidebar' });
+
+    await press('ArrowRight', edge);
+    await press('ArrowRight', edge);
+    expect(edge.getAttribute('aria-valuenow')).toBe('360');
+    expect(localStorage.getItem('sidebar-width')).toBe('360');
+    expect(document.documentElement.style.getPropertyValue('--sidebar-w')).toBe('360px');
   });
 });

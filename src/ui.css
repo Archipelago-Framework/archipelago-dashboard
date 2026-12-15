@@ -1,8 +1,7 @@
 .app {
   --content-max: 1400px;
-  --sidebar-width: 248px;
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w, 248px) minmax(0, 1fr);
   height: 100vh;
 }
 .main {
