@@ -1,5 +1,5 @@
-import { act, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, cleanup, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockBackend } from '@/test/backend.ts';
 import { makeRun } from '@/test/fixtures.ts';
@@ -108,5 +108,26 @@ describe('Sidebar recent runs', () => {
     const links = screen.getByRole('navigation', { name: 'Recent runs' }).querySelectorAll('a');
     expect(links).toHaveLength(6);
     expect(links[0]!.getAttribute('href')).toBe('/runs/run-0');
+  });
+});
+
+describe('Sidebar hiding', () => {
+  beforeEach(() => localStorage.clear());
+
+  const sidebar = () => document.querySelector('aside')!;
+  it('hides with its button, remembers it across reloads, and shows again from the page', async () => {
+    await renderWith({ body: { status: 'ok', version: '0.2.0', ready: true } });
+
+    await act(() => screen.getByRole('button', { name: 'Hide sidebar' }).click());
+    expect(sidebar().classList).toContain('sidebar-collapsed');
+    expect(localStorage.getItem('sidebar-collapsed')).toBe('true');
+
+    cleanup();
+    await renderWith({ body: { status: 'ok', version: '0.2.0', ready: true } });
+    expect(sidebar().classList).toContain('sidebar-collapsed');
+
+    await act(() => screen.getByRole('button', { name: 'Show sidebar' }).click());
+    expect(sidebar().classList).not.toContain('sidebar-collapsed');
+    expect(localStorage.getItem('sidebar-collapsed')).toBe('false');
   });
 });
