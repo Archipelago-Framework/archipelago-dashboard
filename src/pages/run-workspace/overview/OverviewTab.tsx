@@ -45,7 +45,7 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         {attribution.status === 'ready' && <Contributions data={data} />}
         <Diversity data={data} />
       </div>
-      <OptimaPreview lon={result.analyses.optima} run={run} maximising={result.run.maximising} />
+      <OptimaPreview network={result.analyses.optima} run={run} maximising={result.run.maximising} />
       {migrated && <Lineage result={result} runId={run.run_id} />}
     </div>
   );

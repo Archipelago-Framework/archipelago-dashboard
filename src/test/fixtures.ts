@@ -394,7 +394,7 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
         },
       },
     },
-    optima: { status: 'unavailable', detail: 'LON analysis unavailable: no landscape in this fixture' },
+    optima: { status: 'unavailable', detail: 'Optima network unavailable: none in this fixture' },
     migration_outcomes: {
       status: 'ready',
       generation: [],

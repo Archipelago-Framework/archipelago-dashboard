@@ -5,7 +5,7 @@ import { MenuButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
 import './gp-badge.css';
 
-// A caution beside the Reference LON's title on GP runs, opening how the landscape is built and why to read it with care.
+// A caution beside the Reference LON's title on GP runs, opening how it is built and why to read it with care.
 export default function GpBadge() {
   const [open, setOpen] = useState(false);
   return (
@@ -13,7 +13,7 @@ export default function GpBadge() {
       open={open}
       onOpen={() => setOpen(true)}
       onClose={() => setOpen(false)}
-      label="How GP’s landscape is built"
+      label="How GP’s Reference LON is built"
       className="gp-badge"
       button={
         <>
@@ -24,7 +24,7 @@ export default function GpBadge() {
     >
       <div className="gp-badge-panel ink-2">
         <div className="gp-badge-title">
-          <b>How GP’s landscape is built</b>
+          <b>How GP’s Reference LON is built</b>
           <span className="gp-badge-pill">
             <Icon name="alert" size={13} />
             Approximate
