@@ -4,7 +4,6 @@ import { bodyOf, mockBackend } from '@/test/backend.ts';
 import { makeRun } from '@/test/fixtures.ts';
 
 import { isNotFound } from './client.ts';
-import { getHealth } from './health.ts';
 import { getPresets } from './presets.ts';
 import { createRun, getRun, getRunResult, getRuns } from './runs.ts';
 
@@ -68,12 +67,6 @@ describe('api', () => {
     mockBackend({ 'GET /presets': () => ({ status: 200 }) });
 
     await expect(getPresets()).rejects.toThrow("can't read");
-  });
-
-  it("reads a degraded backend's 503 health answer instead of failing", async () => {
-    mockBackend({ 'GET /health': () => ({ status: 503, body: { status: 'unavailable', version: '0.2.0', ready: false } }) });
-
-    await expect(getHealth()).resolves.toMatchObject({ status: 'unavailable', ready: false });
   });
 
   it('sends only the filters that are set, and the cursor as given', async () => {

@@ -10,7 +10,6 @@ import { renderWithQuery } from './query.tsx';
 export async function openApp(path: string, routes?: Parameters<typeof mockBackend>[0]) {
   window.history.replaceState(null, '', path);
   const fetchMock = mockBackend({
-    'GET /health': () => ({ body: { status: 'ok', version: '0.2.0', ready: true } }),
     'GET /runs': () => ({ body: { runs: [makeRun('run-1')], next_cursor: null } }),
     'GET /presets': () => ({ body: PRESETS }),
     ...routes,

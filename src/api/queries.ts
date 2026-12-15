@@ -13,7 +13,6 @@ import type { NewRun, Run, RunPage, RunStatusName } from '@/types.ts';
 
 import { isNotFound } from './client.ts';
 import { isStreaming } from './events.ts';
-import { getHealth } from './health.ts';
 import { getPresets } from './presets.ts';
 import { cancelRun, createRun, deleteRun, getRun, getRunResult, getRuns, isFinished, renameRun } from './runs.ts';
 
@@ -27,8 +26,6 @@ function runList(status?: RunStatusName) {
     retry: false,
   });
 }
-
-export const useHealth = () => useQuery({ queryKey: ['health'], queryFn: ({ signal }) => getHealth(signal), refetchInterval: 60000, retry: false });
 
 export function useRuns(status?: RunStatusName) {
   const queryClient = useQueryClient();

@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import { useHealth, useRecentRuns } from '@/api/queries.ts';
+import { useRecentRuns } from '@/api/queries.ts';
 import { ago } from '@/format.ts';
 import { newRunHref, runHref, runsHref, type Route } from '@/route.ts';
 import { useCompactLayout } from '@/responsive.ts';
 import { reducedMotion, SIDEBAR_SETTLED } from '@/style.ts';
-import type { Health, Run } from '@/types.ts';
+import type { Run } from '@/types.ts';
 
 import Icon from './Icon.tsx';
 import Link from './Link.tsx';
@@ -14,15 +14,6 @@ import { deleteBlockedBy, DeleteRunDialog, RenameRunDialog } from './RunDialogs.
 import Unavailable from './Unavailable.tsx';
 
 import './sidebar.css';
-
-// A reachable backend with Postgres or Redis down cannot serve runs either, so it counts as unavailable.
-function backendState(health: Health | undefined, failing: boolean): { dot: string; label: string } {
-  if (failing) return { dot: 'failed', label: 'Unavailable' };
-  if (!health) return { dot: 'queued', label: 'Checking status' };
-  if (health.ready) return { dot: 'done', label: 'All Systems Go' };
-  if (health.status === 'ok') return { dot: 'warning', label: 'Runner disconnected' };
-  return { dot: 'failed', label: 'Unavailable' };
-}
 
 // Sidebar width limits and default, in px.
 const MIN_WIDTH = 220;
@@ -81,7 +72,6 @@ function SidebarIcon({ open, next }: { open: boolean; next: boolean }) {
 export default function Sidebar({ route }: { route: Route }) {
   const compact = useCompactLayout();
   const recent = useRecentRuns();
-  const health = useHealth();
   const [dialog, setDialog] = useState<{ kind: 'rename' | 'delete'; run: Run } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [collapsed, setCollapsed] = useState(() => stored(COLLAPSED_KEY) === 'true');
@@ -278,10 +268,6 @@ export default function Sidebar({ route }: { route: Route }) {
 
   const runs = compact || fit === null ? recent.data?.runs : recent.data?.runs.slice(0, fit);
 
-  // The run list polls more often than /health, so a failed req there indicates backend being down.
-  const failing = health.isError || recent.isLoadingError || recent.isRefetchError;
-  const state = backendState(health.data, failing);
-
   return (
     <>
       <aside
@@ -397,11 +383,6 @@ export default function Sidebar({ route }: { route: Route }) {
                 New run
               </Link>
             )}
-            <div className="backend-line">
-              <span className={`dot ${state.dot}`} />
-              <span>{state.label}</span>
-              {health.data && !failing && <span className="monospace">v{health.data.version}</span>}
-            </div>
           </div>
         </div>
         {!compact && (!hidden || peek) && (
