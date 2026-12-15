@@ -205,7 +205,9 @@
     position: relative;
     z-index: 25;
     width: var(--sidebar-w);
-    transition: translate var(--sidebar-slide) var(--sidebar-ease);
+    transition:
+      translate var(--sidebar-slide) var(--sidebar-ease),
+      box-shadow var(--sidebar-slide) var(--sidebar-ease);
   }
   .sidebar-head {
     padding-bottom: 8px;
@@ -291,7 +293,44 @@
     visibility: hidden;
     transition:
       translate var(--sidebar-slide) var(--sidebar-ease),
-      visibility 0s var(--sidebar-slide);
+      box-shadow var(--sidebar-slide) var(--sidebar-ease),
+      visibility 0s var(--sidebar-slide),
+      top 0s var(--sidebar-slide),
+      bottom 0s var(--sidebar-slide),
+      border-radius 0s var(--sidebar-slide);
+  }
+  .sidebar.sidebar-peek {
+    top: 8px;
+    bottom: 8px;
+    border: 1px solid var(--border);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+    translate: none;
+    visibility: visible;
+    box-shadow: 16px 0 48px rgb(0 0 0 / 50%);
+    transition:
+      translate var(--sidebar-slide) var(--sidebar-ease),
+      box-shadow var(--sidebar-slide) var(--sidebar-ease);
+  }
+  .sidebar-dim {
+    position: fixed;
+    z-index: 38;
+    inset: 0;
+    background: rgb(0 0 0 / 45%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--sidebar-slide) var(--sidebar-ease);
+  }
+  .sidebar-dim-on {
+    opacity: 1;
+  }
+  .sidebar-edge {
+    position: fixed;
+    z-index: 39;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 16px;
   }
   .sidebar-expand {
     position: fixed;
@@ -329,6 +368,8 @@
   .app,
   .sidebar,
   .sidebar.sidebar-collapsed,
+  .sidebar.sidebar-peek,
+  .sidebar-dim,
   .sidebar-icon-bar {
     transition: none;
   }

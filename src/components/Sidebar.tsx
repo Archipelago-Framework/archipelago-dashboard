@@ -4,6 +4,7 @@ import { useHealth, useRecentRuns } from '@/api/queries.ts';
 import { ago } from '@/format.ts';
 import { newRunHref, runHref, runsHref, type Route } from '@/route.ts';
 import { useCompactLayout } from '@/responsive.ts';
+import { reducedMotion } from '@/style.ts';
 import type { Health, Run } from '@/types.ts';
 
 import Icon from './Icon.tsx';
@@ -27,6 +28,9 @@ function backendState(health: Health | undefined, failing: boolean): { dot: stri
 const MIN_WIDTH = 220;
 const MAX_WIDTH = 360;
 const DEFAULT_WIDTH = 248;
+// Hover delays before the hidden sidebar peeks out, longer on the show button so a quick click on it docks the sidebar instead.
+const PEEK_DELAY = 100;
+const BUTTON_PEEK_DELAY = 250;
 
 const WIDTH_KEY = 'sidebar-width';
 const COLLAPSED_KEY = 'sidebar-collapsed';
@@ -49,6 +53,11 @@ function store(key: string, value: string) {
 }
 
 const clampWidth = (width: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
+
+function slideTiming() {
+  const style = getComputedStyle(document.documentElement);
+  return { duration: parseFloat(style.getPropertyValue('--sidebar-slide')), easing: style.getPropertyValue('--sidebar-ease').trim() };
+}
 
 // A filled pane while the sidebar is out and a line while it is hidden; on hover it shows what a click would do.
 function SidebarIcon({ open, next }: { open: boolean; next: boolean }) {
@@ -78,9 +87,14 @@ export default function Sidebar({ route }: { route: Route }) {
   const [collapsed, setCollapsed] = useState(() => stored(COLLAPSED_KEY) === 'true');
   const [width, setWidth] = useState(() => clampWidth(Number(stored(WIDTH_KEY)) || DEFAULT_WIDTH));
   const hidden = collapsed && !compact;
+  const [peek, setPeek] = useState(false);
+  const timer = useRef<number>(undefined);
+  // The clip a peeking sidebar docks from, so it grows from its floating shape into place instead of jumping to it.
+  const dockFrom = useRef<string | null>(null);
   const panelId = useId();
   const sidebar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
 
   const list = useRef<HTMLElement>(null);
   const [fit, setFit] = useState<number | null>(null);
@@ -129,19 +143,60 @@ export default function Sidebar({ route }: { route: Route }) {
     };
   }, [expanded]);
 
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
   // On the root, so the app's grid column follows it too.
   // Set before the first paint, so the column does not slide from a default width when the page loads.
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--sidebar-w', `${width}px`);
   }, [width]);
 
+  useLayoutEffect(() => {
+    const from = dockFrom.current;
+    if (!from) return;
+    dockFrom.current = null;
+    sidebar.current?.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], slideTiming());
+  }, [collapsed]);
+
   const toggle = () => {
+    window.clearTimeout(timer.current);
     const next = !collapsed;
+    if (hidden && peek && sidebar.current && !reducedMotion()) {
+      const box = sidebar.current.getBoundingClientRect();
+      // The floating shape's rounded right corners (sidebar.css).
+      dockFrom.current = `inset(${box.top}px 0px ${window.innerHeight - box.bottom}px 0px round 0px 10px 10px 0px)`;
+    }
     setCollapsed(next);
     store(COLLAPSED_KEY, String(next));
+    setPeek(false);
   };
 
-  // Dragging the right edge resizes the sidebar, and a click on it without dragging hides it.
+  const startPeek = (event: React.PointerEvent, delay: number) => {
+    if (!hidden || event.pointerType !== 'mouse') return;
+    window.clearTimeout(timer.current);
+    if (!peek) timer.current = window.setTimeout(() => setPeek(true), delay);
+  };
+  const endPeek = (event: React.PointerEvent) => {
+    if (!hidden || event.pointerType !== 'mouse') return;
+    window.clearTimeout(timer.current);
+    if (!peek) return;
+    const close = () => {
+      timer.current = window.setTimeout(() => {
+        if (sidebar.current?.matches(':hover') || expandButton.current?.matches(':hover')) return;
+        // Its menus and dialogs sit outside the sidebar, so it stays out while one of them is open, and while its width is dragged.
+        if (
+          sidebar.current?.querySelector('.menu-trigger[aria-expanded="true"]') ||
+          document.querySelector('.dialog-overlay') ||
+          document.documentElement.classList.contains('sidebar-dragging')
+        )
+          return close();
+        setPeek(false);
+      }, 220);
+    };
+    close();
+  };
+
+  // Dragging the right edge resizes the sidebar, and a click on it without dragging hides it, or docks it when it peeks.
   const resize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -190,7 +245,11 @@ export default function Sidebar({ route }: { route: Route }) {
     <>
       <aside
         ref={sidebar}
-        className={`sidebar${hidden ? ' sidebar-collapsed' : ''}${route.name === 'run' ? ' sidebar-run' : ''}`}
+        className={`sidebar${hidden ? ' sidebar-collapsed' : ''}${hidden && peek ? ' sidebar-peek' : ''}${route.name === 'run' ? ' sidebar-run' : ''}`}
+        onPointerEnter={(event) => {
+          if (hidden && peek && event.pointerType === 'mouse') window.clearTimeout(timer.current);
+        }}
+        onPointerLeave={endPeek}
         onClickCapture={(event) => {
           if (expanded && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && (event.target as Element).closest('a'))
             setExpanded(false);
@@ -208,13 +267,13 @@ export default function Sidebar({ route }: { route: Route }) {
           <button
             type="button"
             className="sidebar-collapse"
-            title="Hide sidebar"
-            aria-label="Hide sidebar"
+            title={hidden ? 'Dock sidebar' : 'Hide sidebar'}
+            aria-label={hidden ? 'Dock sidebar' : 'Hide sidebar'}
             aria-controls={panelId}
             aria-expanded={!collapsed}
             onClick={toggle}
           >
-            <SidebarIcon open={!hidden} next={hidden} />
+            <SidebarIcon open={!hidden || peek} next={hidden} />
           </button>
         </div>
         <Link className="button button-primary new-run-button" href={newRunHref} title="New Run" aria-label="New Run">
@@ -304,7 +363,7 @@ export default function Sidebar({ route }: { route: Route }) {
             </div>
           </div>
         </div>
-        {!compact && !hidden && (
+        {!compact && (!hidden || peek) && (
           <div
             className="sidebar-resize"
             role="separator"
@@ -314,7 +373,7 @@ export default function Sidebar({ route }: { route: Route }) {
             aria-valuemin={MIN_WIDTH}
             aria-valuemax={MAX_WIDTH}
             tabIndex={0}
-            title="Drag to resize, click to hide"
+            title={hidden ? 'Drag to resize, click to dock' : 'Drag to resize, click to hide'}
             onPointerDown={resize}
             onKeyDown={nudge}
           />
@@ -322,18 +381,25 @@ export default function Sidebar({ route }: { route: Route }) {
         {dialog?.kind === 'rename' && <RenameRunDialog run={dialog.run} onClose={() => setDialog(null)} />}
         {dialog?.kind === 'delete' && <DeleteRunDialog run={dialog.run} onClose={() => setDialog(null)} />}
       </aside>
+      {!compact && <div className={`sidebar-dim${hidden && peek ? ' sidebar-dim-on' : ''}`} aria-hidden="true" />}
       {hidden && (
-        <button
-          type="button"
-          className="sidebar-expand"
-          title="Show sidebar"
-          aria-label="Show sidebar"
-          aria-controls={panelId}
-          aria-expanded={false}
-          onClick={toggle}
-        >
-          <SidebarIcon open={false} next />
-        </button>
+        <>
+          <div className="sidebar-edge" aria-hidden="true" onPointerEnter={(event) => startPeek(event, PEEK_DELAY)} onPointerLeave={endPeek} />
+          <button
+            ref={expandButton}
+            type="button"
+            className="sidebar-expand"
+            title="Show sidebar"
+            aria-label="Show sidebar"
+            aria-controls={panelId}
+            aria-expanded={false}
+            onClick={toggle}
+            onPointerEnter={(event) => startPeek(event, BUTTON_PEEK_DELAY)}
+            onPointerLeave={endPeek}
+          >
+            <SidebarIcon open={peek} next />
+          </button>
+        </>
       )}
     </>
   );
