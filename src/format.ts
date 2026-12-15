@@ -37,11 +37,11 @@ export const compactNumber = new Intl.NumberFormat('en', { notation: 'compact', 
 const fitnessFormat = new Intl.NumberFormat('en', { maximumSignificantDigits: 6 });
 
 // Fitness ranges from tour lengths in the thousands to errors near zero, so very large and very small values switch to e-notation.
-export function fitness(value: number | null): string {
+export function fitness(value: number | null, digits = 6): string {
   if (value === null) return '—';
   const size = Math.abs(value);
-  if (size !== 0 && (size >= 1e7 || size < 1e-3)) return value.toExponential(3);
-  return fitnessFormat.format(value);
+  if (size !== 0 && (size >= 1e7 || size < 1e-3)) return value.toExponential(Math.min(3, digits - 1));
+  return digits === 6 ? fitnessFormat.format(value) : new Intl.NumberFormat('en', { maximumSignificantDigits: digits }).format(value);
 }
 
 const dateTimeOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };

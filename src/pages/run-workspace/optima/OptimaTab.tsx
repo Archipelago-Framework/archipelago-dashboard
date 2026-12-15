@@ -121,6 +121,15 @@ function GroupPicker({ options, choice, onChoose }: { options: string[]; choice:
   );
 }
 
+// Each funnel's bottom to the fewest significant digits, from 3, that still tell the funnels apart, so the legend fits on one line.
+function funnelLabels(bottoms: number[]) {
+  for (let digits = 3; digits < 6; digits++) {
+    const labels = bottoms.map((bottom) => fitness(bottom, digits));
+    if (new Set(labels).size === labels.length) return labels;
+  }
+  return bottoms.map((bottom) => fitness(bottom));
+}
+
 // The workspace's kept views of the two graphs.
 export type OptimaViews = { reference: SavedView; paths: SavedView };
 
@@ -136,9 +145,16 @@ export function ReferenceGraph({ network, location = null, onOpen, views, ...sha
   const { nodes, globals, legend } = useMemo(() => {
     const { slotOf, global, named, rest } = funnelSlots(reference.optima);
     const bottoms = new Map(reference.optima.map((optimum) => [optimum.id, optimum.fitness]));
+    const namedBottoms = named.map((funnel) => bottoms.get(funnel)!);
+    const labels = funnelLabels(namedBottoms);
     const legend: LegendItem[] = [
       ...(global ? [{ color: GLOBAL_COLOR, label: 'Global', title: 'The funnel to the global optimum', slot: 0 }] : []),
-      ...named.map((funnel, i) => ({ color: FUNNEL_COLORS[i + 1]!, label: fitness(bottoms.get(funnel)!), slot: i + 1 })),
+      ...named.map((_, i) => ({
+        color: FUNNEL_COLORS[i + 1]!,
+        label: labels[i]!,
+        title: `The funnel to ${fitness(namedBottoms[i]!)}`,
+        slot: i + 1,
+      })),
       ...(rest > 0 ? [{ color: FUNNEL_COLORS[4]!, label: `${numberFormat.format(rest)} more`, slot: 4 }] : []),
     ];
     return {
