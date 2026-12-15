@@ -4,7 +4,7 @@ import { useHealth, useRecentRuns } from '@/api/queries.ts';
 import { ago } from '@/format.ts';
 import { newRunHref, runHref, runsHref, type Route } from '@/route.ts';
 import { useCompactLayout } from '@/responsive.ts';
-import { reducedMotion } from '@/style.ts';
+import { reducedMotion, SIDEBAR_SETTLED } from '@/style.ts';
 import type { Health, Run } from '@/types.ts';
 
 import Icon from './Icon.tsx';
@@ -89,6 +89,8 @@ export default function Sidebar({ route }: { route: Route }) {
   const hidden = collapsed && !compact;
   const [peek, setPeek] = useState(false);
   const timer = useRef<number>(undefined);
+  const slideTimer = useRef<number>(undefined);
+  const slideEnd = useRef<((event?: Event) => void) | null>(null);
   const glow = useRef<HTMLDivElement>(null);
   // The clip a peeking sidebar docks from, so it grows from its floating shape into place instead of jumping to it.
   const dockFrom = useRef<string | null>(null);
@@ -144,7 +146,13 @@ export default function Sidebar({ route }: { route: Route }) {
     };
   }, [expanded]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      window.clearTimeout(slideTimer.current);
+    },
+    []
+  );
 
   // On the root, so the app's grid column follows it too.
   // Set before the first paint, so the column does not slide from a default width when the page loads.
@@ -159,6 +167,30 @@ export default function Sidebar({ route }: { route: Route }) {
     sidebar.current?.animate([{ clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], slideTiming());
   }, [collapsed]);
 
+  // While the page's width slides, WebGL canvases on it keep their buffers (style.ts) and catch up once the column's transition ends.
+  // Only the latest slide's end counts, as clicking again mid-slide replaces it.
+  const slide = () => {
+    const root = document.documentElement;
+    const app = document.querySelector('.app');
+    root.dataset.sidebarSlide = '';
+    const settle = (event?: Event) => {
+      if (event && (event.target !== app || (event as TransitionEvent).propertyName !== 'grid-template-columns')) return;
+      app?.removeEventListener('transitionend', settle);
+      app?.removeEventListener('transitioncancel', settle);
+      if (slideEnd.current !== settle) return;
+      slideEnd.current = null;
+      window.clearTimeout(slideTimer.current);
+      delete root.dataset.sidebarSlide;
+      window.dispatchEvent(new Event(SIDEBAR_SETTLED));
+    };
+    slideEnd.current = settle;
+    app?.addEventListener('transitionend', settle);
+    app?.addEventListener('transitioncancel', settle);
+    // In case the column has nothing to slide, so no transition ends.
+    window.clearTimeout(slideTimer.current);
+    slideTimer.current = window.setTimeout(settle, slideTiming().duration + 1000);
+  };
+
   const toggle = () => {
     window.clearTimeout(timer.current);
     const next = !collapsed;
@@ -170,6 +202,7 @@ export default function Sidebar({ route }: { route: Route }) {
     setCollapsed(next);
     store(COLLAPSED_KEY, String(next));
     setPeek(false);
+    if (!reducedMotion()) slide();
   };
 
   const traceGlow = (event: React.PointerEvent) => {

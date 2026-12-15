@@ -1,7 +1,7 @@
 import { hexChannels, islandColor } from '@/colors.ts';
 import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
 import { watchOnScreen } from '@/responsive.ts';
-import { canvasPixelRatio, reducedMotion } from '@/style.ts';
+import { canvasPixelRatio, reducedMotion, SIDEBAR_SETTLED, sidebarSliding } from '@/style.ts';
 
 import { basis, between, type Camera, eyeOf, fitOnScreen, FOV, GROUPED, HOME, multiply, perspective, TOP_DOWN, viewMatrix } from './camera.ts';
 import { ARC_ATTRIBUTES, arcVertices, type Glide, GRAPH_ATTRIBUTES, graphVertices, islandRing, type Offsets } from './geometry.ts';
@@ -655,16 +655,20 @@ export function createRenderer(
     if (flow > 0 && arcCount) busy = true;
 
     const dpr = canvasPixelRatio();
-    const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    for (const element of [canvas, overlay])
-      if (element.width !== width || element.height !== height) {
-        element.width = width;
-        element.height = height;
+    const shapeWidth = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const shapeHeight = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    // While the sidebar slides, the WebGL buffers keep their size and the browser scales them to the canvas, drawn at its current shape.
+    // Reallocating them on every frame would make the slide stutter; the overlay is cheap to resize.
+    for (const element of sidebarSliding() ? [overlay] : [canvas, overlay])
+      if (element.width !== shapeWidth || element.height !== shapeHeight) {
+        element.width = shapeWidth;
+        element.height = shapeHeight;
         homeDistance = 0;
       }
+    const { width, height } = canvas;
+    const aspect = shapeWidth / shapeHeight;
 
-    viewProjection = multiply(perspective(width / height, Math.max(0.00002, cam.dist * 0.004), cam.dist * 8 + 40), viewMatrix(cam));
+    viewProjection = multiply(perspective(aspect, Math.max(0.00002, cam.dist * 0.004), cam.dist * 8 + 40), viewMatrix(cam));
 
     const density = densityTarget(width, height);
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, density?.framebuffer ?? null);
@@ -766,7 +770,7 @@ export function createRenderer(
       // search paths), so each link fades as their number grows past about 150.
       const crowding = Math.min(1, Math.max(0.5, Math.sqrt(150 / Math.max(1, scene.migrations.a.length))));
       gl!.uniform1f(u.uBase!, ((view.layers.paths ? 0.6 : 0.9) + 0.3 * shown.group) * crowding);
-      gl!.uniform1f(u.uAspect!, width / height);
+      gl!.uniform1f(u.uAspect!, aspect);
       gl!.uniform1f(u.uHalfWidth!, ((1.2 + 0.9 * shown.group) * dpr) / height);
       gl!.uniform1f(u.uFlow!, flow);
       gl!.uniform1f(u.uLift!, shown.group);
@@ -841,6 +845,7 @@ export function createRenderer(
     inView = next;
     invalidate();
   });
+  window.addEventListener(SIDEBAR_SETTLED, invalidate);
 
   return {
     setScene(next) {
@@ -924,6 +929,7 @@ export function createRenderer(
       cancelAnimationFrame(frame);
       resize.disconnect();
       unwatch();
+      window.removeEventListener(SIDEBAR_SETTLED, invalidate);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);

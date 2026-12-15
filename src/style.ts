@@ -5,5 +5,8 @@ export const vars = (values: Record<string, string | number>) => values as CSSPr
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+export const sidebarSliding = () => 'sidebarSlide' in document.documentElement.dataset;
+export const SIDEBAR_SETTLED = 'sidebar-settled';
+
 // Canvases draw at up to 2 device pixels per CSS pixel; more costs frames for little visible gain.
 export const canvasPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
