@@ -43,11 +43,11 @@ export async function request<T>(
     });
   } catch (reason) {
     if (signal?.aborted) throw reason;
-    throw new Error(timeout.aborted ? 'The backend timed out.' : "Couldn't reach the backend. It may be stopped or restarting.");
+    throw new Error(timeout.aborted ? 'The server took too long to answer.' : "Couldn't reach the server. It may be restarting.");
   }
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok && response.status !== tolerate) throw new ApiError(detail(payload) ?? 'The backend ran into an error.', response.status);
+  if (!response.ok && response.status !== tolerate) throw new ApiError(detail(payload) ?? 'The server ran into an error.', response.status);
   if (response.status === 204) return undefined as T;
-  if (payload === null) throw new Error("The backend sent an answer the dashboard can't read.");
+  if (payload === null) throw new Error("The server sent an answer the dashboard can't read.");
   return payload as T;
 }
