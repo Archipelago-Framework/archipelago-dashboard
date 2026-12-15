@@ -89,6 +89,7 @@ export default function Sidebar({ route }: { route: Route }) {
   const hidden = collapsed && !compact;
   const [peek, setPeek] = useState(false);
   const timer = useRef<number>(undefined);
+  const glow = useRef<HTMLDivElement>(null);
   // The clip a peeking sidebar docks from, so it grows from its floating shape into place instead of jumping to it.
   const dockFrom = useRef<string | null>(null);
   const panelId = useId();
@@ -169,6 +170,13 @@ export default function Sidebar({ route }: { route: Route }) {
     setCollapsed(next);
     store(COLLAPSED_KEY, String(next));
     setPeek(false);
+  };
+
+  const traceGlow = (event: React.PointerEvent) => {
+    const box = sidebar.current?.getBoundingClientRect();
+    if (!box || !glow.current) return;
+    glow.current.style.setProperty('--glow-x', `${event.clientX - box.left}px`);
+    glow.current.style.setProperty('--glow-y', `${event.clientY - box.top}px`);
   };
 
   const startPeek = (event: React.PointerEvent, delay: number) => {
@@ -364,19 +372,24 @@ export default function Sidebar({ route }: { route: Route }) {
           </div>
         </div>
         {!compact && (!hidden || peek) && (
-          <div
-            className="sidebar-resize"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize sidebar"
-            aria-valuenow={width}
-            aria-valuemin={MIN_WIDTH}
-            aria-valuemax={MAX_WIDTH}
-            tabIndex={0}
-            title={hidden ? 'Drag to resize, click to dock' : 'Drag to resize, click to hide'}
-            onPointerDown={resize}
-            onKeyDown={nudge}
-          />
+          <>
+            <div ref={glow} className="sidebar-glow" aria-hidden="true" />
+            <div
+              className="sidebar-resize"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              aria-valuenow={width}
+              aria-valuemin={MIN_WIDTH}
+              aria-valuemax={MAX_WIDTH}
+              tabIndex={0}
+              title={hidden ? 'Drag to resize, click to dock' : 'Drag to resize, click to hide'}
+              onPointerEnter={traceGlow}
+              onPointerMove={traceGlow}
+              onPointerDown={resize}
+              onKeyDown={nudge}
+            />
+          </>
         )}
         {dialog?.kind === 'rename' && <RenameRunDialog run={dialog.run} onClose={() => setDialog(null)} />}
         {dialog?.kind === 'delete' && <DeleteRunDialog run={dialog.run} onClose={() => setDialog(null)} />}

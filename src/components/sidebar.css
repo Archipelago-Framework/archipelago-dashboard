@@ -254,7 +254,10 @@
     cursor: col-resize;
     touch-action: none;
   }
-  .sidebar-resize::after {
+  .sidebar-resize:focus-visible {
+    outline: none;
+  }
+  .sidebar-resize:focus-visible::after {
     content: '';
     position: absolute;
     top: 0;
@@ -262,20 +265,6 @@
     left: 3px;
     width: 2px;
     background: var(--border-strong);
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  .sidebar-resize:hover::after {
-    opacity: 1;
-    transition-delay: 0.1s;
-  }
-  .sidebar-dragging .sidebar-resize::after,
-  .sidebar-resize:focus-visible::after {
-    opacity: 1;
-    transition-delay: 0s;
-  }
-  .sidebar-resize:focus-visible {
-    outline: none;
   }
   .sidebar-dragging,
   .sidebar-dragging * {
@@ -311,6 +300,29 @@
     transition:
       translate var(--sidebar-slide) var(--sidebar-ease),
       box-shadow var(--sidebar-slide) var(--sidebar-ease);
+  }
+  .sidebar-glow {
+    position: absolute;
+    z-index: 29;
+    inset: 0 -1px 0 0;
+    border: 0 solid rgb(255 255 255 / 40%);
+    border-right-width: 1px;
+    pointer-events: none;
+    opacity: 0;
+    mask-image: radial-gradient(90px circle at var(--glow-x, 100%) var(--glow-y, 50%), #000, transparent);
+    transition: opacity 0.15s;
+  }
+  .sidebar-peek .sidebar-glow {
+    inset: -1px -1px -1px 0;
+    border-width: 1px 1px 1px 0;
+    border-radius: 0 10px 10px 0;
+  }
+  .sidebar:has(.sidebar-resize:hover) .sidebar-glow {
+    opacity: 1;
+    transition-delay: 0.1s;
+  }
+  .sidebar-dragging .sidebar-glow {
+    opacity: 1;
   }
   .sidebar-dim {
     position: fixed;
