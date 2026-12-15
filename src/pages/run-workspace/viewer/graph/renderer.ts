@@ -1,5 +1,6 @@
 import { hexChannels, islandColor } from '@/colors.ts';
 import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
+import { watchOnScreen } from '@/responsive.ts';
 import { canvasPixelRatio, reducedMotion } from '@/style.ts';
 
 import { basis, between, type Camera, eyeOf, fitOnScreen, FOV, GROUPED, HOME, multiply, perspective, TOP_DOWN, viewMatrix } from './camera.ts';
@@ -578,6 +579,7 @@ export function createRenderer(
   let frame = 0;
   let lastFrame = performance.now();
   let alive = true;
+  let inView = true;
   function invalidate() {
     if (!frame && alive)
       frame = requestAnimationFrame((now) => {
@@ -588,6 +590,7 @@ export function createRenderer(
 
   function render(now: number) {
     if (!scene || !settings || !alive) return;
+    if (!inView) return;
     const view = settings;
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -834,6 +837,10 @@ export function createRenderer(
 
   const resize = new ResizeObserver(() => invalidate());
   resize.observe(canvas);
+  const unwatch = watchOnScreen(canvas, (next) => {
+    inView = next;
+    invalidate();
+  });
 
   return {
     setScene(next) {
@@ -916,6 +923,7 @@ export function createRenderer(
       alive = false;
       cancelAnimationFrame(frame);
       resize.disconnect();
+      unwatch();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);

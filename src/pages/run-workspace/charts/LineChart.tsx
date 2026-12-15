@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 import Icon from '@/components/Icon.tsx';
-import { usePhoneLayout } from '@/responsive.ts';
+import { usePhoneLayout, watchOnScreen } from '@/responsive.ts';
 import { maxOf, minOf } from '@/math.ts';
 import { ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { reducedMotion } from '@/style.ts';
@@ -106,12 +106,25 @@ export function useSize() {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    const measure = () => {
+      const [width, height] = [element.clientWidth, element.clientHeight];
+      setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
+    };
     // Measured before the first paint, so nothing is drawn at a guessed size and then refitted.
     measure();
-    const observer = new ResizeObserver(measure);
+    let onScreen = true;
+    const observer = new ResizeObserver(() => {
+      if (onScreen) measure();
+    });
     observer.observe(element);
-    return () => observer.disconnect();
+    const unwatch = watchOnScreen(element, (next) => {
+      onScreen = next;
+      if (next) measure();
+    });
+    return () => {
+      observer.disconnect();
+      unwatch();
+    };
   }, []);
   return [ref, size] as const;
 }
