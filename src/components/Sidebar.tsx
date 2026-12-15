@@ -10,6 +10,7 @@ import type { Run } from '@/types.ts';
 import Icon from './Icon.tsx';
 import Link from './Link.tsx';
 import Menu from './Menu.tsx';
+import NewRunFab from './NewRunFab.tsx';
 import { deleteBlockedBy, DeleteRunDialog, RenameRunDialog } from './RunDialogs.tsx';
 import Unavailable from './Unavailable.tsx';
 
@@ -376,15 +377,8 @@ export default function Sidebar({ route }: { route: Route }) {
               </p>
             )}
           </nav>
-          <div className="sidebar-footer">
-            {compact && (
-              <Link className="button button-primary sidebar-new-run" href={newRunHref} aria-current={route.name === 'new' ? 'page' : undefined}>
-                <Icon name="plus" />
-                New run
-              </Link>
-            )}
-          </div>
         </div>
+        {compact && <NewRunFab hidden={expanded || route.name === 'new'} />}
         {!compact && (!hidden || peek) && (
           <>
             <div ref={glow} className="sidebar-glow" aria-hidden="true" />

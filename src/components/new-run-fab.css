@@ -1,0 +1,46 @@
+.new-run-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 22px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  transition:
+    opacity 0.2s var(--ease),
+    translate 0.45s var(--spring),
+    visibility 0s;
+}
+@supports (corner-shape: squircle) {
+  .new-run-fab {
+    border-radius: 50%;
+    corner-shape: squircle;
+  }
+}
+.new-run-fab-away {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 calc(100% + 40px);
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    translate 0.22s ease-in,
+    visibility 0s 0.22s;
+}
+
+@media (max-width: 960px) {
+  .main {
+    padding-bottom: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-run-fab,
+  .new-run-fab-away {
+    transition: none;
+  }
+}
