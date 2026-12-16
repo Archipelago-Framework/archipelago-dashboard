@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { getSession, login, type AuthSession } from './auth.ts';
+import { getSession, login, register, type AuthSession } from './auth.ts';
 import { onSessionEnded } from './client.ts';
 
 const SESSION_KEY = ['auth', 'session'];
@@ -26,4 +26,9 @@ export function useLogin() {
     mutationFn: ({ email, password }: { email: string; password: string }) => login(email, password),
     onSuccess: (session) => switchUser(queryClient, session),
   });
+}
+
+export function useRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: register, onSuccess: (session) => switchUser(queryClient, session) });
 }

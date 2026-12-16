@@ -12,9 +12,30 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  view-transition-name: auth-panel;
 }
 .auth-panel-enter {
   animation: auth-in 0.4s var(--ease);
+}
+::view-transition-group(auth-panel) {
+  overflow: hidden;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  animation-duration: 0.35s;
+  animation-timing-function: var(--ease);
+}
+::view-transition-old(auth-panel),
+::view-transition-new(auth-panel) {
+  height: 100%;
+  object-fit: none;
+  object-position: top;
+}
+::view-transition-old(auth-panel) {
+  animation-duration: 0.15s;
+}
+::view-transition-new(auth-panel) {
+  animation-duration: 0.3s;
+  animation-delay: 0.05s;
 }
 .auth-brand {
   position: fixed;
@@ -59,6 +80,23 @@
   margin-top: 4px;
   font-size: 14px;
 }
+.auth-switch {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  text-align: center;
+}
+.auth-switch a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.auth-switch a:hover {
+  text-decoration-color: var(--ink);
+}
 
 @keyframes auth-in {
   from {
@@ -83,6 +121,10 @@
   }
   .auth-mark {
     display: block;
+  }
+  ::view-transition-group(auth-panel) {
+    border-radius: 0;
+    background: none;
   }
   .auth-submit {
     height: 46px;

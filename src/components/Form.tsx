@@ -1,5 +1,7 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
+import { PASSWORD_RULES } from '@/password.ts';
+
 import Icon from './Icon.tsx';
 
 import './form.css';
@@ -57,6 +59,20 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
         <Icon name={shown ? 'eyeOff' : 'eye'} size={16} />
       </button>
     </div>
+  );
+}
+
+// Each thing a new password needs, ticked off as it is typed.
+export function PasswordRules({ password }: { password: string }) {
+  return (
+    <span className="password-rules">
+      {PASSWORD_RULES.map(({ label, met }) => (
+        <span key={label} className={`password-rule${met(password) ? ' password-rule-met' : ''}`}>
+          <Icon name="check" size={11} stroke={2.5} />
+          {label}
+        </span>
+      ))}
+    </span>
   );
 }
 

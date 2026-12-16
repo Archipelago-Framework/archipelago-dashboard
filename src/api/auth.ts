@@ -28,3 +28,17 @@ export async function getSession(signal?: AbortSignal): Promise<AuthSession | nu
 export async function login(email: string, password: string): Promise<AuthSession> {
   return started(await request<AuthSession>('POST', '/auth/login', { body: { email, password_digest: await digest(email, password) } }));
 }
+
+export async function register({
+  password,
+  ...account
+}: {
+  full_name: string;
+  institution: string;
+  email: string;
+  password: string;
+}): Promise<AuthSession> {
+  return started(
+    await request<AuthSession>('POST', '/auth/register', { body: { ...account, password_digest: await digest(account.email, password) } })
+  );
+}

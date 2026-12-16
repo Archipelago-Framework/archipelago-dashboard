@@ -1,6 +1,6 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import './theme.css';
 import './ui.css';
@@ -9,22 +9,31 @@ import { useSession, useSessionEnded } from './api/session.ts';
 import Sidebar from './components/Sidebar.tsx';
 import { Toaster } from './components/toast.tsx';
 import LoginPage from './pages/auth/LoginPage.tsx';
+import SignupPage from './pages/auth/SignupPage.tsx';
 import NewRunPage from './pages/new-run/NewRunPage.tsx';
 import PageNotFound from './pages/not-found/PageNotFound.tsx';
 import RunWorkspace from './pages/run-workspace/RunWorkspace.tsx';
 import RunsPage from './pages/runs/RunsPage.tsx';
-import { runsHref, useRoute } from './route.ts';
+import { navigate, runsHref, useRoute } from './route.ts';
 
 if (window.location.pathname === '/') window.history.replaceState(null, '', runsHref);
 
 export default function App() {
+  const route = useRoute();
   const session = useSession();
   useSessionEnded();
   const user = session.data?.user;
+  const onAuthPage = route.name === 'login' || route.name === 'signup';
+
+  // Logging in from /login or /signup goes on to the runs.
+  useEffect(() => {
+    if (user && onAuthPage) navigate(runsHref, { replace: true });
+  }, [user, onAuthPage]);
+
   if (!user)
     return (
       <>
-        <LoginPage />
+        {route.name === 'signup' ? <SignupPage /> : <LoginPage />}
         <Toaster />
       </>
     );

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { bodyOf } from './test/backend.ts';
@@ -26,15 +26,43 @@ describe('auth', () => {
   });
 
   it('logs in with a digest of the password, never the password itself', async () => {
-    const fetchMock = await openApp('/runs', { ...signedOut, 'POST /auth/login': () => ({ body: SESSION }) });
+    const fetchMock = await openApp('/login', { ...signedOut, 'POST /auth/login': () => ({ body: SESSION }) });
 
     // Mixed case and spaces: the digest must use the email as the backend stores it, or the account could never log in again.
     type('Email', ' Ada@Example.com ');
     type('Password', 'tidal lantern over basalt');
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     // The digest is worked out off the main thread, so the request goes some ticks after the click.
-    expect(await screen.findByRole('heading', { name: 'Runs' })).toBeTruthy();
+    await waitFor(() => expect(window.location.pathname).toBe('/runs'));
 
     expect(bodyOf(calls(fetchMock, 'POST /auth/login')[0]!)).toEqual({ email: 'Ada@Example.com', password_digest: DIGEST });
+  });
+
+  it('shows a taken email under the email field, in plain words', async () => {
+    await openApp('/signup', { ...signedOut, 'POST /auth/register': () => ({ status: 409, body: { detail: 'Email already registered' } }) });
+
+    type('Full name', 'Ada Lovelace');
+    type('Email', 'ada@example.com');
+    type('Password', 'Tidal-lantern7');
+    type('Confirm password', 'Tidal-lantern7');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByText("There's already an account with this email.")).toBeTruthy();
+    expect(screen.queryByText('Email already registered')).toBeNull();
+  });
+
+  it('refuses a weak or mistyped password at sign-up before asking the backend', async () => {
+    const fetchMock = await openApp('/signup', signedOut);
+
+    type('Full name', 'Ada Lovelace');
+    type('Email', 'ada@example.com');
+    type('Password', 'short');
+    type('Confirm password', 'shorter');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await act(async () => {});
+
+    expect(screen.getByText('Use at least 8 characters.')).toBeTruthy();
+    expect(screen.getByText("The passwords don't match.")).toBeTruthy();
+    expect(calls(fetchMock, 'POST /auth/register')).toHaveLength(0);
   });
 });

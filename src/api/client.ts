@@ -13,6 +13,7 @@ class ApiError extends Error {
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 export const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
+export const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409;
 export const invalidFields = (error: unknown) => (error instanceof ApiError ? error.fields : []);
 
 const TIMEOUT_MS = 15000;

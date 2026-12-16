@@ -62,6 +62,29 @@
   background: var(--hover);
 }
 
+.password-rules {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 4px 16px;
+}
+.password-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.2s;
+}
+.password-rule svg {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+.password-rule-met {
+  color: var(--good);
+}
+.password-rule-met svg {
+  opacity: 1;
+}
+
 .form-alert {
   display: flex;
   align-items: flex-start;

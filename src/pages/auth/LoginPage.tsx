@@ -3,6 +3,8 @@ import { useId, useState, type FormEvent } from 'react';
 import { isUnauthorized } from '@/api/client.ts';
 import { useLogin } from '@/api/session.ts';
 import { Field, FormAlert, noteId, PasswordInput } from '@/components/Form.tsx';
+import Link from '@/components/Link.tsx';
+import { signupHref } from '@/route.ts';
 
 import AuthShell from './AuthShell.tsx';
 import { backendErrors, EMAIL, EMAIL_MAX } from './shared.ts';
@@ -36,7 +38,18 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthShell title="Log in" lead="Welcome back. Your runs are waiting.">
+    <AuthShell
+      title="Log in"
+      lead="Welcome back. Your runs are waiting."
+      footer={
+        <>
+          New to Archipelago?{' '}
+          <Link href={signupHref} animated>
+            Create an account
+          </Link>
+        </>
+      }
+    >
       <form className="auth-form" noValidate onSubmit={submit}>
         {backend.form && <FormAlert>{backend.form}</FormAlert>}
         <Field id={`${id}-email`} label="Email" error={(attempted ? errors.email : null) ?? backend.fields.email ?? null}>

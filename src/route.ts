@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+
+import { reducedMotion } from '@/style.ts';
 
 // A run page's tabs in display order; the first is where a run opens.
 export const RUN_TABS = [
@@ -30,9 +33,16 @@ export const RUN_TAB_LABELS: Record<RunTab, string> = {
 };
 
 export type Route =
-  { name: 'runs' } | { name: 'new'; sourceId?: string } | { name: 'run'; id: string; tab: RunTab; location: string | null } | { name: 'not-found' };
+  | { name: 'runs' }
+  | { name: 'new'; sourceId?: string }
+  | { name: 'run'; id: string; tab: RunTab; location: string | null }
+  | { name: 'login' }
+  | { name: 'signup' }
+  | { name: 'not-found' };
 
 export const runsHref = '/runs';
+export const loginHref = '/login';
+export const signupHref = '/signup';
 export const newRunHref = '/runs/new';
 export const rerunHref = (id: string) => `${newRunHref}?${new URLSearchParams({ from: id })}`;
 export const runHref = (id: string, tab?: RunTab) => `/runs/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
@@ -44,6 +54,7 @@ const isRunTab = (value: string | undefined): value is RunTab => RUN_TABS.includ
 function parseRoute({ pathname, searchParams }: URL): Route {
   const segments = pathname.split('/').filter(Boolean);
   const [first, second, third] = segments;
+  if (segments.length === 1 && (first === 'login' || first === 'signup')) return { name: first };
   if (first !== 'runs' || segments.length > 3) return { name: 'not-found' };
   if (second === 'new') {
     const sourceId = searchParams.get('from');
@@ -60,10 +71,25 @@ function parseRoute({ pathname, searchParams }: URL): Route {
 // pushState fires no event of its own, so navigate() announces it for useRoute.
 const NAVIGATED = 'archipelago:navigate';
 
-export function navigate(href: string) {
+// `replace` is for redirects, so Back doesn't return to a page that would only redirect again.
+export function navigate(href: string, { replace = false } = {}) {
   if (href === window.location.pathname + window.location.search) return;
-  window.history.pushState(null, '', href);
+  window.history[replace ? 'replaceState' : 'pushState'](null, '', href);
   window.dispatchEvent(new Event(NAVIGATED));
+}
+
+let latestTransition = 0;
+
+// Navigates through a view transition; the CSS for `[data-nav]` on the root decides how the old page gives way to the new.
+export function navigateAnimated(href: string) {
+  if (!document.startViewTransition || reducedMotion()) return navigate(href);
+  const root = document.documentElement;
+  const token = ++latestTransition;
+  root.dataset.nav = '';
+  const transition = document.startViewTransition(() => flushSync(() => navigate(href)));
+  void transition.finished.finally(() => {
+    if (token === latestTransition) delete root.dataset.nav;
+  });
 }
 
 const subscribe = (onChange: () => void) => {
