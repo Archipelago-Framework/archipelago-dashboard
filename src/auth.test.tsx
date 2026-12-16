@@ -42,6 +42,7 @@ describe('auth', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/runs'));
 
     expect(bodyOf(calls(fetchMock, 'POST /auth/login')[0]!)).toEqual({ email: 'Ada@Example.com', password_digest: DIGEST });
+    expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
   });
 
   it('shows a taken email under the email field, in plain words', async () => {

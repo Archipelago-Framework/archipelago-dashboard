@@ -42,3 +42,8 @@ export async function register({
     await request<AuthSession>('POST', '/auth/register', { body: { ...account, password_digest: await digest(account.email, password) } })
   );
 }
+
+export async function logout(): Promise<void> {
+  await request<void>('POST', '/auth/logout');
+  setCsrfToken(null);
+}

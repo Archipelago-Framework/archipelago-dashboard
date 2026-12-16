@@ -164,6 +164,11 @@
   font-size: 12px;
 }
 
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
 .sidebar-head {
   display: flex;
   align-items: center;
@@ -495,6 +500,12 @@
     height: 44px;
     right: 0;
     opacity: 1;
+  }
+  .sidebar-footer {
+    display: grid;
+    margin-top: 0;
+    padding-block: 14px 10px;
+    border-top: 1px solid var(--border);
   }
 }
 

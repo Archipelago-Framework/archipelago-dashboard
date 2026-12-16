@@ -7,6 +7,7 @@ import { useCompactLayout } from '@/responsive.ts';
 import { reducedMotion, SIDEBAR_SETTLED } from '@/style.ts';
 import type { Run } from '@/types.ts';
 
+import AccountCard from './Account.tsx';
 import Icon from './Icon.tsx';
 import Link from './Link.tsx';
 import Menu from './Menu.tsx';
@@ -377,6 +378,9 @@ export default function Sidebar({ route }: { route: Route }) {
               </p>
             )}
           </nav>
+          <div className="sidebar-footer">
+            <AccountCard />
+          </div>
         </div>
         {compact && <NewRunFab hidden={expanded || route.name === 'new'} />}
         {!compact && (!hidden || peek) && (
