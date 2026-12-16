@@ -306,8 +306,14 @@ function Quality({ result }: { result: RunResult }) {
         <section className="card">
           <div className="card-header">
             <div className="analysis-label">
-              <h3>Layout</h3>
+              <h3>{layout.jaccard_mds ? 'Base projection' : 'Layout'}</h3>
               <AnalysisInfo title="Network layout">
+                {layout.jaccard_mds && (
+                  <p>
+                    SMACOF fits three axes to Jaccard distances between representative tours’ edge sets. Genome depth uses the third axis. The
+                    variance figures describe the base projection.
+                  </p>
+                )}
                 <p>
                   Genomes are projected onto a few axes, with PCA or landmark MDS depending on the genome encoding. Landmark MDS fits a sample of
                   genomes and projects the rest onto the same axes.
@@ -342,6 +348,12 @@ function Quality({ result }: { result: RunResult }) {
             <h3>Graph</h3>
           </div>
           <dl className="key-value-list">
+            {layout.jaccard_mds && (
+              <div>
+                <dt>Search layout</dt>
+                <dd>Jaccard MDS · 3D</dd>
+              </div>
+            )}
             <div>
               <dt>Search clusters</dt>
               <dd>{numberFormat.format(pipeline.counts.nodes)}</dd>

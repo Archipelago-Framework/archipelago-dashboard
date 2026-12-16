@@ -32,13 +32,13 @@ class FakeSource {
     this.readyState = 1;
     this.onopen?.();
   }
-  send(nodes: number, generations: number[] = []) {
+  send(nodes: number, generations: number[] = [], layout = result.search.layout) {
     const update = {
       status: 'live',
       run: result.run,
       islands: result.islands,
       history: rows(generations),
-      search: { graph: firstNodes(nodes) },
+      search: { graph: firstNodes(nodes), layout },
       migration: { routes: [] },
     };
     this.emit(new MessageEvent('update', { data: JSON.stringify(update) }));
@@ -103,11 +103,13 @@ describe('useLiveGraph', () => {
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     const { result } = renderHook(() => useLiveGraph('run-1', true), { wrapper });
     const nodes = () => result.current.graph?.nodes.id.length;
+    const layout = { ...makeResult().search.layout, jaccard_mds: { x: [0, 1, 0], y: [1, 0, 0], z: [0, 0, 1] } };
 
     act(() => {
       FakeSource.opened[0]!.open();
-      FakeSource.opened[0]!.send(3);
+      FakeSource.opened[0]!.send(3, [], layout);
     });
+    expect(result.current.layout).toEqual(layout);
     expect(result.current.connection).toBe('open');
     expect(nodes()).toBe(3);
 
@@ -130,6 +132,7 @@ describe('useLiveGraph', () => {
     expect(nodes()).toBe(3);
     act(() => FakeSource.opened[2]!.send(5));
     expect(nodes()).toBe(5);
+    expect(result.current.layout?.jaccard_mds).toBeUndefined();
   });
 
   it('adds each update’s new generations to the ones before, and starts again from none when a new connection replays', () => {
