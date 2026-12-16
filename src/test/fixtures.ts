@@ -1,3 +1,4 @@
+import type { AuthSession } from '@/api/auth.ts';
 import type { AttractorEpisode, Attractors, Clustering, History, Presets, Run, RunResult, RunSettings } from '@/types.ts';
 
 // Shaped like the runner's real /presets answer, trimmed to three presets.
@@ -90,6 +91,13 @@ const CLUSTERING: Clustering = {
   lsh_hashes: 6,
   seed: 0,
   attractors: { min_stall_evaluations: 100, coordinate_epsilon: 0.00001 },
+};
+
+export const SESSION: AuthSession = {
+  user: { id: 'user-1', email: 'ada@example.com', full_name: 'Ada Lovelace', institution: 'Team 21', created_at: '2026-12-01T00:00:00Z' },
+  csrf_token: 'csrf-1',
+  access_expires_at: '2026-12-15T04:00:00Z',
+  refresh_expires_at: '2027-01-14T00:00:00Z',
 };
 
 export const makeRun = (id: string, change: Partial<Run> = {}): Run => ({
