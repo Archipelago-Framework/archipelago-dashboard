@@ -1,6 +1,6 @@
 import { islandColor } from '@/colors.ts';
 import { numberFormat } from '@/format.ts';
-import { IslandSwatch, routeKey } from '@/pages/run-workspace/shared.tsx';
+import { IslandSwatch, routeKey, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 import { vars } from '@/style.ts';
 
 import type { Scene } from './scene.ts';
@@ -73,53 +73,56 @@ export function RoutesPanel({ scene, settings, change }: { scene: Scene; setting
           </button>
         </span>
       </div>
-      <div className="network-routes" style={{ gridTemplateColumns: `auto repeat(${islands.length}, 1fr)` }}>
-        <span className="network-routes-corner">From ↓ To →</span>
-        {islands.map((island) => (
-          <span key={island} className="network-routes-axis">
-            <IslandSwatch island={island} />
-            {island}
-          </span>
-        ))}
-        {islands.map((source) => (
-          <div key={source} className="heat-row">
-            <span className="network-routes-axis network-routes-axis-row">
-              <IslandSwatch island={source} />
-              {source}
+      <ScrollRegion label="Island route filters">
+        <div className="network-routes" style={{ gridTemplateColumns: `auto repeat(${islands.length}, minmax(var(--route-cell-min, 0px), 1fr))` }}>
+          <span className="network-routes-corner">From ↓ To →</span>
+          {islands.map((island) => (
+            <span key={island} className="network-routes-axis">
+              <IslandSwatch island={island} />
+              {island}
             </span>
-            {islands.map((destination) => {
-              const key = routeKey(source, destination);
-              const route = byKey.get(key);
-              if (source === destination) return <span key={key} className="network-route network-route-same" />;
-              if (!route) return <span key={key} className="network-route network-route-empty" />;
-              const on = !hidden.has(key);
-              return (
-                <button
-                  key={key}
-                  className={`network-route${on ? ' network-route-on' : ''}`}
-                  style={vars({ '--route': islandColor(source), '--strength': 0.35 + 0.65 * (route.migrants / most) })}
-                  aria-pressed={on}
-                  title={`Island ${source} → island ${destination}: ${numberFormat.format(route.migrants)} migrants`}
-                  onClick={(event) => toggle(key, event.shiftKey)}
-                >
-                  {route.migrants}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
+          ))}
+          {islands.map((source) => (
+            <div key={source} className="heat-row">
+              <span className="network-routes-axis network-routes-axis-row">
+                <IslandSwatch island={source} />
+                {source}
+              </span>
+              {islands.map((destination) => {
+                const key = routeKey(source, destination);
+                const route = byKey.get(key);
+                if (source === destination) return <span key={key} className="network-route network-route-same" />;
+                if (!route) return <span key={key} className="network-route network-route-empty" />;
+                const on = !hidden.has(key);
+                return (
+                  <button
+                    key={key}
+                    className={`network-route${on ? ' network-route-on' : ''}`}
+                    style={vars({ '--route': islandColor(source), '--strength': 0.35 + 0.65 * (route.migrants / most) })}
+                    aria-pressed={on}
+                    title={`Island ${source} → island ${destination}: ${numberFormat.format(route.migrants)} migrants`}
+                    onClick={(event) => toggle(key, event.shiftKey)}
+                  >
+                    {route.migrants}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </ScrollRegion>
       <dl className="network-hints">
         <div>
           <dt>Hide or show a route</dt>
           <dd>
-            <kbd>
+            <kbd className="network-hint-mouse">
               <MouseClick />
               Click
             </kbd>
+            <kbd className="network-hint-touch">Tap</kbd>
           </dd>
         </div>
-        <div>
+        <div className="network-hint-mouse">
           <dt>Show only that route</dt>
           <dd>
             <kbd>Shift</kbd>+

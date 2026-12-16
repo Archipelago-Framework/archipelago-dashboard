@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 import { useLiveGraph, type LiveGraphState } from '@/api/events.ts';
+import Icon from '@/components/Icon.tsx';
 import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
-import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
+import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
+import { useCompactLayout } from '@/responsive.ts';
+import { reducedMotion } from '@/style.ts';
 import type { Graph, Run, RunResult } from '@/types.ts';
 
+import '@/pages/run-workspace/viewer/viewer.css';
 import './network.css';
 
 import type { Camera } from './camera.ts';
@@ -48,6 +52,7 @@ function Network({
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [progress, setProgress] = useState(1);
+  const stacked = useCompactLayout();
   const [zoom, setZoom] = useState<number | null>(null);
   const [supported, setSupported] = useState(true);
   const [tour, setTour] = useState<TourState | null>(null);
@@ -60,7 +65,13 @@ function Network({
   const [hover] = useState(hoverStore);
   const selected = selectedId === null ? -1 : (scene.index.get(selectedId) ?? -1);
 
-  const selectNode = useEffectEvent((node: number) => setSelectedId(node >= 0 ? scene.ids[node]! : null));
+  // Stacked, centring on a cluster tucks its details sheet away so the graph shows; choosing a cluster brings it back.
+  const [sheetHidden, setSheetHidden] = useState(false);
+  const selectNode = useEffectEvent((node: number) => {
+    setSheetHidden(false);
+    setSelectedId(node >= 0 ? scene.ids[node]! : null);
+  });
+  const readInsets = useEffectEvent(() => (stacked ? { top: 20, bottom: 36, side: 32, right: 64 } : undefined));
   useEffect(() => {
     const created = createRenderer(
       canvas.current!,
@@ -71,7 +82,8 @@ function Network({
         onTour: setTour,
         onZoom: setZoom,
       },
-      cameraRef.current ?? undefined
+      cameraRef.current ?? undefined,
+      () => readInsets()
     );
     if (!created) {
       setSupported(false);
@@ -108,8 +120,34 @@ function Network({
     const island = scene.islands[scene.slot[node]!]!;
     if (settings.hiddenIslands.includes(island)) change({ hiddenIslands: settings.hiddenIslands.filter((other) => other !== island) });
     if (scene.reveal[node]! > progress) setProgress(1);
+    setSheetHidden(false);
     setSelectedId(scene.ids[node]!);
     renderer.current?.flyTo(node);
+  };
+  const detailsSheet = stacked && selected >= 0 && !sheetHidden;
+  // Stacked, the inspector sits below the graph, so sending the camera somewhere from it brings the graph into view.
+  const showStage = () => {
+    if (stacked) stage.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
+  const inspector = {
+    scene,
+    graph,
+    hiddenIslands: settings.hiddenIslands,
+    tour,
+    onTour: () => {
+      if (!tour) showStage();
+      toggleTour();
+    },
+    onPauseTour: () => renderer.current?.pauseTour(),
+    onPick: (node: number) => {
+      pick(node);
+      showStage();
+    },
+    onFly: (node: number) => {
+      renderer.current?.flyTo(node);
+      setSheetHidden(true);
+    },
+    onClose: () => setSelectedId(null),
   };
   const toggleTour = () => {
     if (!tour) {
@@ -130,7 +168,7 @@ function Network({
       setSelectedId(null);
       if (tour) renderer.current?.toggleTour();
     } else if (key === 'r') renderer.current?.resetView();
-    else if (key === 'f') void toggleFullScreen();
+    else if (key === 'f' && !stacked) void toggleFullScreen();
     else return;
     event.preventDefault();
   };
@@ -142,11 +180,37 @@ function Network({
         className="network-stage"
         tabIndex={0}
         onKeyDown={onKeyDown}
-        onPointerDown={() => stage.current?.focus({ preventScroll: true })}
+        onPointerDown={(event) => {
+          if (event.target === canvas.current) stage.current?.focus({ preventScroll: true });
+        }}
       >
-        <canvas ref={canvas} className="network-canvas" aria-label="Search network: drag to rotate, scroll to zoom, click a cluster to inspect it" />
-        <canvas ref={overlay} className="network-overlay" />
-        {!supported && <EmptyState icon="alert" title="This browser can't draw the network (WebGL2 is unavailable)" />}
+        <div className="network-viewport">
+          <canvas
+            ref={canvas}
+            className="network-canvas"
+            aria-label="Search network: drag to rotate, scroll or pinch to zoom, select a cluster to inspect it"
+          />
+          <canvas ref={overlay} className="network-overlay" />
+          {supported ? (
+            <>
+              <HeightScale height={settings.height} />
+              <HoverTip scene={scene} store={hover} />
+              {stacked && zoom !== null && (
+                <div className="network-zoom network-glass" role="group" aria-label="Zoom">
+                  <button className="network-tool" aria-label="Zoom out" title="Zoom out" onClick={() => renderer.current?.zoomBy(0.8)}>
+                    <Icon name="minus" size={14} />
+                  </button>
+                  <span title="Zoom, against the view a reset frames">{zoom}%</span>
+                  <button className="network-tool" aria-label="Zoom in" title="Zoom in" onClick={() => renderer.current?.zoomBy(1.25)}>
+                    <Icon name="plus" size={14} />
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyState icon="alert" title="This browser can't draw the network (WebGL2 is unavailable)" />
+          )}
+        </div>
         {supported && (
           <>
             <Toolbar
@@ -157,28 +221,20 @@ function Network({
               fullScreen={fullScreen}
               onReset={() => renderer.current?.resetView()}
               onSave={save}
-              onFullScreen={() => void toggleFullScreen()}
-              zoom={zoom}
+              onFullScreen={stacked ? null : () => void toggleFullScreen()}
+              zoom={stacked ? null : zoom}
               onZoom={(factor) => renderer.current?.zoomBy(factor)}
             />
-            <HeightScale height={settings.height} />
             <Legend scene={scene} settings={settings} change={change} onFocusIsland={setFocusIsland} menu={menu} setMenu={setMenu} />
-            <HoverTip scene={scene} store={hover} />
           </>
         )}
       </div>
-      <Inspector
-        scene={scene}
-        graph={graph}
-        selected={selected}
-        hiddenIslands={settings.hiddenIslands}
-        tour={tour}
-        onTour={toggleTour}
-        onPauseTour={() => renderer.current?.pauseTour()}
-        onPick={pick}
-        onFly={(node) => renderer.current?.flyTo(node)}
-        onClose={() => setSelectedId(null)}
-      />
+      <Inspector {...inspector} selected={detailsSheet ? -1 : selected} />
+      {detailsSheet && (
+        <Sheet label={`Cluster #${scene.ids[selected]}`} className="network-details-sheet" onClose={() => setSelectedId(null)}>
+          <Inspector {...inspector} selected={selected} />
+        </Sheet>
+      )}
       <Timeline
         scene={scene}
         progress={progress}

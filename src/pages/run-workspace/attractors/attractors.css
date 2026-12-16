@@ -251,3 +251,6 @@
 .attractor-episode-hash .network-hash {
   font-size: 11.5px;
 }
+.attractor-variance .tag {
+  margin-left: 7px;
+}

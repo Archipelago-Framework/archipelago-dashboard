@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 
 import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
 import type { AttractorAnalysis } from '@/types.ts';
 
 import { locationLabel, type PlotScope } from './plot.ts';
@@ -150,8 +151,7 @@ export function useStallTourCamera({
     const path = flight(from, to, width);
     leg.motion = motion.animate(
       (t) => path(smooth(t)),
-      // Each leg flies for 1.6 s, as the network's tour does.
-      moving ? 1600 : 0,
+      moving ? TOUR_TIMING.flight : 0,
       () => {
         leg.holding = true;
         setArrived(key);

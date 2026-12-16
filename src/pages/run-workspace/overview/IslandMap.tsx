@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import { seeded, type Point } from '@/drawing.ts';
+import { useTouchHold } from '@/gestures.ts';
 import { reducedMotion, vars } from '@/style.ts';
 
 import type { OverviewData } from './overview.ts';
@@ -90,6 +91,7 @@ const WAYS: Knocked['way'][] = ['drift', 'pop', 'sink'];
 // busiest routes. Dots scatter from the pointer, and a brushed migrant may be knocked off its route.
 export default function IslandMap({ data }: { data: OverviewData }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const touch = useTouchHold(() => setHovered(null));
   const svg = useRef<SVGSVGElement>(null);
   const [pointer, setPointer] = useState<Point | null>(null);
   const [speed, setSpeed] = useState(0);
@@ -277,7 +279,8 @@ export default function IslandMap({ data }: { data: OverviewData }) {
               key={island.island}
               className="island-map-island"
               onPointerEnter={() => setHovered(island.island)}
-              onPointerLeave={() => setHovered(null)}
+              onPointerDown={(event) => touch.hold(event, () => setHovered(island.island))}
+              onPointerLeave={(event) => touch.leave(event, () => setHovered(null))}
             >
               <circle cx={centre[0]} cy={centre[1]} r={extent + 8} fill="transparent" />
               {points.length ? (

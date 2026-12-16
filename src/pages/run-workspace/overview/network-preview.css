@@ -54,3 +54,22 @@
   place-items: center;
   color: var(--muted);
 }
+
+@media (pointer: coarse) {
+  .preview-stage .network-canvas {
+    touch-action: pan-y;
+  }
+  .preview-reset {
+    width: 40px;
+    height: 40px;
+  }
+  .preview-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .preview-hint {
+    display: none;
+  }
+}

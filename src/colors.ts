@@ -28,13 +28,15 @@ export const pairColor = (index: number) => PAIR_COLORS[index % PAIR_COLORS.leng
 
 // The mockup's heatmap shades, from dark (low) to light (high).
 const HEAT = ['#13243a', '#0d366b', '#104281', '#184f95', '#1c5cab', '#256abf', '#2a78d6', '#3987e5', '#5598e7', '#6da7ec', '#86b6ef', '#9ec5f4'];
-// The first shade light enough to need dark text.
-const DARK_TEXT_FROM = 7;
 
 const heatStep = (t: number) => Math.max(0, Math.min(HEAT.length - 1, Math.round(t * (HEAT.length - 1))));
 
 export const heatColor = (t: number) => HEAT[heatStep(t)]!;
 
-export const heatInk = (t: number) => (heatStep(t) >= DARK_TEXT_FROM ? '#0b1220' : '#f5f7fb');
+// Shades from the eighth on are light enough to need dark text.
+export const heatInk = (t: number) => (heatStep(t) >= 7 ? '#0b1220' : '#f5f7fb');
 
 export const heatGradient = () => `linear-gradient(90deg, ${HEAT.join(', ')})`;
+
+// A #rrggbb colour's red, green and blue, from 0 to 255.
+export const hexChannels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

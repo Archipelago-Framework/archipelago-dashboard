@@ -233,7 +233,7 @@ type AttractorLayout = {
   original_dimension: number | null;
   feature_metric: 'l2' | 'hamming' | 'jaccard' | null;
   normalisation: 'benchmark-bounds' | 'raw-units' | 'feature-adapter' | 'none';
-  coordinate_scaling: 'axis-min-max' | 'none';
+  variance_kept: number | null;
   seed: number;
 };
 

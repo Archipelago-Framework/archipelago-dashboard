@@ -1,10 +1,29 @@
-.attractor-marks {
+.attractor-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
-  will-change: transform;
+}
+
+.attractor-locations {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .attractor-canvas {
+    animation: attractor-marks-in 700ms var(--ease) backwards;
+  }
+}
+
+@keyframes attractor-marks-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .attractor-fitness {
@@ -78,121 +97,4 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-}
-
-.attractor-edge {
-  fill: none;
-  stroke: var(--attractor-arrow-ink);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  opacity: 0.46;
-}
-
-.attractor-arrowhead {
-  fill: var(--attractor-arrow-ink);
-}
-
-.attractor-edge[data-short='true'] {
-  opacity: 0.29;
-}
-
-.attractor-edge[data-related='false'] {
-  opacity: 0.08;
-}
-
-.attractor-edge[data-related='true'] {
-  opacity: 0.9;
-}
-
-.attractor-node {
-  cursor: pointer;
-  outline: none;
-}
-
-.attractor-edge[data-dimmed='true'] {
-  opacity: 0.06;
-}
-
-.attractor-node[data-dimmed='true'] {
-  opacity: 0.12;
-}
-
-.attractor-node[data-related='false'] {
-  opacity: 0.3;
-}
-
-.attractor-edge[data-tour-muted='true'] {
-  opacity: 0.12;
-}
-
-.attractor-node[data-tour-muted='true'] {
-  opacity: 0.26;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .attractor-marks {
-    animation: attractor-marks-in 700ms var(--ease) backwards;
-  }
-
-  .attractor-edge,
-  .attractor-node {
-    transition: opacity 160ms var(--ease);
-  }
-
-  .attractor-edge[data-tour-muted],
-  .attractor-node[data-tour-muted],
-  .attractor-node[data-toured] {
-    transition-duration: 450ms;
-  }
-
-  .attractor-ring {
-    transition: opacity 250ms var(--ease);
-  }
-
-  .attractor-dot {
-    transition: stroke 120ms var(--ease);
-  }
-}
-
-.attractor-dot {
-  stroke: #000;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.attractor-node:is(:hover, :focus-visible) .attractor-dot {
-  stroke: var(--ink);
-  stroke-width: 1.5;
-}
-
-.attractor-final-stall-mark {
-  fill: #000;
-  pointer-events: none;
-}
-
-.attractor-ring {
-  fill: none;
-  pointer-events: none;
-}
-
-.attractor-ring[data-faded] {
-  opacity: 0;
-}
-
-.attractor-ring-halo {
-  stroke: #000;
-  stroke-width: 4;
-  vector-effect: non-scaling-stroke;
-}
-
-.attractor-ring-line {
-  stroke: var(--ink);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-
-@keyframes attractor-marks-in {
-  from {
-    opacity: 0;
-  }
 }

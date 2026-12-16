@@ -66,7 +66,7 @@ describe('RunWorkspace loading', () => {
       'GET /runs/run-1/result': () => ({ body: resultWithAttractors(makeAttractors()) }),
     });
     await settle();
-    const view = () => document.querySelector('[data-node-id="attractor-node-0"]')!.closest('svg')!.style.transform;
+    const view = () => document.querySelector('.attractor-stage .attractor-canvas')!.getAttribute('data-camera');
     const islandOne = () => within(screen.getByRole('group', { name: 'Filter by island' })).getByRole('button', { name: 'Island 1' });
     const home = view();
 

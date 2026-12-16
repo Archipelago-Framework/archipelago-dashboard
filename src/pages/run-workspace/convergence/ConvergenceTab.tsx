@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
@@ -8,6 +8,7 @@ import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import LineChart from '@/pages/run-workspace/charts/LineChart.tsx';
 import { historyByIsland } from '@/pages/run-workspace/history.ts';
 import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { usePhoneLayout } from '@/responsive.ts';
 import type { IslandEnd, Run, RunResult } from '@/types.ts';
 
 import { convergenceVerdict, describeDiversity, pointAt } from './convergence.ts';
@@ -63,7 +64,40 @@ type StagnationControl = {
   onToggleStagnationMarkers: () => void;
 };
 
+function useShortIslands(controls: RefObject<HTMLDivElement | null>) {
+  const [short, setShort] = useState(false);
+  useLayoutEffect(() => {
+    const element = controls.current;
+    if (!element) return;
+    const measure = () => {
+      // Short chips are also padded tighter, so they are measured in their full style or the answer would flip back.
+      const wasShort = element.classList.contains('convergence-controls-short');
+      element.classList.remove('convergence-controls-short');
+      const metrics = element.querySelector('.segmented-control')?.getBoundingClientRect().width ?? 0;
+      const islands = fullWidth(element.querySelector<HTMLElement>('.island-toggles'));
+      if (wasShort) element.classList.add('convergence-controls-short');
+      setShort(metrics + 10 + islands > element.clientWidth);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [controls]);
+  return short;
+}
+
+function fullWidth(row: HTMLElement | null) {
+  if (!row) return 0;
+  const words = [...row.querySelectorAll<HTMLElement>('.island-toggle-word')];
+  for (const word of words) word.style.display = 'inline';
+  row.style.width = 'max-content';
+  const width = row.getBoundingClientRect().width;
+  row.style.removeProperty('width');
+  for (const word of words) word.style.removeProperty('display');
+  return width;
+}
+
 function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers }: { result: RunResult } & StagnationControl) {
+  const phone = usePhoneLayout();
   const maximising = result.run.maximising;
   const histories = useMemo(() => historyByIsland(result.generation_history), [result]);
   const bests = useMemo(() => new Map(result.island_bests.map((best) => [best.island_id, best])), [result]);
@@ -80,6 +114,8 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
   // Log suits minimising runs, whose best values often close in on zero over several orders of magnitude.
   const [logChoice, setLog] = useState(!maximising);
   const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
+  const controls = useRef<HTMLDivElement>(null);
+  const shortIslands = useShortIslands(controls);
   const [highlight, setHighlight] = useState<number | null>(null);
   const hasEvaluations = histories.every((history) => history.evaluations.every((value) => value !== null));
   const axis = hasEvaluations ? axisChoice : 'generation';
@@ -133,9 +169,60 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
   const tiedForBest = best ? result.island_bests.filter((other) => other.fitness === best.fitness).length : 0;
   const { label: metricLabel, axis: yTitle } = METRICS.find((m) => m.key === metric)!;
 
+  const islandRows = histories.map(({ island, mean, diversity }) => {
+    const own = bests.get(island);
+    return {
+      island,
+      label: (
+        <span className="island-cell">
+          <IslandSwatch island={island} />
+          Island {island}
+          {best?.island_id === island && (
+            <span
+              className="best-badge"
+              title={tiedForBest > 1 ? `${tiedForBest} islands ended on the run's best value; this one reached it first.` : undefined}
+            >
+              Run best
+            </span>
+          )}
+        </span>
+      ),
+      best: fitness(own?.fitness ?? null),
+      details: [
+        {
+          name: 'Last improved',
+          value: own ? (
+            <>
+              Generation {own.generation}
+              {own.evaluations !== null && <span className="muted"> · {compactNumber.format(own.evaluations)} evals</span>}
+            </>
+          ) : (
+            '—'
+          ),
+        },
+        {
+          name: 'Without improvement',
+          value: <WithoutImprovement end={result.island_ends.find((end) => end.island_id === island)} limit={stagnationLimit} />,
+        },
+        { name: 'Final mean', value: fitness(lastOf(mean)) },
+        { name: 'Final diversity', value: formatDiversity(lastOf(diversity)) },
+      ],
+    };
+  });
+  const info = (className?: string) =>
+    progress.length > 0 && (
+      <AnalysisInfo title="Estimated convergence" className={className}>
+        <p>The marker is the first logged point where the run reached 99% or 99.9% of its gain, from the best starting value to the run best.</p>
+        <p>
+          It counts only if the run had slowed right down by then: gain left (%) ≤ 0.1 × work left (%). Work left is the share of all islands’
+          evaluations or generations, on the selected X axis, still to come after that point.
+        </p>
+        <p>When minimising and every best-so-far value is positive, gain is measured on a log₁₀ scale.</p>
+      </AnalysisInfo>
+    );
   return (
     <>
-      <div className="convergence-controls">
+      <div ref={controls} className={`convergence-controls${shortIslands ? ' convergence-controls-short' : ''}`}>
         <Segmented label="Metric" value={metric} options={METRICS} onChange={setMetric} />
         <div className="island-toggles" role="group" aria-label="Islands">
           {histories.map(({ island }) => (
@@ -146,9 +233,13 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
               onClick={() => toggle(island)}
               onPointerEnter={() => !hidden.has(island) && setHighlight(island)}
               onPointerLeave={() => setHighlight(null)}
+              aria-label={`Island ${island}`}
             >
               <IslandSwatch island={island} />
-              Island {island}
+              <span>
+                <span className="island-toggle-word">Island </span>
+                {island}
+              </span>
             </button>
           ))}
         </div>
@@ -156,7 +247,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
 
       <div className="card chart-card">
         <div className="card-header">
-          <div className="card-heading">
+          <div className={phone ? 'card-heading convergence-heading' : 'card-heading'}>
             <h3>{metricLabel}</h3>
             <span className="muted">
               {isFitness
@@ -165,21 +256,11 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
                   : 'Lower is better'
                 : `${diversityName ?? 'As the runner measures it'} · higher means a more varied population`}
             </span>
+            {phone && info('card-header-end')}
           </div>
           <div className="chart-pickers">
             <div className="analysis-actions">
-              {progress.length > 0 && (
-                <AnalysisInfo title="Estimated convergence">
-                  <p>
-                    The marker is the first logged point where the run reached 99% or 99.9% of its gain, from the best starting value to the run best.
-                  </p>
-                  <p>
-                    It counts only if the run had slowed right down by then: gain left (%) ≤ 0.1 × work left (%). Work left is the share of all
-                    islands’ evaluations or generations, on the selected X axis, still to come after that point.
-                  </p>
-                  <p>When minimising and every best-so-far value is positive, gain is measured on a log₁₀ scale.</p>
-                </AnalysisInfo>
-              )}
+              {!phone && info()}
               <Segmented
                 label="Scale"
                 value={log ? 'log' : 'linear'}
@@ -221,6 +302,7 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
           label={`${metricLabel} per island by ${axis}`}
           series={series}
           height={360}
+          scrollMinWidth={640}
           log={log}
           xTitle={axis === 'generation' ? 'Generation' : 'Evaluations (per island)'}
           yTitle={yTitle}
@@ -279,64 +361,65 @@ function Convergence({ result, showStagnationMarkers, onToggleStagnationMarkers 
         </div>
       </div>
 
-      <div className="card table-card islands-table">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Island</th>
-              <th className="align-right">Final best</th>
-              <th className="align-right">Last improved</th>
-              <th className="align-right">Without improvement</th>
-              <th className="align-right">Final mean</th>
-              <th className="align-right">Final diversity</th>
-            </tr>
-          </thead>
-          <tbody>
-            {histories.map(({ island, mean, diversity }) => {
-              const own = bests.get(island);
-              return (
+      {phone ? (
+        <section className="card island-results" aria-label="Island results">
+          <div className="island-results-heading">
+            <h3>Island results</h3>
+            <span>Final best</span>
+          </div>
+          {islandRows.map((row) => (
+            <details key={row.island}>
+              <summary>
+                {row.label}
+                <strong>{row.best}</strong>
+                <Icon name="chevD" size={14} />
+              </summary>
+              <dl className="key-value-list">
+                {row.details.map(({ name, value }) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          ))}
+        </section>
+      ) : (
+        <div className="card table-card islands-table slim-scrollbar" role="region" aria-label="Island results" tabIndex={0}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Island</th>
+                <th className="align-right">Final best</th>
+                {islandRows[0]?.details.map(({ name }) => (
+                  <th className="align-right" key={name}>
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {islandRows.map((row) => (
                 <tr
-                  key={island}
-                  className={highlight === island ? 'island-row-highlighted' : undefined}
-                  onPointerEnter={() => !hidden.has(island) && setHighlight(island)}
+                  key={row.island}
+                  className={highlight === row.island ? 'island-row-highlighted' : undefined}
+                  onPointerEnter={() => !hidden.has(row.island) && setHighlight(row.island)}
                   onPointerLeave={() => setHighlight(null)}
                 >
-                  <td>
-                    <span className="island-cell">
-                      <IslandSwatch island={island} />
-                      Island {island}
-                      {best?.island_id === island && (
-                        <span
-                          className="best-badge"
-                          title={tiedForBest > 1 ? `${tiedForBest} islands ended on the run's best value; this one reached it first.` : undefined}
-                        >
-                          Run best
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="align-right">{fitness(own?.fitness ?? null)}</td>
-                  <td className="align-right">
-                    {own ? (
-                      <>
-                        Generation {own.generation}
-                        {own.evaluations !== null && <span className="muted"> · {compactNumber.format(own.evaluations)} evals</span>}
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="align-right">
-                    <WithoutImprovement end={result.island_ends.find((end) => end.island_id === island)} limit={stagnationLimit} />
-                  </td>
-                  <td className="align-right">{fitness(lastOf(mean))}</td>
-                  <td className="align-right">{formatDiversity(lastOf(diversity))}</td>
+                  <td>{row.label}</td>
+                  <td className="align-right">{row.best}</td>
+                  {row.details.map(({ name, value }) => (
+                    <td className="align-right" key={name}>
+                      {value}
+                    </td>
+                  ))}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }

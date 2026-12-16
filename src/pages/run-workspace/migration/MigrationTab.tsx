@@ -1,10 +1,13 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { heatColor, heatInk, islandColor } from '@/colors.ts';
+import Icon from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
+import Segmented from '@/components/Segmented.tsx';
 import { fitness, numberFormat, TOPOLOGIES } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
-import { EmptyState, IslandSwatch, NoResult, routeKey, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { EmptyState, IslandSwatch, NoResult, type ResultQuery, routeKey, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { useCompactLayout, useCoarsePointer } from '@/responsive.ts';
 import { locationHref } from '@/route.ts';
 import type { Run, RunResult } from '@/types.ts';
 
@@ -30,6 +33,7 @@ function FlowDiagram({
   onHover,
   onIsland,
   onLeave,
+  onPick,
 }: {
   islands: number[];
   routes: Route[];
@@ -38,7 +42,24 @@ function FlowDiagram({
   onHover: OnHover;
   onIsland: OnIsland;
   onLeave: () => void;
+  onPick?: (item: number | string) => void;
 }) {
+  const pickProps = (label: string, item: number | string) =>
+    onPick
+      ? {
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': label,
+          onClick: () => onPick(item),
+          onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onPick(item);
+            }
+          },
+        }
+      : {};
+
   const touches = (route: Route, island: number) => route.source === island || route.destination === island;
   const linked = new Set(focusIsland === null ? [] : routes.filter((route) => touches(route, focusIsland)).flatMap((r) => [r.source, r.destination]));
   const size = 400;
@@ -53,7 +74,13 @@ function FlowDiagram({
   );
   const most = Math.max(1, ...routes.map((route) => route.migrants));
   return (
-    <svg className="flow-diagram" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Migrants between islands" onPointerLeave={onLeave}>
+    <svg
+      className="flow-diagram"
+      viewBox={`0 0 ${size} ${size}`}
+      role={onPick ? 'group' : 'img'}
+      aria-label="Migrants between islands"
+      onPointerLeave={onLeave}
+    >
       {routes.map((route) => {
         const [x1, y1] = position.get(route.source)!;
         const [x2, y2] = position.get(route.destination)!;
@@ -77,6 +104,7 @@ function FlowDiagram({
           <g
             key={key}
             className={`flow-route${dimmed ? ' flow-route-dimmed' : ''}`}
+            {...pickProps(`Route ${route.source} to ${route.destination}`, key)}
             onPointerMove={(event) => onHover(key, event)}
             onPointerLeave={() => onHover(null)}
           >
@@ -95,6 +123,7 @@ function FlowDiagram({
           <g
             key={island}
             className={`flow-island${focusIsland !== null && !linked.has(island) && island !== focusIsland ? ' flow-island-dimmed' : ''}`}
+            {...pickProps(`Island ${island} migration totals`, island)}
             onPointerMove={(event) => onIsland(island, event)}
             onPointerLeave={() => onIsland(null)}
           >
@@ -117,13 +146,16 @@ function RouteMatrix({
   hovered,
   focusIsland,
   onHover,
+  onPick,
 }: {
   islands: number[];
   routes: Route[];
   hovered: string | null;
   focusIsland: number | null;
   onHover: OnHover;
+  onPick?: (key: string) => void;
 }) {
+  const Cell = onPick ? 'button' : 'span';
   const lit = (source: number, destination: number) =>
     hovered ? hovered === routeKey(source, destination) : focusIsland !== null && (source === focusIsland || destination === focusIsland);
   const between = new Map(routes.map((route) => [routeKey(route.source, route.destination), route.migrants]));
@@ -131,53 +163,63 @@ function RouteMatrix({
   const received = (island: number) => routes.filter((route) => route.destination === island).reduce((sum, route) => sum + route.migrants, 0);
   const most = Math.max(1, ...routes.map((route) => route.migrants));
   return (
-    <div className="heat-grid" style={{ gridTemplateColumns: `auto repeat(${islands.length}, minmax(34px, 1fr)) auto` }}>
-      <span className="heat-axis heat-axis-corner">From ↓ To →</span>
-      {islands.map((island) => (
-        <span key={island} className="heat-axis">
-          <IslandSwatch island={island} />
-          {island}
-        </span>
-      ))}
-      <span className="heat-axis">Sent</span>
-      {islands.map((source) => (
-        <div key={source} className="heat-row">
-          <span className="heat-axis heat-axis-row">Island {source}</span>
-          {islands.map((destination) => {
-            const key = routeKey(source, destination);
-            const migrants = between.get(key) ?? 0;
-            if (source === destination) return <span key={key} className="heat-cell heat-cell-same" />;
-            if (!migrants)
-              return (
-                <span key={key} className="heat-cell heat-cell-empty" title={`No migrants from island ${source} to island ${destination}`}>
-                  ·
-                </span>
-              );
-            const shade = 0.25 + 0.75 * (migrants / most);
-            return (
-              <span
-                key={key}
-                className={`heat-cell${lit(source, destination) ? ' heat-cell-selected' : ''}`}
-                style={{ background: heatColor(shade), color: heatInk(shade) }}
-                aria-label={`Island ${source} → island ${destination}: ${migrants} migrants`}
-                onPointerEnter={() => onHover(key)}
-                onPointerLeave={() => onHover(null)}
-              >
-                {migrants}
+    <ScrollRegion label="Migration counts by island">
+      <div className="heat-grid" style={{ gridTemplateColumns: `auto repeat(${islands.length}, minmax(var(--heat-cell-min, 34px), 1fr)) auto` }}>
+        <span className="heat-axis heat-axis-corner">From ↓ To →</span>
+        {islands.map((island) => (
+          <span key={island} className="heat-axis">
+            <IslandSwatch island={island} />
+            {island}
+          </span>
+        ))}
+        <span className="heat-axis">Sent</span>
+        {islands.map((source) => (
+          <div key={source} className="heat-row">
+            <span className="heat-axis heat-axis-row">
+              <IslandSwatch island={source} />
+              <span>
+                <span className="heat-axis-word">Island </span>
+                {source}
               </span>
-            );
-          })}
-          <span className="heat-total">{sent(source)}</span>
-        </div>
-      ))}
-      <span className="heat-axis heat-axis-row">Received</span>
-      {islands.map((island) => (
-        <span key={island} className="heat-total heat-total-column">
-          {received(island)}
-        </span>
-      ))}
-      <span className="heat-total heat-total-column">{routes.reduce((sum, route) => sum + route.migrants, 0)}</span>
-    </div>
+            </span>
+            {islands.map((destination) => {
+              const key = routeKey(source, destination);
+              const migrants = between.get(key) ?? 0;
+              if (source === destination) return <span key={key} className="heat-cell heat-cell-same" />;
+              if (!migrants)
+                return (
+                  <span key={key} className="heat-cell heat-cell-empty" title={`No migrants from island ${source} to island ${destination}`}>
+                    ·
+                  </span>
+                );
+              const shade = 0.25 + 0.75 * (migrants / most);
+              return (
+                <Cell
+                  key={key}
+                  onClick={onPick ? () => onPick(key) : undefined}
+                  aria-pressed={onPick ? hovered === key : undefined}
+                  className={`heat-cell${lit(source, destination) ? ' heat-cell-selected' : ''}`}
+                  style={{ background: heatColor(shade), color: heatInk(shade) }}
+                  aria-label={`Island ${source} → island ${destination}: ${migrants} migrants`}
+                  onPointerEnter={() => onHover(key)}
+                  onPointerLeave={() => onHover(null)}
+                >
+                  {migrants}
+                </Cell>
+              );
+            })}
+            <span className="heat-total">{sent(source)}</span>
+          </div>
+        ))}
+        <span className="heat-axis heat-axis-row">Received</span>
+        {islands.map((island) => (
+          <span key={island} className="heat-total heat-total-column">
+            {received(island)}
+          </span>
+        ))}
+        <span className="heat-total heat-total-column">{routes.reduce((sum, route) => sum + route.migrants, 0)}</span>
+      </div>
+    </ScrollRegion>
   );
 }
 
@@ -189,6 +231,7 @@ const OUTCOMES = [
 ] as const;
 
 function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResult['graph']; maximising: boolean }) {
+  const compact = useCompactLayout();
   const arrivals = useMemo(() => arrivalsOf(graph), [graph]);
   const [showAll, setShowAll] = useState(false);
   const [outcome, setOutcome] = useState<(typeof OUTCOMES)[number]['key']>('all');
@@ -208,6 +251,14 @@ function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResul
       <span className="muted">· {fitness(best)}</span>
     </>
   );
+  const routeName = (arrival: (typeof arrivals)[number]) => (
+    <span className="route-name">
+      <IslandSwatch island={arrival.fromIsland} />
+      {arrival.fromIsland} →
+      <IslandSwatch island={arrival.toIsland} />
+      {arrival.toIsland}
+    </span>
+  );
   return (
     <>
       <div className="section-head">
@@ -218,60 +269,103 @@ function Arrivals({ runId, graph, maximising }: { runId: string; graph: RunResul
             in a cluster whose best beat the one they left.
           </p>
         </div>
-        <select
-          className="input arrival-filter"
-          aria-label="Arrival cluster's best"
-          value={outcome}
-          onChange={(event) => setOutcome(event.target.value as typeof outcome)}
-        >
-          {OUTCOMES.map(({ key, label }) => (
-            <option key={key} value={key}>
-              {label} ({numberFormat.format(count(key))})
-            </option>
-          ))}
-        </select>
+        {compact ? (
+          <Segmented
+            className="arrival-filter chip-row"
+            label="Arrival cluster's best"
+            value={outcome}
+            options={OUTCOMES.map(({ key, label }) => ({
+              key,
+              label: (
+                <>
+                  {label}
+                  <span className="segment-count">{numberFormat.format(count(key))}</span>
+                </>
+              ),
+            }))}
+            onChange={setOutcome}
+          />
+        ) : (
+          <select
+            className="input arrival-filter"
+            aria-label="Arrival cluster's best"
+            value={outcome}
+            onChange={(event) => setOutcome(event.target.value as typeof outcome)}
+          >
+            {OUTCOMES.map(({ key, label }) => (
+              <option key={key} value={key}>
+                {label} ({numberFormat.format(count(key))})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
-      <section className="card table-card">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Route</th>
-              <th>From cluster</th>
-              <th>To cluster</th>
-              <th className="align-right">Migrants</th>
-              <th className="align-right">Arrival cluster&apos;s best</th>
-            </tr>
-          </thead>
-          <tbody>
-            {!shown.length && (
-              <tr>
-                <td colSpan={5} className="muted arrivals-empty">
-                  No arrivals like that
-                </td>
-              </tr>
-            )}
+      {compact ? (
+        shown.length ? (
+          <ul className="arrival-list" aria-label="Cluster arrivals">
             {shown.map((arrival) => {
               const compared = comparison(arrival, maximising);
               return (
-                <tr key={arrival.key}>
-                  <td>
-                    <span className="route-name">
-                      <IslandSwatch island={arrival.fromIsland} />
-                      {arrival.fromIsland} →
-                      <IslandSwatch island={arrival.toIsland} />
-                      {arrival.toIsland}
+                <li className="card arrival-card" key={arrival.key}>
+                  <div className="arrival-card-heading">
+                    {routeName(arrival)}
+                    <span className={`arrival-card-result ${compared?.tone ?? ''}`}>{compared?.label ?? '—'}</span>
+                  </div>
+                  <div className="arrival-card-details">
+                    <div className="arrival-card-clusters">
+                      <span>{cluster(arrival.from, arrival.fromBest)}</span>
+                      <span className="muted" aria-hidden="true">
+                        →
+                      </span>
+                      <span>{cluster(arrival.to, arrival.toBest)}</span>
+                    </div>
+                    <span className="muted">
+                      {numberFormat.format(arrival.migrants)} {arrival.migrants === 1 ? 'migrant' : 'migrants'}
                     </span>
-                  </td>
-                  <td>{cluster(arrival.from, arrival.fromBest)}</td>
-                  <td>{cluster(arrival.to, arrival.toBest)}</td>
-                  <td className="align-right">{arrival.migrants}</td>
-                  <td className={`align-right ${compared?.tone ?? ''}`}>{compared?.label ?? '—'}</td>
-                </tr>
+                  </div>
+                </li>
               );
             })}
-          </tbody>
-        </table>
-      </section>
+          </ul>
+        ) : (
+          <p className="card muted arrivals-empty">No arrivals like that</p>
+        )
+      ) : (
+        <section className="card table-card slim-scrollbar">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>From cluster</th>
+                <th>To cluster</th>
+                <th className="align-right">Migrants</th>
+                <th className="align-right">Arrival cluster&apos;s best</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!shown.length && (
+                <tr>
+                  <td colSpan={5} className="muted arrivals-empty">
+                    No arrivals like that
+                  </td>
+                </tr>
+              )}
+              {shown.map((arrival) => {
+                const compared = comparison(arrival, maximising);
+                return (
+                  <tr key={arrival.key}>
+                    <td>{routeName(arrival)}</td>
+                    <td>{cluster(arrival.from, arrival.fromBest)}</td>
+                    <td>{cluster(arrival.to, arrival.toBest)}</td>
+                    <td className="align-right">{arrival.migrants}</td>
+                    <td className={`align-right ${compared?.tone ?? ''}`}>{compared?.label ?? '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      )}
       {matching.length > shown.length && (
         <div className="table-foot">
           <button className="button" onClick={() => setShowAll(true)}>
@@ -289,6 +383,12 @@ type At = { x: number; y: number; width: number };
 const tipStyle = (at: At) => (at.x > at.width * 0.7 ? { right: at.width - at.x + 14, top: at.y + 14 } : { left: at.x + 14, top: at.y + 14 });
 
 function Migration({ run, result }: { run: Run; result: RunResult }) {
+  const compact = useCompactLayout();
+  const coarse = useCoarsePointer();
+  const tapToInspect = compact || coarse;
+  const [picked, setPicked] = useState<{ where: 'flow' | 'matrix'; item: number | string } | null>(null);
+  const pick = (where: 'flow' | 'matrix', item: number | string) =>
+    setPicked((old) => (old?.where === where && old.item === item ? null : { where, item }));
   // The hovered route or island, and the pointer's place when it is hovered on the map; the matrix only highlights.
   const [hover, setHover] = useState<{ key: string; at: At | null } | { island: number; at: At } | null>(null);
   // The island whose routes stay brought out on the map, from hovering it until another island or route is picked.
@@ -301,16 +401,19 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
     return event && box ? { x: event.clientX - box.left, y: event.clientY - box.top, width: box.width } : null;
   };
   const onHover: OnHover = (key, event) => {
+    if (tapToInspect) return;
     const route = routes.find((r) => routeKey(r.source, r.destination) === key);
     if (route && focusIsland !== null && route.source !== focusIsland && route.destination !== focusIsland) setFocusIsland(null);
     setHover(key ? { key, at: pointer(event) } : null);
   };
   const onIsland: OnIsland = (island, event) => {
+    if (tapToInspect) return;
     const at = pointer(event);
     if (island !== null) setFocusIsland(island);
     setHover(island !== null && at ? { island, at } : null);
   };
-  const hoveredKey = hover && 'key' in hover ? hover.key : null;
+  const hoveredKey = tapToInspect ? (typeof picked?.item === 'string' ? picked.item : null) : hover && 'key' in hover ? hover.key : null;
+  const activeIsland = tapToInspect ? (typeof picked?.item === 'number' ? picked.item : null) : focusIsland;
   const total = routes.reduce((sum, route) => sum + route.migrants, 0);
   if (!total) return <EmptyState icon="shuffle" title="No migrants moved" />;
 
@@ -319,7 +422,7 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
   const routesGame = shapley.status === 'ready' ? shapley.routes : null;
   const topology = result.run.migration_topology ?? run.run_settings['migration.topology'];
   const focus = hoveredKey ? routes.find((route) => routeKey(route.source, route.destination) === hoveredKey) : null;
-  const islandTip = hover && 'island' in hover ? hover.island : null;
+  const islandTip = tapToInspect ? activeIsland : hover && 'island' in hover ? hover.island : null;
   const flows = (island: number, side: 'source' | 'destination') => {
     const own = routes.filter((route) => route[side] === island);
     return { migrants: own.reduce((sum, route) => sum + route.migrants, 0), islands: own.length };
@@ -329,10 +432,81 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
     routesGame?.players.find((player) => Array.isArray(player.player) && player.player[0] === route.source && player.player[1] === route.destination)
       ?.value;
   const settings = run.run_settings;
+  const tip = (
+    <>
+      {' '}
+      {islandTip !== null && (
+        <>
+          <div className="hover-tip-title route-name">
+            <IslandSwatch island={islandTip} />
+            Island {islandTip}
+          </div>
+          {(['destination', 'source'] as const).map((side) => {
+            const { migrants, islands: count } = flows(islandTip, side);
+            return (
+              <div key={side} className="hover-tip-row">
+                {side === 'destination' ? 'Migrants in' : 'Migrants out'}
+                <b>
+                  {numberFormat.format(migrants)}
+                  {count > 0 && (
+                    <span className="muted">
+                      {' '}
+                      · {side === 'destination' ? 'from' : 'to'} {count} {count === 1 ? 'island' : 'islands'}
+                    </span>
+                  )}
+                </b>
+              </div>
+            );
+          })}
+        </>
+      )}
+      {focus && (
+        <>
+          <div className="hover-tip-title route-name">
+            <IslandSwatch island={focus.source} />
+            Island {focus.source} →
+            <IslandSwatch island={focus.destination} />
+            Island {focus.destination}
+          </div>
+          <div className="hover-tip-row">
+            Migrants
+            <b>
+              {focus.migrants} <span className="muted">· {percent(focus.migrants / total)} of traffic</span>
+            </b>
+          </div>
+          {routesGame && (
+            <div className="hover-tip-row">
+              Credited improvement
+              <b>
+                {fitness(credit(focus) ?? null)}
+                {gain > 0 && credit(focus) !== undefined && (
+                  <span className="muted"> · {percent(Math.max(0, credit(focus)!) / gain)} of migration&apos;s</span>
+                )}
+              </b>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+  const inspection = (where: 'flow' | 'matrix') =>
+    tapToInspect &&
+    (picked?.where === where ? (
+      <div className="migration-selection-details" aria-live="polite">
+        <button className="migration-dismiss" aria-label="Close migration details" onClick={() => setPicked(null)}>
+          <Icon name="x" size={15} />
+        </button>
+        {tip}
+      </div>
+    ) : (
+      <p className="hint migration-pick-hint">
+        {where === 'flow' ? 'Select an island or route for details.' : 'Select a route to see its share of traffic.'}
+      </p>
+    ));
 
   return (
     <>
-      <section className="card stat-strip">
+      <section className="card stat-strip migration-summary" aria-label="Migration summary">
         <div>
           <span className="muted">Migrants</span>
           <strong>{numberFormat.format(total)}</strong>
@@ -373,7 +547,7 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
       </section>
 
       <div ref={grid} className="migration-grid">
-        <section className="card">
+        <section className="card flow-card">
           <div className="card-header card-heading">
             <h3>Flow between islands</h3>
             <span className="muted">Arrow width ∝ Number of migrants</span>
@@ -382,72 +556,35 @@ function Migration({ run, result }: { run: Run; result: RunResult }) {
             islands={islands}
             routes={routes}
             hovered={hoveredKey}
-            focusIsland={focusIsland}
+            focusIsland={activeIsland}
             onHover={onHover}
             onIsland={onIsland}
+            onPick={tapToInspect ? (item) => pick('flow', item) : undefined}
             onLeave={() => {
               setFocusIsland(null);
               setHover(null);
             }}
           />
+          {inspection('flow')}
         </section>
         <section className="card">
           <div className="card-header card-heading">
             <h3>Route matrix</h3>
             <span className="muted">Migrants by source and destination</span>
           </div>
-          <RouteMatrix islands={islands} routes={routes} hovered={hoveredKey} focusIsland={focusIsland} onHover={onHover} />
+          <RouteMatrix
+            islands={islands}
+            routes={routes}
+            hovered={hoveredKey}
+            focusIsland={activeIsland}
+            onHover={onHover}
+            onPick={tapToInspect ? (key) => pick('matrix', key) : undefined}
+          />
+          {inspection('matrix')}
         </section>
-        {hover?.at && islandTip !== null && (
+        {!tapToInspect && hover?.at && (
           <div className="hover-tip" style={tipStyle(hover.at)}>
-            <div className="hover-tip-title route-name">
-              <IslandSwatch island={islandTip} />
-              Island {islandTip}
-            </div>
-            {(['destination', 'source'] as const).map((side) => {
-              const { migrants, islands: count } = flows(islandTip, side);
-              return (
-                <div key={side} className="hover-tip-row">
-                  {side === 'destination' ? 'Migrants in' : 'Migrants out'}
-                  <b>
-                    {numberFormat.format(migrants)}
-                    {count > 0 && (
-                      <span className="muted">
-                        {' '}
-                        · {side === 'destination' ? 'from' : 'to'} {count} {count === 1 ? 'island' : 'islands'}
-                      </span>
-                    )}
-                  </b>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {hover?.at && focus && (
-          <div className="hover-tip" style={tipStyle(hover.at)}>
-            <div className="hover-tip-title route-name">
-              <IslandSwatch island={focus.source} />
-              Island {focus.source} →
-              <IslandSwatch island={focus.destination} />
-              Island {focus.destination}
-            </div>
-            <div className="hover-tip-row">
-              Migrants
-              <b>
-                {focus.migrants} <span className="muted">· {percent(focus.migrants / total)} of traffic</span>
-              </b>
-            </div>
-            {routesGame && (
-              <div className="hover-tip-row">
-                Credited improvement
-                <b>
-                  {fitness(credit(focus) ?? null)}
-                  {gain > 0 && credit(focus) !== undefined && (
-                    <span className="muted"> · {percent(Math.max(0, credit(focus)!) / gain)} of migration&apos;s</span>
-                  )}
-                </b>
-              </div>
-            )}
+            {tip}
           </div>
         )}
       </div>

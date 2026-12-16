@@ -145,3 +145,9 @@
   border: 1.5px solid var(--axis);
   transition: border 0.2s var(--ease);
 }
+
+@container form-settings (max-width: 480px) {
+  .radio-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4,6 +4,9 @@ import { HelpPanel, MenuButton, NodeSize, ToolButton } from '@/pages/run-workspa
 import { HEIGHTS, type HeightMode } from './scene.ts';
 import type { Change, Menu, Settings } from './settings.ts';
 
+import '@/pages/run-workspace/viewer/toolbar.css';
+import './toolbar.css';
+
 function HeightPanel({ settings, change }: { settings: Settings; change: Change }) {
   return (
     <>
@@ -35,6 +38,18 @@ const SHORTCUTS: [string, string][] = [
   ['F', 'Full screen'],
   ['Esc', 'Clear the selection'],
 ];
+const FULLSCREEN_TOUCH_SHORTCUTS: [string, string][] = [
+  ['Drag with one finger', 'Rotate'],
+  ['Drag with two fingers', 'Pan'],
+  ['Pinch', 'Zoom'],
+  ['Tap', 'Inspect a cluster'],
+];
+const TOUCH_SHORTCUTS: [string, string][] = [
+  ['Drag sideways', 'Rotate'],
+  ['Swipe up or down', 'Scroll the page'],
+  ['Pinch', 'Zoom'],
+  ['Tap', 'Inspect a cluster'],
+];
 
 // Along the top of the stage: what height shows, grouping by island, node size, and the view tools.
 export default function Toolbar({
@@ -56,7 +71,7 @@ export default function Toolbar({
   fullScreen: boolean;
   onReset: () => void;
   onSave: () => void;
-  onFullScreen: () => void;
+  onFullScreen: (() => void) | null;
   // Null until the network is drawn.
   zoom: number | null;
   onZoom: (factor: number) => void;
@@ -72,12 +87,18 @@ export default function Toolbar({
         button={
           <>
             <span className="network-menu-caption">Height</span>
-            {HEIGHTS[settings.height].label}
+            <span className="network-menu-value">{HEIGHTS[settings.height].label}</span>
             <Icon name="chevD" size={13} />
           </>
         }
       >
-        <HeightPanel settings={settings} change={change} />
+        <HeightPanel
+          settings={settings}
+          change={(next) => {
+            change(next);
+            setMenu(null);
+          }}
+        />
       </MenuButton>
       <button
         className={`network-glass network-chip-button${settings.group ? ' network-chip-button-on' : ''}`}
@@ -103,11 +124,13 @@ export default function Toolbar({
         <div className="network-tools network-glass">
           <ToolButton icon="reset" label="Reset the view (R)" onClick={onReset} />
           <ToolButton icon="download" label="Save an image of this view" onClick={onSave} />
-          <ToolButton
-            icon={fullScreen ? 'shrink' : 'expand'}
-            label={fullScreen ? 'Leave full screen (F)' : 'Full screen (F)'}
-            onClick={onFullScreen}
-          />
+          {onFullScreen && (
+            <ToolButton
+              icon={fullScreen ? 'shrink' : 'expand'}
+              label={fullScreen ? 'Leave full screen (F)' : 'Full screen (F)'}
+              onClick={onFullScreen}
+            />
+          )}
           <MenuButton
             open={menu === 'help'}
             onOpen={() => setMenu('help')}
@@ -117,7 +140,11 @@ export default function Toolbar({
             align="end"
             button={<Icon name="help" size={16} />}
           >
-            <HelpPanel title="Search network" shortcuts={SHORTCUTS}>
+            <HelpPanel
+              title="Search network"
+              shortcuts={SHORTCUTS.filter(([keys]) => onFullScreen !== null || keys !== 'F')}
+              touchShortcuts={fullScreen ? FULLSCREEN_TOUCH_SHORTCUTS : TOUCH_SHORTCUTS}
+            >
               <p className="network-panel-hint">
                 Each node is a cluster of similar genomes from one island; its size grows logarithmically with its evaluation count. Positions come
                 from projected genome features, so nearby nodes hold similar genomes. Lines aggregate logged parent-to-child steps within an island,

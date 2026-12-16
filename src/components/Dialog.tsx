@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useSwipeDown } from '@/gestures.ts';
+
 import './dialog.css';
 
 // A box in the middle of the screen over a dimmed page. Escape or a click outside closes it unless it is busy.
@@ -17,6 +19,7 @@ export default function Dialog({
 }) {
   const titleId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const grip = useSwipeDown(box, onClose);
 
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -42,6 +45,7 @@ export default function Dialog({
   return createPortal(
     <div className="dialog-overlay" onKeyDown={onKeyDown} onPointerDown={(event) => event.target === event.currentTarget && !busy && onClose()}>
       <div ref={box} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="drawer-grip" aria-hidden="true" {...(busy ? {} : grip)} />
         <h2 id={titleId} className="dialog-title">
           {title}
         </h2>

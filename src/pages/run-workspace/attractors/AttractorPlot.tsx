@@ -3,17 +3,19 @@ import { useMemo, useState, type Dispatch, type KeyboardEvent, type SetStateActi
 import { fitness, numberFormat } from '@/format.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
+import { useCompactLayout } from '@/responsive.ts';
 import type { AttractorAnalysis, Run } from '@/types.ts';
 
-import AttractorMarks, { FitnessLegend } from './AttractorMarks.tsx';
-import Toolbar, { PlotLayers } from './Toolbar.tsx';
+import AttractorCanvas, { FitnessLegend } from './AttractorCanvas.tsx';
+import Toolbar, { PlotLayers, ZoomControl } from './Toolbar.tsx';
 import { FinalStallAnnotation, useStallTourCamera, type StallTour } from './FinalStallTour.tsx';
 import { saveAttractorImage } from './image.ts';
 import { fitPlot, locationLabel, locationTotals, usePlotModel, type Placed, type PlotScope, type Settings } from './plot.ts';
 import { MIN_ZOOM, useAttractorCamera, type AttractorCamera } from './useAttractorCamera.ts';
 
-import '@/pages/run-workspace/network/legend.css';
-import '@/pages/run-workspace/network/network.css';
+import '@/pages/run-workspace/viewer/legend.css';
+import '@/pages/run-workspace/viewer/viewer.css';
 import './plot.css';
 
 const TOUR_ZOOM = 2.25;
@@ -168,23 +170,16 @@ export default function AttractorPlot({
   const [legend, legendSize] = useSize();
   const [layers, layersSize] = useSize();
   const original = analysis.layout.method === 'original';
+  const stacked = useCompactLayout();
   // The plot fits in the room the floating controls leave, 14px from each, plus the axes' labels when it has axes.
-  const top = toolbarSize.height + 28;
-  const bottom = layersSize.height + 28;
-  const right = legendSize.width ? legendSize.width + 32 : 24;
-  const margin = original ? { left: 80, right, top, bottom: bottom + 46 } : { left: 24, right, top, bottom };
+  const top = stacked ? 52 : toolbarSize.height + 28;
+  const bottom = stacked ? 16 : layersSize.height + 28;
+  const right = stacked ? 16 : legendSize.width ? legendSize.width + 32 : 24;
+  const margin = original ? { left: 80, right, top, bottom: bottom + 46 } : { left: stacked ? 16 : 24, right, top, bottom };
   const width = Math.max(1, (measured.width || 640) - margin.left - margin.right);
   const height = Math.max(1, (measured.height || 340) - margin.top - margin.bottom);
   const cx = margin.left + width / 2;
   const cy = margin.top + height / 2;
-  const { layout, circles, scale, lanes } = usePlotModel(analysis, {
-    visible: scope.nodes,
-    width,
-    height,
-    nodeSize: settings.nodeSize,
-    logarithmic: settings.colourScale === 'log',
-    separate: true,
-  });
   const hasLocations = scope.nodes.length > 0;
   const { camera, viewport, animate, pauseMotion, stopMotion, zoomBy, resetView, plotHandlers } = useAttractorCamera({
     cx,
@@ -196,9 +191,19 @@ export default function AttractorPlot({
     onLeave: onSaveCamera,
     intro: true,
   });
+  const { layout, circles, scale, lanes } = usePlotModel(analysis, {
+    visible: scope.nodes,
+    width,
+    height,
+    nodeSize: settings.nodeSize,
+    logarithmic: settings.colourScale === 'log',
+  });
+  // Locations keep their size on screen when zoomed in and shrink with the picture when zoomed out.
+  const magnify = Math.min(1, camera.scale);
   const stopId = tour?.stop?.node_id;
   const toured = useMemo(() => (stopId ? circles.find(({ node }) => node.id === stopId) : undefined), [circles, stopId]);
   const plotWidth = width + margin.left + margin.right;
+  const plotHeight = height + margin.top + margin.bottom;
   const beside = width >= 460;
   const stopIds = useMemo(() => new Set(tourStops.map(({ node_id }) => node_id)), [tourStops]);
   // The tour opens on every stop at once, framed with room for the controls and never closer than the home view.
@@ -222,8 +227,7 @@ export default function AttractorPlot({
   const { arrived, leaving } = useStallTourCamera({
     tour,
     destination: tourDestination,
-    // As in the network's tour, it holds 2.6 s at each stall and 0.9 s at the overview of them all.
-    hold: tour?.step === -1 ? 900 : tour?.stop ? 2600 : 0,
+    hold: tour?.step === -1 ? TOUR_TIMING.overview : tour?.stop ? TOUR_TIMING.stop : 0,
     width: plotWidth,
     motion: { camera, animate, pauseMotion, stopMotion },
     onAdvance: onTourAdvance,
@@ -240,13 +244,30 @@ export default function AttractorPlot({
   const onScreen = ({ x, y }: { x: number; y: number }) => ({ x: cx + camera.x + x * camera.scale, y: cy + camera.y + y * camera.scale });
   const hoveredCircle = hovered === null || tour ? undefined : circles.find(({ node }) => node.id === hovered);
 
+  const frame = {
+    circles,
+    edges: scope.edges,
+    lanes,
+    fitnessIndex: scale.index,
+    camera,
+    centre: { x: cx, y: cy },
+    // Axes clip the marks to the plot area; without them, marks pan out under the controls to the stage's edges.
+    clip: original ? { left: margin.left, top: margin.top, width, height } : null,
+    selected,
+    toured: toured?.node.id ?? null,
+    ringShown: atStop && !fadingOut,
+    hoveredIsland: tour ? null : hoveredIsland,
+    showTransitions: settings.showTransitions,
+    showFinalStalls: settings.showFinalStalls,
+  };
+
   const change = (patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch }));
   const save = () => {
-    if (viewport.current) void saveAttractorImage(viewport.current, run, scale, analysis.maximising);
+    if (viewport.current) void saveAttractorImage(viewport.current, frame, run, scale, analysis.maximising);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest('input, .network-panel')) return;
-    if (event.key.toLowerCase() !== 'f') return;
+    if (event.key.toLowerCase() !== 'f' || stacked) return;
     onFullScreen();
     event.preventDefault();
   };
@@ -257,13 +278,13 @@ export default function AttractorPlot({
         ref={toolbar}
         settings={settings}
         change={change}
-        zoom={camera.scale}
+        zoom={stacked ? null : camera.scale}
         hasLocations={hasLocations}
         onZoom={zoomBy}
         onReset={resetView}
         onSave={save}
         fullScreen={fullScreen}
-        onFullScreen={onFullScreen}
+        onFullScreen={stacked ? null : onFullScreen}
         original={original}
       />
       <div ref={box} className="attractor-viewport">
@@ -290,36 +311,11 @@ export default function AttractorPlot({
                 />
               </svg>
             )}
-            {/* Axes clip the marks to the plot area; without them, marks pan out under the controls to the stage's edges. */}
-            <div className="attractor-clip" style={original ? margin : { inset: 0 }}>
-              <svg
-                className="attractor-marks"
-                viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
-                style={{
-                  ...(!original && { left: margin.left, top: margin.top, width, height }),
-                  transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
-                }}
-              >
-                <AttractorMarks
-                  circles={circles}
-                  edges={scope.edges}
-                  fitnessIndex={scale.index}
-                  lanes={lanes}
-                  selected={selected}
-                  toured={toured?.node.id ?? null}
-                  ringShown={atStop && !fadingOut}
-                  hoveredIsland={tour ? null : hoveredIsland}
-                  onSelect={onSelect}
-                  onHover={setHovered}
-                  showTransitions={settings.showTransitions}
-                  showFinalStalls={settings.showFinalStalls}
-                />
-              </svg>
-            </div>
+            <AttractorCanvas width={plotWidth} height={plotHeight} frame={frame} onSelect={onSelect} onHover={setHovered} />
             {hoveredCircle &&
               (() => {
                 const { x, y } = onScreen(hoveredCircle);
-                const gap = hoveredCircle.radius * camera.scale + 10;
+                const gap = hoveredCircle.radius * magnify + 10;
                 const flip = x > plotWidth * 0.62;
                 return <LocationTip location={hoveredCircle} x={flip ? x - gap : x + gap} y={y} flip={flip} />;
               })()}
@@ -332,7 +328,7 @@ export default function AttractorPlot({
                 beside={beside}
                 leaving={fadingOut || !atStop}
                 {...onScreen(shownCircle)}
-                gap={shownCircle.radius * camera.scale + 20}
+                gap={shownCircle.radius * magnify + 20}
               />
             )}
           </div>
@@ -345,6 +341,7 @@ export default function AttractorPlot({
                 : 'No stalls met the threshold on the selected islands'}
           </p>
         )}
+        {stacked && <ZoomControl zoom={camera.scale} hasLocations={hasLocations} onZoom={zoomBy} corner />}
       </div>
       <div ref={legend} className={`attractor-legend-slot${analysis.nodes.length ? ' network-glass' : ''}`}>
         {analysis.nodes.length > 0 && <FitnessLegend {...scale} maximising={analysis.maximising} />}

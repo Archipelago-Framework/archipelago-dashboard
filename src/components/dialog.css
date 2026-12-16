@@ -56,6 +56,60 @@
   margin-top: 22px;
 }
 
+@media (max-width: 960px) {
+  .dialog-overlay {
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  .dialog {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+  .dialog-actions .button {
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 640px) {
+  .dialog-overlay {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .dialog {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 8px 18px calc(14px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    animation-name: drawer-in;
+    animation-duration: 0.3s;
+  }
+  .dialog .drawer-grip {
+    display: block;
+    margin-inline: -18px;
+  }
+  .dialog-title {
+    font-size: 18px;
+  }
+  .dialog-text {
+    font-size: 15px;
+  }
+  .dialog-actions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .dialog-actions .button {
+    justify-content: center;
+    min-height: 48px;
+    font-size: 15px;
+  }
+}
+
 @keyframes dialog-fade {
   from {
     opacity: 0;

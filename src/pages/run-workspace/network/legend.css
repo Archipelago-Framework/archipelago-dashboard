@@ -1,106 +1,3 @@
-/* The bar along the bottom of the stage: island dots, then the layer switches. */
-.network-layers {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  max-width: calc(100% - 28px);
-  padding: 4px;
-}
-.network-layers > * {
-  flex-shrink: 0;
-}
-.network-layers-divider {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: var(--border-strong);
-}
-.network-island-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-}
-.network-island-dot {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 7px;
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  transition:
-    background 0.15s,
-    color 0.2s;
-}
-.network-island-dot:hover {
-  background: var(--hover);
-}
-.network-island-dot:active {
-  transform: scale(0.94);
-}
-.network-island-dot i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  transition:
-    background 0.25s,
-    box-shadow 0.25s,
-    transform 0.4s var(--spring);
-}
-.network-island-dot.network-island-dot-hidden {
-  color: var(--muted);
-}
-.network-island-dot.network-island-dot-hidden i {
-  box-shadow: inset 0 0 0 1.5px var(--axis);
-  transform: scale(0.85);
-}
-.network-layer,
-.network-layer-filter .network-menu-button {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  border-radius: 7px;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition:
-    background 0.15s,
-    color 0.2s;
-}
-.network-layer {
-  gap: 7px;
-  padding: 0 10px 0 7px;
-  color: var(--ink);
-}
-.network-layer:hover,
-.network-layer-filter .network-menu-button:hover,
-.network-layer-filter .network-menu-button.network-menu-button-open {
-  background: var(--hover);
-}
-.network-layer:active {
-  transform: scale(0.97);
-}
-.network-layer.network-layer-off {
-  color: var(--muted);
-}
-.network-glyph {
-  flex: none;
-  transition:
-    opacity 0.2s,
-    filter 0.2s;
-}
-.network-layer-off .network-glyph {
-  opacity: 0.4;
-  filter: grayscale(1);
-}
 .network-layer-group {
   display: inline-flex;
   align-items: center;
@@ -132,16 +29,18 @@
   font-size: 11px;
   text-align: center;
 }
-/* A narrow stage, such as a laptop with the sidebar open, keeps the bottom bar on one line. */
-@container (max-width: 760px) {
-  .network-island-dot span {
-    display: none;
+
+@media (max-width: 960px) {
+  .network-layer-group {
+    display: flex;
+    grid-column: span 3;
   }
-  .network-island-dot {
-    padding: 0 3px;
+  .network-layer-group > .network-layer {
+    flex: 1;
+    min-width: 0;
   }
-  .network-layer {
-    padding: 0 8px 0 6px;
+  .network-layers .network-switch-row small {
+    white-space: normal;
   }
 }
 
@@ -248,4 +147,34 @@ button.network-route.network-route-on {
   color: var(--ink);
   font-family: var(--font);
   font-size: 11px;
+}
+.network-hints .network-hint-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .network-hints .network-hint-mouse {
+    display: none;
+  }
+  .network-hints .network-hint-touch {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .network-routes {
+    --route-cell-min: max-content;
+    min-width: min-content;
+  }
+  .network-route {
+    min-width: 28px;
+    padding-inline: 3px;
+  }
+}
+
+@media (max-width: 960px) {
+  .network-layer-group > .network-layer,
+  .network-layer-group .network-layer-filter .network-menu-button {
+    border-radius: 9px;
+    background: none;
+  }
 }

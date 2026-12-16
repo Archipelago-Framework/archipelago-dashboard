@@ -24,6 +24,8 @@ window.ResizeObserver = class {
   disconnect() {}
 };
 
+HTMLCanvasElement.prototype.getContext = () => null;
+
 // Nor EventSource. A streamed run's Network tab opens one; this one stays connecting and never sends anything.
 window.EventSource = class {
   static readonly CONNECTING = 0;

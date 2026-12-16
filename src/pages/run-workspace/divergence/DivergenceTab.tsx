@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import { heatColor, heatGradient, heatInk, pairColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
-import LineChart, { type Guide } from '@/pages/run-workspace/charts/LineChart.tsx';
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import LineChart, { Sparkline, type Guide } from '@/pages/run-workspace/charts/LineChart.tsx';
+import { EmptyState, IslandSwatch, NoResult, type ResultQuery, ScrollRegion } from '@/pages/run-workspace/shared.tsx';
+import { useCompactLayout } from '@/responsive.ts';
 import type { Run, RunResult } from '@/types.ts';
 
 import {
@@ -88,51 +89,95 @@ function Matrix({
 }) {
   const most = Math.max(...values.values(), 1e-12);
   return (
-    <div className="heat-grid" style={{ gridTemplateColumns: `auto repeat(${islands.length}, minmax(34px, 1fr))` }}>
-      <span />
-      {islands.map((island) => (
-        <span key={island} className="heat-axis">
-          <IslandSwatch island={island} />
-          {island}
-        </span>
-      ))}
-      {islands.map((a) => (
-        <div key={a} className="heat-row">
-          <span className="heat-axis heat-axis-row">Island {a}</span>
-          {islands.map((b) => {
-            const key = pairKey(a, b);
-            const v = values.get(key);
-            if (a === b) return <span key={b} className="heat-cell heat-cell-same" />;
-            if (v === undefined)
+    <ScrollRegion label="Divergence by island pair">
+      <div className="heat-grid" style={{ gridTemplateColumns: `auto repeat(${islands.length}, minmax(var(--heat-cell-min, 34px), 1fr))` }}>
+        <span />
+        {islands.map((island) => (
+          <span key={island} className="heat-axis">
+            <IslandSwatch island={island} />
+            {island}
+          </span>
+        ))}
+        {islands.map((a) => (
+          <div key={a} className="heat-row">
+            <span className="heat-axis heat-axis-row">
+              <IslandSwatch island={a} />
+              <span>
+                <span className="heat-axis-word">Island </span>
+                {a}
+              </span>
+            </span>
+            {islands.map((b) => {
+              const key = pairKey(a, b);
+              const v = values.get(key);
+              if (a === b) return <span key={b} className="heat-cell heat-cell-same" />;
+              if (v === undefined)
+                return (
+                  <span key={b} className="heat-cell heat-cell-empty" title="One of the islands logged nothing in this window">
+                    ·
+                  </span>
+                );
+              const shade = v / most;
+              const p = tests?.get(key);
+              const real = p !== undefined && p < REAL_DIFFERENCE;
               return (
-                <span key={b} className="heat-cell heat-cell-empty" title="One of the islands logged nothing in this window">
-                  ·
-                </span>
+                <button
+                  key={b}
+                  className={`heat-cell${picked.has(key) ? ' heat-cell-selected' : ''}${real ? ' heat-cell-real' : ''}`}
+                  style={{ background: heatColor(shade), color: heatInk(shade) }}
+                  aria-pressed={picked.has(key)}
+                  aria-label={`Islands ${pairName(a, b)}: ${value(v)}`}
+                  title={p === undefined ? undefined : `${real ? 'Real difference' : 'Could be chance'} · swap test p = ${pValueFormat.format(p)}`}
+                  onClick={() => onToggle(key)}
+                >
+                  {value(v)}
+                </button>
               );
-            const shade = v / most;
-            const p = tests?.get(key);
-            const real = p !== undefined && p < REAL_DIFFERENCE;
-            return (
-              <button
-                key={b}
-                className={`heat-cell${picked.has(key) ? ' heat-cell-selected' : ''}${real ? ' heat-cell-real' : ''}`}
-                style={{ background: heatColor(shade), color: heatInk(shade) }}
-                aria-pressed={picked.has(key)}
-                aria-label={`Islands ${pairName(a, b)}: ${value(v)}`}
-                title={p === undefined ? undefined : `${real ? 'Real difference' : 'Could be chance'} · swap test p = ${pValueFormat.format(p)}`}
-                onClick={() => onToggle(key)}
-              >
-                {value(v)}
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </div>
+            })}
+          </div>
+        ))}
+      </div>
+    </ScrollRegion>
   );
 }
 
+function naturalWidth(stat: HTMLElement) {
+  const sparkline = stat.querySelector<HTMLElement>('.sparkline');
+  Object.assign(stat.style, { flex: 'none', width: 'max-content', display: 'flex' });
+  if (sparkline) sparkline.style.display = 'none';
+  const width = stat.getBoundingClientRect().width;
+  for (const property of ['flex', 'width', 'display']) stat.style.removeProperty(property);
+  sparkline?.style.removeProperty('display');
+  return width;
+}
+
+type SummaryFit = 'line' | 'trend-row' | 'two-by-two';
+
+function useSummaryFit(summary: RefObject<HTMLElement | null>, measured: boolean) {
+  const [fit, setFit] = useState<SummaryFit>('line');
+  useLayoutEffect(() => {
+    const element = summary.current;
+    if (!element || !measured) return;
+    const measure = () => {
+      // Each layout borders the stats differently, so they are measured in the one-line layout or the answer could flip back.
+      const shown = ['trend-row', 'two-by-two'].map((name) => `divergence-summary-${name}`).find((name) => element.classList.contains(name));
+      if (shown) element.classList.replace(shown, 'divergence-summary-line');
+      const widths = [...element.children].map((stat) => naturalWidth(stat as HTMLElement));
+      if (shown) element.classList.replace('divergence-summary-line', shown);
+      const room = element.clientWidth;
+      const all = widths.reduce((sum, width) => sum + width, 0);
+      const next = all <= room ? 'line' : all - widths.at(-1)! <= room ? 'trend-row' : 'two-by-two';
+      setFit(next);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [summary, measured]);
+  return fit;
+}
+
 function Divergence({ run, result }: { run: Run; result: RunResult }) {
+  const compact = useCompactLayout();
   const { separation } = result;
   const islands = result.run.islands;
   const pairs = useMemo(() => wholeRunPairs(separation), [separation]);
@@ -142,6 +187,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
   const most = byValue[0]!;
   const least = byValue.at(-1)!;
 
+  const [pairsOpen, setPairsOpen] = useState(false);
   const [view, setView] = useState<'whole' | 'window'>('whole');
   const [windowIndex, setWindowIndex] = useState(starts.length - 1);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set([most.key, least.key]));
@@ -183,6 +229,8 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
   const apartAfterMigration = rounds(meanMigrations) - closerAfterMigration;
   // With the extra stat, the strip packs its columns to their content and shortens the notes so each stays on one line.
   const meanStat = meanChanges.measured > 0;
+  const summary = useRef<HTMLElement>(null);
+  const summaryFit = useSummaryFit(summary, meanStat);
   if (migrationEnabled && (pairSeries.length || meanMigrations.length)) {
     for (const series of [mean, ...pairSeries]) {
       for (const { x, generations, mark } of notableMigrations(groups, series.ys).notable) {
@@ -247,10 +295,17 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
 
   return (
     <>
-      <section className={`card stat-strip${meanStat ? ' stat-strip-single-line' : ''}`}>
+      <section
+        ref={summary}
+        aria-label="Divergence summary"
+        className={`card stat-strip divergence-summary${meanStat ? ` stat-strip-single-line divergence-summary-${summaryFit}` : ''}`}
+      >
         <div>
           <span className="muted">Most different</span>
-          <strong>Islands {pairName(most.a, most.b)}</strong>
+          <strong>
+            <span className="divergence-pair-word">Islands </span>
+            {pairName(most.a, most.b)}
+          </strong>
           <span className="stat-note">
             {value(most.value)}
             {meanStat ? '' : ' over the whole run'} · <span>{verdict(most)}</span>
@@ -258,13 +313,16 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
         </div>
         <div>
           <span className="muted">Most alike</span>
-          <strong>Islands {pairName(least.a, least.b)}</strong>
+          <strong>
+            <span className="divergence-pair-word">Islands </span>
+            {pairName(least.a, least.b)}
+          </strong>
           <span className="stat-note">
             {value(least.value)}
             {meanStat ? '' : ' over the whole run'} · <span>{verdict(least)}</span>
           </span>
         </div>
-        <div title="Pairs whose gap a generation-swap test finds unlikely to be chance (p below 0.05)">
+        <div className="divergence-count" title="Pairs whose gap a generation-swap test finds unlikely to be chance (p below 0.05)">
           <span className="muted">Real differences</span>
           <strong>
             {real}
@@ -275,7 +333,10 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
           </span>
         </div>
         {meanStat && (
-          <div title="Counts rounds where mean divergence shifts by at least 25% of its full-run range. Rounds sharing the same before and after windows are grouped.">
+          <div
+            className="divergence-count"
+            title="Counts rounds where mean divergence shifts by at least 25% of its full-run range. Rounds sharing the same before and after windows are grouped."
+          >
             <span className="muted">Mean after migration</span>
             <strong>
               {rounds(meanMigrations)}
@@ -287,12 +348,13 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
           </div>
         )}
         {firstMean !== null && lastMean !== null && trend && (
-          <div>
+          <div className="divergence-trend">
             <span className="muted">Mean per window, first → last</span>
             <strong>
               {value(firstMean)} → {value(lastMean)}
             </strong>
             <span className="stat-note">{trend}</span>
+            <Sparkline values={means} color="var(--ink-2)" label="Mean divergence across measured windows" />
           </div>
         )}
       </section>
@@ -315,7 +377,27 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
               </p>
             </AnalysisInfo>
           </div>
-          <div className="pair-picker" role="group" aria-label="Pairs on the chart">
+          {compact && pairs.length > 6 && (
+            <button
+              className="pair-picker-toggle"
+              aria-expanded={pairsOpen}
+              aria-controls="divergence-pairs"
+              onClick={() => setPairsOpen(!pairsOpen)}
+            >
+              <span>Island pairs</span>
+              <span>
+                {picked.size} of {pairs.length}
+              </span>
+              <Icon name="chevD" size={14} />
+            </button>
+          )}
+          <div
+            id="divergence-pairs"
+            hidden={compact && pairs.length > 6 && !pairsOpen}
+            className="pair-picker"
+            role="group"
+            aria-label="Pairs on the chart"
+          >
             {pairs.map((p) => (
               <button
                 key={p.key}
@@ -350,6 +432,15 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
             guides={guides}
           />
           <div className="chart-legend">
+            {compact &&
+              pairs.length > 6 &&
+              !pairsOpen &&
+              pairSeries.map((series) => (
+                <span key={series.key}>
+                  <i className="legend-line" style={{ background: series.color }} />
+                  {series.label}
+                </span>
+              ))}
             <span>
               <i className="legend-line muted-line" />
               Mean of all pairs
@@ -369,7 +460,7 @@ function Divergence({ run, result }: { run: Run; result: RunResult }) {
             )}
           </div>
         </section>
-        <section className="card">
+        <section className="card divergence-matrix-card">
           <div className="card-header">
             <div className="analysis-label">
               <h3>Island by island</h3>

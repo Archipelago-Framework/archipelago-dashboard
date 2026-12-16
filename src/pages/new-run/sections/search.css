@@ -1,8 +1,14 @@
 /* Search tiles */
 .search-settings {
+  container: search-settings / inline-size;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 10px;
+}
+@media (max-width: 1279px) {
+  .search-settings {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(190px, (100% - 30px) / 4)), 1fr));
+  }
 }
 
 .search-setting-tile {
@@ -95,13 +101,13 @@
 
 .search-stagnation {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-areas:
     'label value'
     'plot picks';
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 28px;
-  margin-top: 10px;
 }
 
 .search-stagnation-text {
@@ -131,6 +137,36 @@
 
 .search-stagnation-input.search-stagnation-input-off {
   color: var(--muted);
+}
+
+@media (max-width: 1279px) {
+  @container search-settings (590px <= width < 790px) {
+    .search-stagnation {
+      grid-column: 2 / -1;
+    }
+  }
+  @container search-settings (width < 790px) {
+    .search-stagnation {
+      grid-template-areas:
+        'label value'
+        'plot plot'
+        'picks picks';
+      gap: 8px;
+    }
+    .search-stagnation-text {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    .search-stagnation > .search-setting-quick-picks {
+      margin-top: 0;
+    }
+  }
+}
+
+@container form-settings (max-width: 600px) {
+  .search-setting-quick-picks button {
+    min-height: 30px;
+  }
 }
 
 .stagnation-plot {
@@ -302,5 +338,27 @@
 @media (prefers-reduced-motion: no-preference) {
   .roll-dots span {
     animation: point-pop-in 0.45s var(--spring) backwards;
+  }
+}
+
+@media (max-width: 1279px) {
+  @container search-settings (width <= 480px) or (590px <= width < 790px) {
+    .stagnation-plot,
+    .stagnation-plot-track {
+      height: auto;
+      min-height: 45px;
+    }
+    .stagnation-plot-meaning {
+      position: static;
+      display: block;
+      padding-top: 32px;
+      white-space: normal;
+    }
+    .stagnation-plot-end {
+      top: -6px;
+    }
+    .stagnation-plot-end::before {
+      top: calc(100% + 1px);
+    }
   }
 }

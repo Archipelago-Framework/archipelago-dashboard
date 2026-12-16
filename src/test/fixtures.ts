@@ -448,7 +448,7 @@ export const makeAttractors = (): AttractorAnalysis => ({
     original_dimension: 2,
     feature_metric: 'l2',
     normalisation: 'raw-units',
-    coordinate_scaling: 'none',
+    variance_kept: null,
     seed: 0,
   },
   coverage: { included_islands: [0, 1], excluded_islands: [], tail_warnings: [], unlocated_episodes: 0, complete: true },

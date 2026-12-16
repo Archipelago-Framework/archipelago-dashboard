@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { islandColor } from '@/colors.ts';
+import { useTouchHold } from '@/gestures.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 
@@ -87,6 +88,7 @@ export default function WithinBetween({
     // As long as the dots' glide.
     closing.current = setTimeout(() => setOpen(null), 350);
   };
+  const touch = useTouchHold(leave);
   const measured = islands.flatMap((island) => {
     const own = [...values].filter(([key]) => islandsOf(key).includes(island)).map(([, v]) => v);
     const inside = diversity.get(island);
@@ -149,7 +151,12 @@ export default function WithinBetween({
             // The open stack's dots are drawn by the layer on top instead.
             const raised = open === index && stack.points.length > 1;
             return (
-              <g key={stack.points[0]!.island} onPointerEnter={() => enter(index)} onPointerLeave={leave}>
+              <g
+                key={stack.points[0]!.island}
+                onPointerEnter={() => enter(index)}
+                onPointerDown={(event) => touch.hold(event, () => enter(index))}
+                onPointerLeave={(event) => touch.leave(event, leave)}
+              >
                 {/* Holds the hover across the whole ring, so moving between the fanned dots keeps it open. */}
                 {stack.points.length > 1 && <circle className="within-hover" cx={stack.x} cy={stack.y} r={reach} />}
                 {!raised &&

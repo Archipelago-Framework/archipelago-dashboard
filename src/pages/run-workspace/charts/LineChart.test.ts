@@ -6,6 +6,7 @@ describe('chart ticks', () => {
   it('steps by round values inside the range', () => {
     expect(niceTicks(3, 97, 5)).toEqual([20, 40, 60, 80]);
     expect(niceTicks(0.12, 0.58, 5)).toEqual([0.2, 0.3, 0.4, 0.5]);
+    expect(niceTicks(-0.7, 0.7, 7)).toEqual([-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6]);
   });
 
   // Log axis ends and ticks are powers of ten, so whole decades are whole numbers.

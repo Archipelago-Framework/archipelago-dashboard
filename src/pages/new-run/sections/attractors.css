@@ -43,6 +43,7 @@
   width: 100%;
   height: auto;
   overflow: visible;
+  touch-action: pan-y;
 }
 
 .attractor-setup-figure figcaption {
@@ -136,7 +137,11 @@
   stroke-width: 2;
   outline: none;
   cursor: ew-resize;
-  touch-action: none;
+}
+
+.attractor-setup-ruler-grip {
+  fill: transparent;
+  cursor: ew-resize;
 }
 
 .attractor-setup-ruler-handle:focus-visible {
@@ -208,6 +213,29 @@
 
   .attractor-setup-figure strong {
     animation: attractor-setup-count 320ms var(--spring, var(--ease));
+  }
+}
+
+@media (pointer: coarse) {
+  .attractor-setup-ruler-grip {
+    r: 22px;
+  }
+
+  .attractor-setup-ruler-handle {
+    r: 8px;
+  }
+}
+
+.attractor-setup-figure {
+  container-type: inline-size;
+}
+
+@media (max-width: 1279px) {
+  @container (max-width: 360px) {
+    .attractor-setup-stall text,
+    .attractor-setup-ruler text {
+      font-size: 11px;
+    }
   }
 }
 

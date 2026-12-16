@@ -1,4 +1,5 @@
-.sankey-plot {
+.sankey-plot,
+.sankey-canvas {
   position: relative;
 }
 .sankey-plot svg {
@@ -129,6 +130,26 @@
   align-items: center;
   gap: 7px;
 }
+@media (max-width: 640px) {
+  .moment-key {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px 14px;
+    margin-top: 12px;
+  }
+  .moment-key > span {
+    display: flex;
+    align-items: flex-start;
+    line-height: 18px;
+  }
+  .moment-key > span > :first-child {
+    flex: none;
+  }
+  .moment-key .moment-key-line {
+    margin-top: 8px;
+  }
+}
 .moment-key-line {
   width: 18px;
   height: 2.5px;
@@ -183,5 +204,104 @@
   to {
     opacity: 0;
     transform: scale(2.4);
+  }
+}
+
+.moment-mark.moment-mark-picked .moment-disc {
+  fill: var(--surface-3);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.moment-mark.moment-mark-picked .moment-head {
+  transform: scale(1.2);
+}
+.sankey-node-picked {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.sankey-details {
+  position: relative;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+  animation: enter 0.25s var(--ease);
+}
+.sankey-details .lineage-tip-head {
+  padding-right: 36px;
+}
+.sankey-details .hover-tip-row {
+  gap: 12px;
+}
+.sankey-details-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--ink-2);
+}
+.sankey-details-close:active {
+  background: var(--hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sankey-details {
+    animation: none;
+  }
+}
+
+.sankey-band.shared {
+  opacity: 0.22;
+}
+
+.sankey-shared path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+}
+
+.sankey-shared text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sankey-band.shared {
+    animation: shared-dim 0.5s var(--ease) var(--delay) backwards;
+  }
+
+  .sankey-shared path {
+    animation: shared-draw 0.7s var(--ease) var(--delay) backwards;
+  }
+
+  .sankey-shared text {
+    animation: shared-label 0.4s var(--ease) calc(var(--delay) + 0.35s) backwards;
+  }
+}
+
+@keyframes shared-dim {
+  from {
+    opacity: 0.55;
+  }
+}
+
+@keyframes shared-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes shared-label {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
 }
