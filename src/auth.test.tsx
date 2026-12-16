@@ -73,7 +73,6 @@ describe('auth', () => {
   });
 
   // The check never answers here, so what shows is what a slow check looks like.
-
   it('keeps app pages blank while it checks who is logged in, but shows the login form at once', async () => {
     const pending = { 'GET /auth/me': () => new Promise<never>(() => {}) };
 
@@ -83,5 +82,22 @@ describe('auth', () => {
 
     await openApp('/login', pending);
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeTruthy();
+  });
+
+  it("says the backend can't be reached instead of asking a logged-in user to log in, and lets them straight back in", async () => {
+    let reachable = false;
+    const flaky = {
+      'GET /auth/me': () => {
+        if (!reachable) throw new TypeError('Failed to fetch');
+        return { body: SESSION };
+      },
+    };
+
+    await openApp('/runs', flaky);
+    expect(screen.getByRole('heading', { name: 'Lost contact with Archipelago' })).toBeTruthy();
+
+    reachable = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Runs' })).toBeTruthy();
   });
 });

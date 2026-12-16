@@ -8,6 +8,7 @@ import './ui.css';
 import { useSession, useSessionEnded } from './api/session.ts';
 import Sidebar from './components/Sidebar.tsx';
 import { Toaster } from './components/toast.tsx';
+import BackendUnavailablePage from './pages/auth/BackendUnavailablePage.tsx';
 import LoginPage from './pages/auth/LoginPage.tsx';
 import SignupPage from './pages/auth/SignupPage.tsx';
 import NewRunPage from './pages/new-run/NewRunPage.tsx';
@@ -42,6 +43,8 @@ export default function App() {
         <span className="page-spinner" aria-label="Loading" />
       </div>
     );
+
+  if (!onAuthPage && session.isError) return <BackendUnavailablePage onRetry={() => void session.refetch()} retrying={session.isFetching} />;
   if (!user)
     return (
       <>
