@@ -7,7 +7,7 @@ import Link from '@/components/Link.tsx';
 import { authHref, signupHref } from '@/route.ts';
 
 import AuthShell from './AuthShell.tsx';
-import { backendErrors, EMAIL, EMAIL_MAX } from './shared.ts';
+import { backendErrors, EMAIL, EMAIL_MAX, useSettledError } from './shared.ts';
 
 export default function LoginPage({ next }: { next: string | null }) {
   const id = useId();
@@ -21,9 +21,10 @@ export default function LoginPage({ next }: { next: string | null }) {
     password: !password ? 'Enter your password.' : null,
   };
 
-  const backend = isUnauthorized(login.error)
+  const error = useSettledError(login);
+  const backend = isUnauthorized(error)
     ? { fields: {}, form: "That email and password don't match an account." }
-    : backendErrors(login.error, { email: 'Enter a valid email address.' });
+    : backendErrors(error, { email: 'Enter a valid email address.' });
   // Editing clears what the backend said, which was about the values before.
   const edit = (setter: (value: string) => void) => (event: { target: { value: string } }) => {
     if (login.error) login.reset();

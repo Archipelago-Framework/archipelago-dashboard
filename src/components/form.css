@@ -87,7 +87,8 @@
 
 .form-alert {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
@@ -98,7 +99,6 @@
 }
 .form-alert svg {
   flex: none;
-  margin-top: 2px;
 }
 
 @media (max-width: 640px), (pointer: coarse) {

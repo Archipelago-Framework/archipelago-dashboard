@@ -8,7 +8,7 @@ import { passwordProblem } from '@/password.ts';
 import { authHref, loginHref } from '@/route.ts';
 
 import AuthShell from './AuthShell.tsx';
-import { backendErrors, EMAIL, EMAIL_MAX } from './shared.ts';
+import { backendErrors, EMAIL, EMAIL_MAX, useSettledError } from './shared.ts';
 
 const NAME_MAX = 120;
 const INSTITUTION_MAX = 200;
@@ -38,9 +38,10 @@ export default function SignupPage({ next }: { next: string | null }) {
     password: passwordProblem(values.password),
     confirm: values.confirm !== values.password ? "The passwords don't match." : null,
   };
-  const backend = isConflict(register.error)
+  const error = useSettledError(register);
+  const backend = isConflict(error)
     ? { fields: { email: "There's already an account with this email." } as Record<string, string>, form: null }
-    : backendErrors(register.error, {
+    : backendErrors(error, {
         full_name: 'Enter your name.',
         email: 'Enter a valid email address.',
         institution: `Use at most ${INSTITUTION_MAX} characters.`,
@@ -97,7 +98,7 @@ export default function SignupPage({ next }: { next: string | null }) {
             maxLength={EMAIL_MAX}
           />
         </Field>
-        <Field id={`${id}-institution`} label="Institution" optional>
+        <Field id={`${id}-institution`} label="Institution" optional error={shown('institution')}>
           <input
             {...field('institution')}
             className="input form-input"

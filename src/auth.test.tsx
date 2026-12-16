@@ -56,6 +56,24 @@ describe('auth', () => {
     expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
   });
 
+  it('keeps the last error on screen while the next attempt is under way', async () => {
+    const answers: ((reply: { status: number; body: unknown }) => void)[] = [];
+    await openApp('/login', { ...signedOut, 'POST /auth/login': () => new Promise((resolve) => answers.push(resolve)) });
+    const message = "That email and password don't match an account.";
+
+    type('Email', 'ada@example.com');
+    type('Password', 'not my password');
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]!({ status: 401, body: { detail: 'Invalid email or password' } });
+    expect(await screen.findByText(message)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    expect(screen.getByRole('button', { name: 'Logging in' })).toBeTruthy();
+    expect(screen.getByText(message)).toBeTruthy();
+  });
+
   it('shows a taken email under the email field, in plain words', async () => {
     await openApp('/signup', { ...signedOut, 'POST /auth/register': () => ({ status: 409, body: { detail: 'Email already registered' } }) });
 
@@ -67,6 +85,21 @@ describe('auth', () => {
 
     expect(await screen.findByText("There's already an account with this email.")).toBeTruthy();
     expect(screen.queryByText('Email already registered')).toBeNull();
+  });
+
+  // The form stops at 200 characters, so this only happens if the server's limit ever changes; it must still show where.
+  it("shows the server's rejection of the institution under that field", async () => {
+    const institutionTooLong = { detail: [{ loc: ['body', 'institution'], msg: 'String should have at most 200 characters' }] };
+    await openApp('/signup', { ...signedOut, 'POST /auth/register': () => ({ status: 422, body: institutionTooLong }) });
+
+    type('Full name', 'Ada Lovelace');
+    type('Email', 'ada@example.com');
+    type(/^Institution/, 'Analytical Engine Society');
+    type('Password', 'Tidal-lantern7');
+    type('Confirm password', 'Tidal-lantern7');
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByText('Use at most 200 characters.')).toBeTruthy();
   });
 
   it('refuses a weak or mistyped password at sign-up before asking the backend', async () => {
