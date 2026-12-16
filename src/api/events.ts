@@ -90,7 +90,7 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
       let history = EMPTY_HISTORY;
       let catchingUp = shownNodes > 0;
       const opened = Date.now();
-      const current = new EventSource(backendUrl(`/runs/${encodeURIComponent(id)}/events`));
+      const current = new EventSource(backendUrl(`/runs/${encodeURIComponent(id)}/events`), { withCredentials: true });
       source = current;
 
       current.onopen = () => {
@@ -125,6 +125,11 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
         if (queryClient.getQueryData<Run>(['run', id])?.status !== status) refreshRun();
         // The backend ends a cancelled run's stream, which EventSource would otherwise take for a drop and retry.
         if (status === 'cancelled') finish();
+      });
+      // The session ended while the stream was open. Refreshing the run finds that out, and the app goes back to login.
+      current.addEventListener('auth_required', () => {
+        refreshRun();
+        finish();
       });
       current.addEventListener('final', (event) => {
         queryClient.setQueryData(['run-result', id], JSON.parse((event as MessageEvent<string>).data) as RunResult);

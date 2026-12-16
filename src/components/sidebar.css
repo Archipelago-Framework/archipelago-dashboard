@@ -168,18 +168,6 @@
   margin-top: auto;
   padding-top: 12px;
 }
-.backend-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.backend-line .monospace {
-  margin-left: auto;
-  font-size: 11px;
-}
 
 .sidebar-head {
   display: flex;
@@ -515,18 +503,9 @@
   }
   .sidebar-footer {
     display: grid;
-    gap: 8px;
     margin-top: 0;
     padding-block: 14px 10px;
     border-top: 1px solid var(--border);
-  }
-  .sidebar-new-run {
-    height: 46px;
-    border-radius: 10px;
-    font-size: 15px;
-  }
-  .backend-line {
-    padding-inline: 0;
   }
 }
 

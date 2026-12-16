@@ -4,6 +4,7 @@ import { useRuns } from '@/api/queries.ts';
 import { FAILED_IN } from '@/api/runs.ts';
 import Icon from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
+import { useOwnNewRunButton } from '@/components/NewRunFab.tsx';
 import Segmented from '@/components/Segmented.tsx';
 import Unavailable from '@/components/Unavailable.tsx';
 import { useNow } from '@/clock.ts';
@@ -124,6 +125,8 @@ export default function RunsPage() {
   const [q, setQ] = useState('');
   const runs = useRuns(status === 'all' ? undefined : status);
   const search = useRef<HTMLInputElement>(null);
+  const header = useRef<HTMLDivElement>(null);
+  useOwnNewRunButton(header);
   // Ctrl+K (Cmd+K on macOS) jumps to the search bar.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -154,7 +157,7 @@ export default function RunsPage() {
 
   return (
     <div className="page runs-page">
-      <div className="page-header runs-page-header">
+      <div ref={header} className="page-header runs-page-header">
         <h1>Runs</h1>
         {compact && (
           <Link className="button button-primary runs-create" href={newRunHref}>

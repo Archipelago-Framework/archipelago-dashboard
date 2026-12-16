@@ -251,6 +251,19 @@
   color: var(--muted);
 }
 
+.app-loading {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  --spinner-delay: 0.4s;
+  animation: app-loading-in 0.2s ease var(--spinner-delay) both;
+}
+@keyframes app-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .page-spinner {
   width: 30px;
   height: 30px;

@@ -12,14 +12,16 @@ export function toastFailure(title: string, error: unknown) {
   sonner.error(title, { description: error instanceof Error ? error.message : undefined, duration: TOAST_MS });
 }
 
-// On small screens toasts drop in at the top, clear of the thumb and the page's bottom controls, and are swiped away
-// instead of closed with a button.
-export function Toaster() {
+export function toastNotice(title: string, description: string) {
+  sonner.info(title, { description, duration: TOAST_MS });
+}
+
+export function Toaster({ signedOut }: { signedOut: boolean }) {
   const compact = useCompactLayout();
   return (
     <SonnerToaster
       theme="dark"
-      position={compact ? 'top-center' : 'bottom-right'}
+      position={compact ? (signedOut ? 'bottom-center' : 'top-center') : 'bottom-right'}
       closeButton={!compact}
       visibleToasts={compact ? 3 : 4}
       gap={compact ? 8 : 10}

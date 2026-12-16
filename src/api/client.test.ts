@@ -3,10 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { bodyOf, mockBackend } from '@/test/backend.ts';
 import { makeRun } from '@/test/fixtures.ts';
 
-import { isNotFound } from './client.ts';
-import { getHealth } from './health.ts';
+import { isNotFound, onSessionEnded, setCsrfToken } from './client.ts';
 import { getPresets } from './presets.ts';
-import { createRun, getRun, getRunResult, getRuns } from './runs.ts';
+import { cancelRun, createRun, getRun, getRunResult, getRuns } from './runs.ts';
 
 describe('api', () => {
   it("shows FastAPI's message for an HTTPException", async () => {
@@ -70,12 +69,6 @@ describe('api', () => {
     await expect(getPresets()).rejects.toThrow("can't read");
   });
 
-  it("reads a degraded backend's 503 health answer instead of failing", async () => {
-    mockBackend({ 'GET /health': () => ({ status: 503, body: { status: 'unavailable', version: '0.2.0', ready: false } }) });
-
-    await expect(getHealth()).resolves.toMatchObject({ status: 'unavailable', ready: false });
-  });
-
   it('sends only the filters that are set, and the cursor as given', async () => {
     const fetchMock = mockBackend({ 'GET /runs': () => ({ body: { runs: [], next_cursor: null } }) });
 
@@ -118,5 +111,52 @@ describe('api', () => {
     await getRunResult('a/b?c');
 
     expect(new URL(fetchMock.mock.calls[0]![0]).pathname).toBe('/runs/a%2Fb%3Fc/result');
+  });
+});
+
+describe('session handling', () => {
+  it('refreshes an expired session once, shared by requests that fail together, and repeats them', async () => {
+    let expired = true;
+    const fetchMock = mockBackend({
+      'GET /runs': () => (expired ? { status: 401, body: { detail: 'Authentication required' } } : { body: { runs: [], next_cursor: null } }),
+      'POST /auth/refresh': () => {
+        expired = false;
+        return { body: { csrf_token: 'renewed' } };
+      },
+    });
+
+    await expect(Promise.all([getRuns({}), getRuns({ status: 'done' })])).resolves.toHaveLength(2);
+
+    expect(fetchMock.mock.calls.filter(([input]) => new URL(input).pathname === '/auth/refresh')).toHaveLength(1);
+    expect(fetchMock.mock.calls.every(([, init]) => init?.credentials === 'include')).toBe(true);
+  });
+
+  it('ends the session when the refresh is refused too', async () => {
+    mockBackend({
+      'GET /runs': () => ({ status: 401, body: { detail: 'Authentication required' } }),
+      'POST /auth/refresh': () => ({ status: 401, body: { detail: 'Invalid or expired refresh token' } }),
+    });
+    const ended = vi.fn();
+    const stop = onSessionEnded(ended);
+
+    await expect(getRuns({})).rejects.toThrow('Authentication required');
+
+    stop();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it('sends the CSRF token with changes but not with reads', async () => {
+    const fetchMock = mockBackend({
+      'GET /runs/run-1': () => ({ body: makeRun('run-1') }),
+      'POST /runs/run-1/cancel': () => ({ body: makeRun('run-1') }),
+    });
+    setCsrfToken('token-1');
+
+    await getRun('run-1');
+    await cancelRun('run-1');
+
+    const header = (call: unknown[]) => ((call[1] as RequestInit).headers as Record<string, string>)['x-csrf-token'];
+    expect(fetchMock.mock.calls.map(header)).toEqual([undefined, 'token-1']);
+    setCsrfToken(null);
   });
 });

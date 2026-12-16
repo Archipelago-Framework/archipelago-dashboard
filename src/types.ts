@@ -65,8 +65,6 @@ export type Preset = { preset: string; algorithm: string; benchmark: string; des
 
 export type Presets = { overrides: Partial<Record<keyof RunSettings, OverrideSpec>>; presets: Preset[] };
 
-export type Health = { status: 'ok' | 'unavailable'; version: string; ready: boolean };
-
 // archipelago's Result and streamed Update.
 // Tables that grow with the run are columns: row i is position i in every list.
 
