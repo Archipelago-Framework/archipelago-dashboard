@@ -85,9 +85,6 @@
 .cluster-link:hover {
   text-decoration-color: var(--ink);
 }
-.table .arrival-better {
-  color: var(--good);
-}
 .table .arrival-worse,
 .table .arrival-same {
   color: var(--muted);
@@ -151,9 +148,6 @@
 .arrival-card-result {
   color: var(--muted);
   font-size: 12px;
-}
-.arrival-card-result.arrival-better {
-  color: #73ca83;
 }
 .arrival-card-details {
   font-size: 12.5px;
