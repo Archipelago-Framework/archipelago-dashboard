@@ -23,12 +23,23 @@ describe('auth', () => {
     const next = `?${new URLSearchParams({ next: '/runs?status=done' })}`;
 
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`/login${next}`));
+    expect(screen.queryByText('Your session has expired')).toBeNull();
     expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe(`/signup${next}`);
     type('Email', 'ada@example.com');
     type('Password', 'tidal lantern over basalt');
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/runs?status=done'));
+  });
+
+  it('says why when the session ends while logged in, and keeps the page to come back to', async () => {
+    await openApp('/runs', {
+      'GET /runs': () => ({ status: 401, body: { detail: 'Authentication required' } }),
+      'POST /auth/refresh': () => ({ status: 401, body: { detail: 'Invalid or expired refresh token' } }),
+    });
+
+    expect(await screen.findByText('Your session has expired')).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe(`/login?${new URLSearchParams({ next: '/runs' })}`);
   });
 
   it('logs in with a digest of the password, never the password itself', async () => {

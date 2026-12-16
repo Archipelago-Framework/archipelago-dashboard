@@ -17,9 +17,18 @@ function switchUser(queryClient: QueryClient, session: AuthSession | null) {
 }
 
 // A session that ends while the app is open (expired, or signed out elsewhere) drops back to login.
-export function useSessionEnded() {
+// `onSignedOut` runs only if someone was logged in; a visitor arriving logged out needs no explaining.
+export function useSessionEnded(onSignedOut: () => void) {
   const queryClient = useQueryClient();
-  useEffect(() => onSessionEnded(() => switchUser(queryClient, null)), [queryClient]);
+  useEffect(
+    () =>
+      onSessionEnded(() => {
+        const wasLoggedIn = Boolean(queryClient.getQueryData<AuthSession | null>(SESSION_KEY));
+        switchUser(queryClient, null);
+        if (wasLoggedIn) onSignedOut();
+      }),
+    [queryClient, onSignedOut]
+  );
 }
 
 export function useLogin() {
