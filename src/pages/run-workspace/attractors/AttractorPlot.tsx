@@ -5,13 +5,14 @@ import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import { TOUR_TIMING } from '@/pages/run-workspace/viewer/tour.tsx';
 import { useCompactLayout } from '@/responsive.ts';
-import type { AttractorAnalysis, Run } from '@/types.ts';
+import type { Attractors, Run } from '@/types.ts';
 
 import AttractorCanvas, { FitnessLegend } from './AttractorCanvas.tsx';
 import Toolbar, { PlotLayers, ZoomControl } from './Toolbar.tsx';
 import { FinalStallAnnotation, useStallTourCamera, type StallTour } from './FinalStallTour.tsx';
 import { saveAttractorImage } from './image.ts';
 import { fitPlot, locationLabel, locationTotals, usePlotModel, type Placed, type PlotScope, type Settings } from './plot.ts';
+import { attractorSummaries } from './summaries.ts';
 import { MIN_ZOOM, useAttractorCamera, type AttractorCamera } from './useAttractorCamera.ts';
 
 import '@/pages/run-workspace/viewer/legend.css';
@@ -129,6 +130,7 @@ function Axes({
 export default function AttractorPlot({
   run,
   analysis,
+  maximising,
   scope,
   islands,
   onIslandChange,
@@ -146,7 +148,8 @@ export default function AttractorPlot({
   onFullScreen,
 }: {
   run: Run;
-  analysis: AttractorAnalysis;
+  analysis: Attractors;
+  maximising: boolean;
   scope: PlotScope;
   islands: ReadonlySet<number>;
   onIslandChange: (island: number | null) => void;
@@ -263,7 +266,7 @@ export default function AttractorPlot({
 
   const change = (patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch }));
   const save = () => {
-    if (viewport.current) void saveAttractorImage(viewport.current, frame, run, scale, analysis.maximising);
+    if (viewport.current) void saveAttractorImage(viewport.current, frame, run, scale, maximising);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest('input, .network-panel')) return;
@@ -340,11 +343,11 @@ export default function AttractorPlot({
         {stacked && <ZoomControl zoom={camera.scale} hasLocations={hasLocations} onZoom={zoomBy} corner />}
       </div>
       <div ref={legend} className={`attractor-legend-slot${analysis.nodes.length ? ' network-glass' : ''}`}>
-        {analysis.nodes.length > 0 && <FitnessLegend {...scale} maximising={analysis.maximising} />}
+        {analysis.nodes.length > 0 && <FitnessLegend {...scale} maximising={maximising} />}
       </div>
       <div ref={layers} className="attractor-layers-slot">
         <PlotLayers
-          summaries={analysis.island_summaries}
+          summaries={attractorSummaries(analysis).islands}
           islands={islands}
           showTransitions={settings.showTransitions}
           showFinalStalls={settings.showFinalStalls}

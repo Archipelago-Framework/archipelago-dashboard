@@ -5,8 +5,6 @@ import { makeAttractors } from '@/test/fixtures.ts';
 
 import { arrowCurve, DEFAULT_NODE_SIZE, fitnessScale, fitPlot, nodeRadius, scopeOf, usePlotModel } from './plot.ts';
 
-const { nodes } = makeAttractors();
-
 describe('Attractor plot geometry', () => {
   it('gives the plot an equal aspect ratio in a wide viewport', () => {
     const layout = fitPlot({ toFrame: { centreX: 1, centreY: 2, scale: 50 }, bounds: { x: 10, y: -5, width: 400, height: 300 } }, 800, 340);
@@ -33,8 +31,8 @@ describe('Attractor plot geometry', () => {
   });
 
   it('adds the same node area for each additional episode', () => {
-    expect(nodeRadius(nodes)(1) * DEFAULT_NODE_SIZE).toBe(5.625);
-    const area = (count: number) => Math.PI * nodeRadius(nodes)(count) ** 2;
+    expect(nodeRadius(makeAttractors())(1) * DEFAULT_NODE_SIZE).toBe(5.625);
+    const area = (count: number) => Math.PI * nodeRadius(makeAttractors())(count) ** 2;
     expect(area(2)).toBeGreaterThan(area(1));
     expect(area(3) - area(2)).toBeCloseTo(area(2) - area(1));
   });

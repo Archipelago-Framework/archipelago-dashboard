@@ -8,8 +8,7 @@ const readyResult = () => resultWithAttractors(makeAttractors());
 
 function threeIslandResult() {
   const original = makeAttractors();
-  const island = { ...original.island_summaries[1]!, island_id: 2 };
-  const episode = { ...original.episodes[2]!, id: 'attractor-episode-2-0', island_id: 2, node_id: 'attractor-node-2', incumbent_fitness: 8 };
+  const episode = { ...original.episodes[2]!, id: 'attractor-episode-2-0', island: 2, node_id: 'attractor-node-2', incumbent_fitness: 8 };
   const location = {
     ...original.nodes[1]!,
     id: episode.node_id,
@@ -24,11 +23,8 @@ function threeIslandResult() {
     ...original,
     layout: { ...original.layout, method: 'mds', x_axis: 'MDS 1', y_axis: 'MDS 2' },
     coverage: { ...original.coverage, included_islands: [0, 1, 2] },
-    summary: { ...original.summary, island_count: 3, episode_count: 4, location_count: 3, censored_count: 3 },
-    island_summaries: [...original.island_summaries, island],
     nodes: [...original.nodes, location],
     episodes: [...original.episodes, episode],
-    node_usage: [...original.node_usage, { ...original.node_usage[1]!, island_id: 2, node_id: location.id }],
   });
 }
 const node = (id: string) => document.querySelector<HTMLElement>(`[data-location="${id}"]`);
@@ -41,8 +37,8 @@ const islandStalls = () => within(screen.getByRole('list', { name: 'Island stall
 describe('AttractorsTab', () => {
   it.each([
     ['running', 'The run is in progress'],
-    ['failed', 'The run failed'],
-    ['cancelled', 'The run was cancelled'],
+    ['failed', 'No result for this run'],
+    ['cancelled', 'No result for this run'],
   ] as const)('shows the %s state without fetching a completed result', async (status, message) => {
     const fetchMock = await renderWorkspace('attractors', { run: makeRun('run-1', { status }) });
 
@@ -340,17 +336,33 @@ describe('AttractorsTab', () => {
     expect(inspector.getByRole('heading', { name: 'Stall episodes' })).toBeTruthy();
   });
 
+  it('shows a location’s solution and dimensions, and how each stall followed the island’s previous one', async () => {
+    const attractors = makeAttractors();
+    // Island 0's second stall comes three improvements after its first, so two improvements in between were beaten too soon to stall.
+    attractors.episodes[1] = { ...attractors.episodes[1]!, improvement_ordinal: 3 };
+    await renderWorkspace('attractors', { result: resultWithAttractors(attractors) });
+    const inspector = within(screen.getByRole('complementary', { name: 'Attractor inspector' }));
+    const stat = (label: string) => inspector.getByText(label, { selector: '.attractor-fact-list dt' }).nextElementSibling?.textContent;
+    const notes = () => [...document.querySelectorAll('.attractor-step-note')].map((note) => note.textContent);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Location #0/ }));
+    expect(stat('Solution')).toBe('[1, 2]');
+    expect(stat('Dimensions')).toBe('2');
+    expect(notes()).toEqual(['The island’s first stall', 'The island’s first stall']);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Location #1/ }));
+    expect(stat('Solution')).toBe('[0, 2]');
+    expect(notes()).toEqual(['2 improvements since the island’s previous stall, each beaten before it could stall']);
+  });
+
   it('shows the episodic summary even when all locations are unavailable', async () => {
     const attractors = makeAttractors();
     await renderWorkspace('attractors', {
       result: resultWithAttractors({
         ...attractors,
         nodes: [],
-        node_usage: [],
         edges: [],
-        episodes: attractors.episodes.map((episode) => ({ ...episode, node_id: null, location_status: 'unavailable' })),
-        summary: { ...attractors.summary, location_count: 0 },
-        island_summaries: attractors.island_summaries.map((summary) => ({ ...summary, location_count: 0 })),
+        episodes: attractors.episodes.map((episode) => ({ ...episode, node_id: null })),
       }),
     });
 

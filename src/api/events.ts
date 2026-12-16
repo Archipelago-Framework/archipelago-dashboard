@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Graph, MigrationRoute, Run, RunResult, RunUpdate } from '@/types.ts';
+import type { Graph, History, Island, MigrationRoute, Run, RunInfo, RunResult, RunUpdate } from '@/types.ts';
 
 import { backendUrl } from './client.ts';
 import { applyDelta, emptyLiveGraph, liveGraphColumns } from './graph.ts';
@@ -9,10 +9,14 @@ import { applyDelta, emptyLiveGraph, liveGraphColumns } from './graph.ts';
 // reconnecting: the browser is retrying on its own. lost: it gave up, so we retry at `retryAt`.
 type Connection = 'connecting' | 'open' | 'reconnecting' | 'lost' | 'closed';
 
+// The run as the runner reports it so far: its info, each island's best and end, and every generation summary.
+type LiveProgress = { run: RunInfo | null; islands: Island[]; history: History };
+
 type Snapshot = {
   graph: Graph | null;
   maximising: boolean | null;
   routes: MigrationRoute[];
+  progress: LiveProgress | null;
   connection: Connection;
   updatedAt: number | null;
   retryAt: number | null;
@@ -20,12 +24,34 @@ type Snapshot = {
 
 export type LiveGraphState = Snapshot & { retry: () => void };
 
-const CLOSED: Snapshot = { graph: null, maximising: null, routes: [], connection: 'closed', updatedAt: null, retryAt: null };
+const CLOSED: Snapshot = { graph: null, maximising: null, routes: [], progress: null, connection: 'closed', updatedAt: null, retryAt: null };
 const CONNECTING: Snapshot = { ...CLOSED, connection: 'connecting' };
 
 // Runs whose stream is open. The stream reports every status change, so useRun stops polling these.
 const streaming = new Set<string>();
 export const isStreaming = (id: string) => streaming.has(id);
+
+const EMPTY_HISTORY: History = {
+  island: [],
+  generation: [],
+  evaluations: [],
+  best: [],
+  best_so_far: [],
+  mean: [],
+  std: [],
+  diversity: [],
+  diversity_sample_size: [],
+  diversity_metric: null,
+};
+
+// Each update sends only the generations new since the last, so they are added to the ones before.
+function addHistory(history: History, more: History): History {
+  if (!more.island.length) return history;
+  const joined = { ...history, diversity_metric: history.diversity_metric ?? more.diversity_metric };
+  for (const key of ['island', 'generation', 'evaluations', 'best', 'best_so_far', 'mean', 'std', 'diversity', 'diversity_sample_size'] as const)
+    (joined[key] as unknown[]) = [...history[key], ...more[key]];
+  return joined;
+}
 
 // Seconds before each retry once the browser has given up on the connection; the last one repeats.
 const RETRY_SECONDS = [2, 4, 8, 16, 30];
@@ -61,6 +87,7 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
       clearTimeout(timer);
       source?.close();
       let live = emptyLiveGraph();
+      let history = EMPTY_HISTORY;
       let catchingUp = shownNodes > 0;
       const opened = Date.now();
       const current = new EventSource(backendUrl(`/runs/${encodeURIComponent(id)}/events`));
@@ -73,14 +100,24 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
       };
       current.addEventListener('update', (event) => {
         const message = JSON.parse((event as MessageEvent<string>).data) as RunUpdate;
-        live = applyDelta(live, message.graph);
+        live = applyDelta(live, message.search.graph);
+        history = addHistory(history, message.history);
+        const progress = { run: message.run, islands: message.islands, history };
         const graph = liveGraphColumns(live);
         // While a rebuild is behind the graph on screen, keep showing that one; a graph that shrank (DenStream drops
         // clusters) would never catch up, so after two seconds the rebuild shows regardless.
         if (catchingUp && graph.nodes.id.length < shownNodes && Date.now() - opened < 2000) return;
         catchingUp = false;
         shownNodes = graph.nodes.id.length;
-        update({ graph, maximising: message.maximising, routes: message.migration_routes, connection: 'open', updatedAt: Date.now(), retryAt: null });
+        update({
+          graph,
+          maximising: message.maximising,
+          routes: message.migration.routes,
+          progress,
+          connection: 'open',
+          updatedAt: Date.now(),
+          retryAt: null,
+        });
       });
       current.addEventListener('status', (event) => {
         const { status } = JSON.parse((event as MessageEvent<string>).data) as { status: string };
@@ -134,6 +171,6 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
   const retry = useCallback(() => retryNow.current(), []);
   if (!enabled) return { ...CLOSED, retry };
   if (state.id !== id) return { ...CONNECTING, retry };
-  const { graph, maximising, routes, connection, updatedAt, retryAt } = state;
-  return { graph, maximising, routes, connection, updatedAt, retryAt, retry };
+  const { graph, maximising, routes, progress, connection, updatedAt, retryAt } = state;
+  return { graph, maximising, routes, progress, connection, updatedAt, retryAt, retry };
 }

@@ -86,13 +86,10 @@ describe('MigrationTab', () => {
   });
 
   it('pages the links ten at a time, busiest first', async () => {
-    const graph = makeResult().graph;
+    const search = makeResult().search;
     const many = Array.from({ length: 12 }, (_, i) => i);
-    await renderWorkspace('migration', {
-      result: makeResult({
-        graph: { ...graph, migrations: { id: many, source: many.map(() => 10), target: many.map(() => 12), count: many.map((i) => i + 1) } },
-      }),
-    });
+    const migrations = { id: many, source: many.map(() => 10), target: many.map(() => 12), count: many.map((i) => i + 1) };
+    await renderWorkspace('migration', { result: makeResult({ search: { ...search, graph: { ...search.graph, migrations } } }) });
 
     expect(arrivalRows()).toHaveLength(10);
     expect(arrivalRows()[0]![3]).toBe('12');

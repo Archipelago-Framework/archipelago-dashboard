@@ -75,6 +75,7 @@ export function buildScene(graph: Graph, islands: number[], maximising: boolean,
   const slots = new Map(islands.map((island, i) => [island, i]));
   const slot = Uint8Array.from(nodes.island, (island) => slots.get(island) ?? 0);
   const clusters = islands.map(() => 0);
+  const islandBest = new Set(graph.island_best);
   for (const k of slot) clusters[k] = clusters[k]! + 1;
 
   const shared = Float32Array.from(nodes.islands_sharing, (n) => (islands.length > 1 ? Math.max(0, (n - 1) / (islands.length - 1)) : 0));
@@ -140,9 +141,9 @@ export function buildScene(graph: Graph, islands: number[], maximising: boolean,
       count: Float32Array.from(migrationList, (m) => m[2]),
       route: migrationList.map(([a, b]) => routeKey(nodes.island[a]!, nodes.island[b]!)),
     },
-    routes: [...routes].sort((a, b) => a.source - b.source || a.destination - b.destination),
-    islandBest: islands.map((island) => nodes.id.findIndex((_, i) => nodes.island[i] === island && nodes.island_best[i])),
-    runBest: nodes.overall_best.indexOf(true),
+    routes: [...routes].sort((a, b) => a.source - b.source || a.target - b.target),
+    islandBest: islands.map((island) => nodes.id.findIndex((id, i) => nodes.island[i] === island && islandBest.has(id))),
+    runBest: graph.overall_best === null ? -1 : (index.get(graph.overall_best) ?? -1),
     maxTraversals: maxOf(graph.edges.weight, 1),
   };
 }

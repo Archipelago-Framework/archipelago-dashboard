@@ -6,10 +6,11 @@ import { navigate, runsHref, useRoute } from '@/route.ts';
 import type { Run } from '@/types.ts';
 
 import Dialog from './Dialog.tsx';
+import { toastFailure } from './toast.tsx';
 
 export function deleteBlockedBy(status: Run['status']): string | undefined {
   if (isFinished(status)) return undefined;
-  return status === 'cancelling' ? 'Run is still cancelling' : 'Cancel the run first to delete it';
+  return status === 'cancelling' ? 'The run is still cancelling.' : 'Cancel the run before deleting it.';
 }
 
 export function RenameRunDialog({ run, onClose }: { run: Run; onClose: () => void }) {
@@ -23,7 +24,7 @@ export function RenameRunDialog({ run, onClose }: { run: Run; onClose: () => voi
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSave) rename.mutate(trimmed, { onSuccess: onClose });
+          if (canSave) rename.mutate(trimmed, { onSuccess: onClose, onError: (error) => toastFailure("Couldn't rename the run", error) });
         }}
       >
         <input
@@ -36,7 +37,6 @@ export function RenameRunDialog({ run, onClose }: { run: Run; onClose: () => voi
           onFocus={(event) => event.target.select()}
           onChange={(event) => setName(event.target.value)}
         />
-        {rename.isError && <p className="dialog-error">{rename.error.message}</p>}
         <div className="dialog-actions">
           <button type="button" className="button" disabled={rename.isPending} onClick={onClose}>
             Cancel
@@ -63,6 +63,7 @@ export function DeleteRunDialog({ run, onClose }: { run: Run; onClose: () => voi
         onClose();
         if (viewing) navigate(runsHref);
       },
+      onError: (error) => toastFailure("Couldn't delete the run", error),
     });
 
   return (
@@ -70,7 +71,6 @@ export function DeleteRunDialog({ run, onClose }: { run: Run; onClose: () => voi
       <p className="dialog-text">
         <strong>{run.run_name}</strong> and all its data will be permanently deleted. This can&apos;t be undone.
       </p>
-      {remove.isError && <p className="dialog-error">{remove.error.message}</p>}
       <div className="dialog-actions">
         <button autoFocus className="button" disabled={remove.isPending} onClick={onClose}>
           Cancel
@@ -91,12 +91,15 @@ export function CancelRunDialog({ run, onClose }: { run: Run; onClose: () => voi
       <p className="dialog-text">
         <strong>{run.run_name}</strong> will stop and can&apos;t be resumed. You can re-run it with the same settings later.
       </p>
-      {cancel.isError && <p className="dialog-error">{cancel.error.message}</p>}
       <div className="dialog-actions">
         <button autoFocus className="button" disabled={cancel.isPending} onClick={onClose}>
           Keep running
         </button>
-        <button className="button button-destructive" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: onClose })}>
+        <button
+          className="button button-destructive"
+          disabled={cancel.isPending}
+          onClick={() => cancel.mutate(undefined, { onSuccess: onClose, onError: (error) => toastFailure("Couldn't cancel the run", error) })}
+        >
           {cancel.isPending && <span className="button-spinner" />}
           {cancel.isPending ? 'Cancelling' : 'Cancel run'}
         </button>

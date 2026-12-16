@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { seeded } from '@/drawing.ts';
 import { reducedMotion } from '@/style.ts';
@@ -7,16 +7,37 @@ import './mode.css';
 
 type ModeProps = { stream: boolean; setStream: (stream: boolean) => void };
 
-// One loop of the preview: the run takes 3.8 s, final-only clustering 0.9 s more, then it rests on the result for 2.5 s.
-const CYCLE_MS = 7200;
-// Where the run ends and where final-only clustering ends, as shares of the loop.
+// One loop of the preview: the run takes 3.8 s, final-only clustering 0.9 s more, the analyses 0.9 s, then it rests on the result for 2.5 s.
+const CYCLE_MS = 8100;
+// Where the run ends and where final-only clustering ends, as shares of the loop, and how long the analyses take.
 const RUN_END = 3800 / CYCLE_MS;
 const CLUSTER_END = 4700 / CYCLE_MS;
+const ANALYSIS = 900 / CYCLE_MS;
 
 // A small search network that the previews reveal; `at` is when each node is found, as a share of the run.
 const PREVIEW_NODES = (() => {
   const random = seeded('updates-preview');
-  return Array.from({ length: 15 }, (_, i) => ({ x: 14 + random() * 142, y: 10 + random() * 50, r: 2 + random() * 2.6, at: 0.04 + (i / 14) * 0.9 }));
+  const nodes = Array.from({ length: 15 }, (_, i) => ({
+    x: 14 + random() * 142,
+    y: 10 + random() * 50,
+    r: 2 + random() * 2.6,
+    at: 0.04 + (i / 14) * 0.9,
+  }));
+  // Push overlapping nodes apart until each has a small gap around it.
+  for (let pass = 0; pass < 10; pass++) {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const [a, b] = [nodes[i]!, nodes[j]!];
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        const overlap = a.r + b.r + 3 - distance;
+        if (overlap <= 0) continue;
+        const step = overlap / 2 / distance;
+        const [dx, dy] = [(a.x - b.x) * step, (a.y - b.y) * step];
+        [a.x, a.y, b.x, b.y] = [a.x + dx, a.y + dy, b.x - dx, b.y - dy];
+      }
+    }
+  }
+  return nodes;
 })();
 
 // Each node links to the nearest node found before it, so the network grows as a tree.
@@ -31,19 +52,37 @@ const PREVIEW_EDGES = (() => {
   return edges;
 })();
 
+// The live network is the same one slightly less clustered: nodes that sit close together are pushed a little apart.
+const STREAM_NODES = PREVIEW_NODES.map((node) => {
+  let [x, y] = [node.x, node.y];
+  for (const other of PREVIEW_NODES) {
+    const distance = Math.hypot(node.x - other.x, node.y - other.y);
+    if (distance === 0 || distance >= 24) continue;
+    const push = ((24 - distance) * 0.2) / distance;
+    x += (node.x - other.x) * push;
+    y += (node.y - other.y) * push;
+  }
+  return { ...node, x: Math.min(156, Math.max(14, x)), y: Math.min(60, Math.max(10, y)) };
+});
+
 // A run in miniature: the network you would see, over a bar of the run's progress.
 function RunPreview({ stream, progress }: { stream: boolean; progress: number }) {
+  const clipId = useId().replaceAll(':', '');
+  const nodes = stream ? STREAM_NODES : PREVIEW_NODES;
+  const clustered = stream ? RUN_END : CLUSTER_END;
+  const analysed = clustered + ANALYSIS;
   const runShare = Math.min(1, progress / RUN_END);
-  const isShown = stream ? (node: number) => PREVIEW_NODES[node]!.at <= runShare : () => progress >= CLUSTER_END;
+  const isShown = stream ? (node: number) => nodes[node]!.at <= runShare : () => progress >= analysed;
 
   let status: string;
-  if (stream) status = progress < RUN_END ? 'Running · network updating' : 'Done · network complete';
-  else if (progress < RUN_END) status = 'Running · nothing to show yet';
-  else status = progress < CLUSTER_END ? 'Clustering the whole run' : 'Done · network ready';
+  if (progress < RUN_END) status = stream ? 'Running · network updating' : 'Running · nothing to show yet';
+  else if (progress < clustered) status = 'Clustering the whole run';
+  else if (progress < analysed) status = 'Analysing the run';
+  else status = stream ? 'Done · network complete' : 'Done · network ready';
 
   const [barX, barWidth] = [10, 150];
-  // The bar is the whole job: the run alone when live, the run then clustering when final-only, so both fill it.
-  const scale = barWidth / (stream ? RUN_END : CLUSTER_END);
+  // The bar is the whole job: the live run then the analyses, or the run, clustering and the analyses when final-only, so both fill it.
+  const scale = barWidth / analysed;
 
   return (
     <div className="run-preview">
@@ -52,28 +91,41 @@ function RunPreview({ stream, progress }: { stream: boolean; progress: number })
           <line
             key={to}
             className={`run-preview-edge${isShown(from) && isShown(to) ? ' run-preview-edge-visible' : ''}`}
-            x1={PREVIEW_NODES[from]!.x}
-            y1={PREVIEW_NODES[from]!.y}
-            x2={PREVIEW_NODES[to]!.x}
-            y2={PREVIEW_NODES[to]!.y}
+            x1={nodes[from]!.x}
+            y1={nodes[from]!.y}
+            x2={nodes[to]!.x}
+            y2={nodes[to]!.y}
           />
         ))}
-        {PREVIEW_NODES.map((node, i) => (
+        {nodes.map((node, i) => (
           <circle key={i} className={`run-preview-node${isShown(i) ? ' run-preview-node-visible' : ''}`} cx={node.x} cy={node.y} r={node.r} />
         ))}
 
-        <rect className="run-preview-progress-track" x={barX} y={80} width={barWidth} height={5} rx={2.5} />
-        <rect className="run-preview-running-progress" x={barX} y={80} width={Math.min(progress, RUN_END) * scale} height={5} rx={2.5} />
-        {!stream && progress > RUN_END && (
-          <rect
-            className="run-preview-clustering-progress"
-            x={barX + RUN_END * scale}
-            y={80}
-            width={(Math.min(progress, CLUSTER_END) - RUN_END) * scale}
-            height={5}
-            rx={2.5}
-          />
-        )}
+        <clipPath id={clipId}>
+          <rect x={barX} y={80} width={barWidth} height={5} rx={2.5} />
+        </clipPath>
+        <g clipPath={`url(#${clipId})`}>
+          <rect className="run-preview-progress-track" x={barX} y={80} width={barWidth} height={5} />
+          <rect className="run-preview-running-progress" x={barX} y={80} width={Math.min(progress, RUN_END) * scale} height={5} />
+          {!stream && progress > RUN_END && (
+            <rect
+              className="run-preview-clustering-progress"
+              x={barX + RUN_END * scale}
+              y={80}
+              width={(Math.min(progress, CLUSTER_END) - RUN_END) * scale}
+              height={5}
+            />
+          )}
+          {progress > clustered && (
+            <rect
+              className="run-preview-analysis-progress"
+              x={barX + clustered * scale}
+              y={80}
+              width={(Math.min(progress, analysed) - clustered) * scale}
+              height={5}
+            />
+          )}
+        </g>
         {stream &&
           PREVIEW_NODES.map((node, i) => (
             <circle

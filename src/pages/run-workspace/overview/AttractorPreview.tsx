@@ -5,17 +5,18 @@ import { numberFormat, plural } from '@/format.ts';
 import { AttractorEmptyState } from '@/pages/run-workspace/attractors/AttractorsTab.tsx';
 import AttractorCanvas, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorCanvas.tsx';
 import { DEFAULT_NODE_SIZE, usePlotModel } from '@/pages/run-workspace/attractors/plot.ts';
+import { attractorSummaries } from '@/pages/run-workspace/attractors/summaries.ts';
 import { useAttractorCamera } from '@/pages/run-workspace/attractors/useAttractorCamera.ts';
 import { useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { locationHref, navigate } from '@/route.ts';
-import type { AttractorAnalysis } from '@/types.ts';
+import type { Attractors } from '@/types.ts';
 
 import OverviewCard from './OverviewCard.tsx';
 
 import '@/pages/run-workspace/viewer/viewer.css';
 import './preview.css';
 
-function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: string }) {
+function PreviewPlot({ analysis, maximising, runId }: { analysis: Attractors; maximising: boolean; runId: string }) {
   const [engaged, setEngaged] = useState(false);
   const [box, size] = useSize();
   const width = size.width || 320;
@@ -72,7 +73,7 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
         </div>
       </div>
       <div ref={legendBox} className="network-glass overview-attractor-legend">
-        <FitnessLegend {...scale} maximising={analysis.maximising} />
+        <FitnessLegend {...scale} maximising={maximising} />
       </div>
       <button type="button" className="preview-reset" aria-label="Reset attractor preview" title="Reset view" onClick={resetView}>
         <Icon name="reset" size={15} />
@@ -82,8 +83,8 @@ function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: 
   );
 }
 
-export default function AttractorPreview({ analysis, runId }: { analysis: AttractorAnalysis; runId: string }) {
-  const { episode_count, location_count, censored_count } = analysis.summary;
+export default function AttractorPreview({ analysis, maximising, runId }: { analysis: Attractors; maximising: boolean; runId: string }) {
+  const { episode_count, location_count, censored_count } = attractorSummaries(analysis).summary;
   return (
     <OverviewCard
       title="Attractors"
@@ -93,7 +94,7 @@ export default function AttractorPreview({ analysis, runId }: { analysis: Attrac
       className="preview-card"
     >
       {analysis.nodes.length > 0 ? (
-        <PreviewPlot analysis={analysis} runId={runId} />
+        <PreviewPlot analysis={analysis} maximising={maximising} runId={runId} />
       ) : (
         <div className="preview-stage overview-attractor-empty">
           <AttractorEmptyState settings={analysis.settings} unlocated={episode_count > 0} />

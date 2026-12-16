@@ -147,6 +147,9 @@ input[type='range']::-moz-range-thumb {
   color: var(--muted);
   font-size: 12.5px;
 }
+.advanced-settings-summary.new-run-fold-invalid {
+  color: var(--critical);
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .clustering-advanced[open] > :not(summary) {

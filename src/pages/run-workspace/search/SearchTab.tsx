@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 import { useLiveGraph, type LiveGraphState } from '@/api/events.ts';
+import { isStreamingRun } from '@/api/runs.ts';
 import Icon from '@/components/Icon.tsx';
 import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
 import { Sheet, useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
@@ -42,7 +43,7 @@ function Search({
   const islands = useMemo(() => result?.run.islands ?? Array.from({ length: run.run_settings.num_islands }, (_, i) => i), [result, run]);
   // A live graph is only shown once updates are live, and those always say which way fitness points.
   const maximising = result?.run.maximising ?? live?.maximising ?? false;
-  const routes = result?.migration_routes ?? live?.routes;
+  const routes = result?.migration.routes ?? live?.routes;
   const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
   const [selectedId, setSelectedId] = useState(() => {
@@ -240,18 +241,16 @@ function Search({
         progress={progress}
         onProgress={setProgress}
         live={live}
-        evaluations={result ? result.clustering.counts.evaluations : null}
+        evaluations={result ? result.search.pipeline.counts.evaluations : null}
       />
     </div>
   );
 }
 
-const STREAMING: Run['status'][] = ['queued', 'running', 'clustering'];
-
 export default function SearchTab({ run, result, ...view }: { run: Run; result: ResultQuery } & ViewProps) {
-  const streaming = run.stream && STREAMING.includes(run.status) && !result.data;
+  const streaming = isStreamingRun(run) && !result.data;
   const live = useLiveGraph(run.run_id, streaming);
-  if (result.data) return <Search run={run} graph={result.data.graph} result={result.data} live={null} {...view} />;
+  if (result.data) return <Search run={run} graph={result.data.search.graph} result={result.data} live={null} {...view} />;
   if (live.graph?.nodes.id.length) return <Search run={run} graph={live.graph} result={null} live={live} {...view} />;
   if (streaming && live.connection === 'lost')
     return (
@@ -260,6 +259,6 @@ export default function SearchTab({ run, result, ...view }: { run: Run; result: 
       </EmptyState>
     );
   if (streaming)
-    return <EmptyState icon="spinner" title={live.connection === 'reconnecting' ? 'Reconnecting to the run' : 'Waiting for the first clusters'} />;
+    return <EmptyState icon="spinner" title={live.connection === 'reconnecting' ? 'Reconnecting to the run' : 'Waiting for live data'} />;
   return <NoResult run={run} result={result} />;
 }

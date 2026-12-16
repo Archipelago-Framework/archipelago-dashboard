@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { isNotFound } from '@/api/client.ts';
 import { useCreateRun, usePresets, useRun } from '@/api/queries.ts';
 import Icon from '@/components/Icon.tsx';
+import { toastFailure } from '@/components/toast.tsx';
 import Unavailable from '@/components/Unavailable.tsx';
 import { CLUSTERING_STAGES, numberFormat, TOPOLOGIES } from '@/format.ts';
 import { useCompactLayout } from '@/responsive.ts';
@@ -93,7 +94,7 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
     stream: source?.stream ?? true,
     name: randomName(),
   }));
-  const [submit, setSubmit] = useState<{ phase: StartPhase; error: string; runId: string; tab?: RunTab }>({ phase: 'idle', error: '', runId: '' });
+  const [submit, setSubmit] = useState<{ phase: StartPhase; runId: string; tab?: RunTab }>({ phase: 'idle', runId: '' });
 
   const patch = (change: Partial<Form>) => setForm((prev) => ({ ...prev, ...change }));
   const setText = (key: SettingKey) => (value: string) => setForm((prev) => ({ ...prev, text: { ...prev.text, [key]: value } }));
@@ -127,13 +128,14 @@ function NewRunForm({ presets, preset, source }: { presets: Presets; preset: Pre
     : 'Off';
 
   const start = async () => {
-    setSubmit({ phase: 'busy', error: '', runId: '' });
+    setSubmit({ phase: 'busy', runId: '' });
     try {
       const run = await createRun.mutateAsync(toNewRun(form));
       // A streamed run opens on its live search view; one that only reports at the end opens on its overview.
-      setSubmit({ phase: 'done', error: '', runId: run.run_id, tab: run.stream ? 'search' : 'overview' });
+      setSubmit({ phase: 'done', runId: run.run_id, tab: run.stream ? 'search' : 'overview' });
     } catch (reason) {
-      setSubmit({ phase: 'failed', error: (reason as Error).message, runId: '' });
+      setSubmit({ phase: 'failed', runId: '' });
+      toastFailure("Couldn't start the run", reason);
     }
   };
 
@@ -227,7 +229,11 @@ function RerunForm({ id, presets }: { id: string; presets: Presets }) {
   const run = source.data;
   if (!run) {
     if (source.isError)
-      return <div className="page-state">{isNotFound(source.error) ? 'The original run could not be found.' : <Unavailable />}</div>;
+      return (
+        <div className="page-state">
+          {isNotFound(source.error) ? 'The original run could not be found.' : <Unavailable onRetry={() => source.refetch()} />}
+        </div>
+      );
     return (
       <div className="page-state" role="status">
         <span className="page-spinner" aria-hidden="true" />
@@ -255,7 +261,7 @@ export default function NewRunPage({ sourceId }: { sourceId?: string }) {
   else if (presets.isError)
     body = (
       <div className="page-state">
-        <Unavailable />
+        <Unavailable onRetry={() => presets.refetch()} />
       </div>
     );
   else

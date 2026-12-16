@@ -3,11 +3,10 @@ import Icon from '@/components/Icon.tsx';
 import { fitness, humanise, numberFormat } from '@/format.ts';
 import { CopyHash } from '@/pages/run-workspace/viewer/controls.tsx';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
-import type { AttractorAnalysis } from '@/types.ts';
+import type { AttractorEpisode, Attractors } from '@/types.ts';
 
 import { locationLabel, locationTotals, type PlotScope } from './plot.ts';
 
-type Episode = AttractorAnalysis['episodes'][number];
 type Location = PlotScope['nodes'][number];
 
 const range = (from: number, to: number) => (from === to ? numberFormat.format(from) : `${numberFormat.format(from)}–${numberFormat.format(to)}`);
@@ -19,20 +18,41 @@ const gain = (from: number, to: number, maximising: boolean) => {
   return `${percent < 0.1 ? percent.toPrecision(1) : percent.toFixed(1)}% ${better ? 'better' : 'worse'}`;
 };
 
+// The improvements the island made between its previous stall and this one, each beaten before it lasted long enough to count as a stall.
+function skippedSince(analysis: Attractors, episode: AttractorEpisode) {
+  const before = analysis.episodes
+    .filter((other) => other.island === episode.island && other.improvement_ordinal < episode.improvement_ordinal)
+    .at(-1);
+  if (!before) return 'The island’s first stall';
+  const skipped = episode.improvement_ordinal - before.improvement_ordinal - 1;
+  if (!skipped) return 'Immediately after the island’s previous stall';
+  return `${numberFormat.format(skipped)} ${skipped === 1 ? 'improvement' : 'improvements'} since the island’s previous stall, each beaten before it could stall`;
+}
+
 // The stall as two steps: the best it was stuck on, then the candidate that got it out, with the runner's ids in full.
-function EpisodeRow({ episode, longest, maximising }: { episode: Episode; longest: number; maximising: boolean }) {
+function EpisodeRow({
+  analysis,
+  episode,
+  longest,
+  maximising,
+}: {
+  analysis: Attractors;
+  episode: AttractorEpisode;
+  longest: number;
+  maximising: boolean;
+}) {
   const censored = episode.status === 'censored';
   return (
     <details className="attractor-episode">
       <summary>
         <span className="attractor-episode-head">
-          <IslandSwatch island={episode.island_id} />
-          Island {episode.island_id}
+          <IslandSwatch island={episode.island} />
+          Island {episode.island}
           <b>{numberFormat.format(episode.gap_evaluations)} evals</b>
           <Icon name="chevR" size={13} />
         </span>
         <span className="attractor-episode-bar">
-          <i style={{ width: `${(episode.gap_evaluations / (longest || 1)) * 100}%`, background: islandColor(episode.island_id) }} />
+          <i style={{ width: `${(episode.gap_evaluations / (longest || 1)) * 100}%`, background: islandColor(episode.island) }} />
         </span>
         <span className="attractor-episode-meta">
           <span>
@@ -55,6 +75,7 @@ function EpisodeRow({ episode, longest, maximising }: { episode: Episode; longes
         </li>
         <li className="attractor-step-gap">
           {numberFormat.format(episode.gap_evaluations)} evaluations without improving{censored ? ', to the island’s end' : ''}
+          <span className="attractor-step-note">{skippedSince(analysis, episode)}</span>
         </li>
         {episode.escape_id !== null ? (
           <li title="The candidate that ended the stall with a better fitness">
@@ -84,7 +105,7 @@ function EpisodeRow({ episode, longest, maximising }: { episode: Episode; longes
 }
 
 // Plain key and value rows, like the Network inspector's, so the two tabs read alike.
-function FactList({ location }: { location: Location }) {
+function FactList({ location, dimension }: { location: Location; dimension: number | null }) {
   const { node, count, usage } = location;
   const { completed, censored, longest } = locationTotals(usage);
   return (
@@ -117,14 +138,38 @@ function FactList({ location }: { location: Location }) {
         <dt>Longest stall</dt>
         <dd>{numberFormat.format(longest)} evals</dd>
       </div>
+      <div>
+        <dt>Solution</dt>
+        <dd>
+          <CopyHash
+            hash={typeof node.representative_location === 'string' ? node.representative_location : `[${node.representative_location.join(', ')}]`}
+          />
+        </dd>
+      </div>
+      {dimension !== null && (
+        <div>
+          <dt>Dimensions</dt>
+          <dd>{numberFormat.format(dimension)}</dd>
+        </div>
+      )}
     </dl>
   );
 }
 
-export default function LocationDetails({ location, analysis, onClose }: { location: Location; analysis: AttractorAnalysis; onClose: () => void }) {
+export default function LocationDetails({
+  location,
+  analysis,
+  maximising,
+  onClose,
+}: {
+  location: Location;
+  analysis: Attractors;
+  maximising: boolean;
+  onClose: () => void;
+}) {
   const { node, islands, usage } = location;
   const contributing = new Set(islands);
-  const episodes = analysis.episodes.filter((episode) => episode.node_id === node.id && contributing.has(episode.island_id));
+  const episodes = analysis.episodes.filter((episode) => episode.node_id === node.id && contributing.has(episode.island));
   const { longest } = locationTotals(usage);
   return (
     <section className="network-inspector-section network-cluster">
@@ -141,13 +186,13 @@ export default function LocationDetails({ location, analysis, onClose }: { locat
           </span>
         ))}
       </div>
-      <FactList location={location} />
+      <FactList location={location} dimension={analysis.layout.original_dimension} />
       <div className="network-panel-title attractor-episode-title">
         {episodes.length === 1 ? 'Stall here' : `${numberFormat.format(episodes.length)} stalls here`}
       </div>
       <div className="attractor-episode-list" aria-label="Stall episodes">
         {episodes.map((episode) => (
-          <EpisodeRow key={episode.id} episode={episode} longest={longest} maximising={analysis.maximising} />
+          <EpisodeRow key={episode.id} analysis={analysis} episode={episode} longest={longest} maximising={maximising} />
         ))}
       </div>
     </section>

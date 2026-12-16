@@ -61,7 +61,7 @@ const ofTheBest = (share: number) => (
 );
 
 export function BandTip({ flow, columns }: { flow: LineageFlow; columns: number[] }) {
-  const stayed = flow.source === flow.destination;
+  const stayed = flow.source === flow.target;
   return (
     <LineageTip
       head={
@@ -78,7 +78,7 @@ export function BandTip({ flow, columns }: { flow: LineageFlow; columns: number[
             <IslandName island={flow.source} />
           ) : (
             <>
-              <IslandName island={flow.source} /> → <IslandName island={flow.destination} />
+              <IslandName island={flow.source} /> → <IslandName island={flow.target} />
             </>
           ),
         ],

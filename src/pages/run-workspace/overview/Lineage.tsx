@@ -9,8 +9,8 @@ import './lineage.css';
 
 // Where the run best's material came from: how much from other islands, and the mix of founder islands.
 export default function Lineage({ result, runId }: { result: RunResult; runId: string }) {
-  const attribution = result.explainability.lineage;
-  const island = result.run_best_island;
+  const attribution = result.analyses.lineage;
+  const island = result.run.best_island;
   const lineage = attribution.status === 'ready' && island !== null ? attribution.islands[island] : undefined;
   if (!lineage || lineage.status !== 'ready') return null;
   const foreign = foreignShare(lineage);
@@ -34,12 +34,12 @@ export default function Lineage({ result, runId }: { result: RunResult; runId: s
         )}
       </p>
       <div className="overview-lineage-mix">
-        <MixBar mix={lineage.founders.map((founder) => [founder.island_id, founder.share])} />
+        <MixBar mix={lineage.founders.map((founder) => [founder.island, founder.share])} />
         <div className="overview-legend">
           {lineage.founders.map((founder) => (
-            <span key={founder.island_id}>
-              <IslandSwatch island={founder.island_id} />
-              Island {founder.island_id} <b>{percent(founder.share)}</b>
+            <span key={founder.island}>
+              <IslandSwatch island={founder.island} />
+              Island {founder.island} <b>{percent(founder.share)}</b>
             </span>
           ))}
         </div>

@@ -41,14 +41,6 @@
   width: 100%;
   margin-top: 6px;
 }
-.dialog-error {
-  margin: 12px 0 0;
-  color: var(--critical);
-  font-size: 12.5px;
-}
-.dialog-error::first-letter {
-  text-transform: uppercase;
-}
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

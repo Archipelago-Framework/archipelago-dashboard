@@ -9,10 +9,19 @@ type LiveGraph = {
   nodes: Map<number, NodeRow>;
   edges: Map<number, EdgeRow>;
   migrations: Map<number, MigrationRow>;
+  islandBest: number[];
+  overallBest: number | null;
   overlap: number;
 };
 
-export const emptyLiveGraph = (): LiveGraph => ({ nodes: new Map(), edges: new Map(), migrations: new Map(), overlap: 0 });
+export const emptyLiveGraph = (): LiveGraph => ({
+  nodes: new Map(),
+  edges: new Map(),
+  migrations: new Map(),
+  islandBest: [],
+  overallBest: null,
+  overlap: 0,
+});
 
 function rows<T>(table: { id: number[] } & Partial<Record<string, unknown[] | null>>): T[] {
   const fields = Object.keys(table).filter((key) => Array.isArray(table[key]));
@@ -31,6 +40,9 @@ export function applyDelta(previous: LiveGraph, delta: GraphDelta): LiveGraph {
     nodes: new Map(previous.nodes),
     edges: new Map(previous.edges),
     migrations: new Map(previous.migrations),
+    // The bests are sent whole each time.
+    islandBest: delta.island_best,
+    overallBest: delta.overall_best,
     overlap: delta.overlap,
   };
   // Without DenStream new nodes carry weight null for the whole column; rows() skips it and the row gets null here.
@@ -46,13 +58,6 @@ export function applyDelta(previous: LiveGraph, delta: GraphDelta): LiveGraph {
   for (const row of rows<MigrationRow>(delta.new_migrations)) graph.migrations.set(row.id, row);
   overwrite(graph.edges, delta.edge_updates);
   overwrite(graph.migrations, delta.migration_updates);
-  // The bests are sent whole each time, so every node's flags are set from this update's lists.
-  const islandBest = new Set(delta.island_best);
-  for (const [id, row] of graph.nodes) {
-    const island_best = islandBest.has(id);
-    const overall_best = id === delta.overall_best;
-    if (row.island_best !== island_best || row.overall_best !== overall_best) graph.nodes.set(id, { ...row, island_best, overall_best });
-  }
   return graph;
 }
 
@@ -74,13 +79,8 @@ const NODE_KEYS: (keyof NodeRow)[] = [
   'progress',
   'first_eval',
   'last_eval',
-  'in_degree',
-  'out_degree',
   'islands_sharing',
-  'island_best',
-  'overall_best',
   'faded',
-  'migration_endpoint',
   'genome_hash',
   'weight',
 ];
@@ -93,6 +93,8 @@ export function liveGraphColumns(graph: LiveGraph): Graph {
     nodes: columns(nodes, NODE_KEYS) as unknown as GraphNodes,
     edges: columns(byId(graph.edges), ['id', 'source', 'target', 'weight']) as unknown as GraphEdges,
     migrations: columns(byId(graph.migrations), ['id', 'source', 'target', 'count']) as unknown as GraphMigrations,
+    island_best: graph.islandBest,
+    overall_best: graph.overallBest,
     overlap: graph.overlap,
   };
 }

@@ -12,10 +12,24 @@ import './summary.css';
 type SummaryProps = {
   form: Form;
   errors: Record<string, string>;
-  submit: { phase: StartPhase; error: string };
+  submit: { phase: StartPhase };
   patch: Patch;
   onLaunch: () => void;
 };
+
+function showFirstInvalidField() {
+  const field = document.querySelector<HTMLElement>('[aria-invalid="true"], .field-error');
+  if (!field) return;
+  const fold = field.closest('.new-run-fold');
+  const trigger = fold?.querySelector<HTMLButtonElement>('.new-run-fold-trigger[aria-expanded="false"]');
+  trigger?.click();
+  const details = field.closest('details');
+  if (details) details.open = true;
+  requestAnimationFrame(() => {
+    field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    field.focus({ preventScroll: true });
+  });
+}
 
 export default function Summary({ form, errors, submit, patch, onLaunch }: SummaryProps) {
   const [spins, setSpins] = useState(0);
@@ -35,6 +49,7 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
           <input
             id="run-name"
             className={`input monospace${errors.name ? ' new-run-input-invalid' : ''}`}
+            aria-invalid={Boolean(errors.name)}
             value={form.name}
             maxLength={NAME_MAX}
             spellCheck={false}
@@ -94,16 +109,13 @@ export default function Summary({ form, errors, submit, patch, onLaunch }: Summa
       </dl>
       <hr />
       {errorCount > 0 && (
-        <p className="start-note">
-          <Icon name="alert" size={14} />
-          {errorCount === 1 ? 'Fix the highlighted field to start.' : `Fix the ${errorCount} highlighted fields to start.`}
-        </p>
-      )}
-      {submit.error && (
-        <p className="start-note">
-          <Icon name="alert" size={14} />
-          {submit.error}
-        </p>
+        <div className="start-note" role="status">
+          <Icon name="alert" size={16} />
+          <p>{errorCount === 1 ? 'Fix the highlighted field.' : `Fix the ${errorCount} highlighted fields.`}</p>
+          <button type="button" onClick={showFirstInvalidField}>
+            Show
+          </button>
+        </div>
       )}
       <StartButton phase={submit.phase} disabled={errorCount > 0 || submit.phase !== 'idle'} onLaunch={onLaunch} />
     </aside>

@@ -112,14 +112,14 @@ export const DEFAULT_CLUSTERING: ClusterForm = {
 
 function numberError(text: string, rule: Rule): string {
   const value = text.trim();
-  if (!value) return rule.optional ? '' : 'Required';
+  if (!value) return rule.optional ? '' : 'Enter a value.';
 
   const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return 'Must be a number';
-  if (rule.int && !Number.isInteger(parsed)) return 'Must be a whole number';
-  if (rule.min !== undefined && parsed < rule.min) return `At least ${numberFormat.format(rule.min)}`;
-  if (rule.max !== undefined && parsed > rule.max) return `At most ${numberFormat.format(rule.max)}`;
-  if (rule.above !== undefined && parsed <= rule.above) return `Must be above ${rule.above}`;
+  if (!Number.isFinite(parsed)) return 'Enter a number.';
+  if (rule.int && !Number.isInteger(parsed)) return 'Enter a whole number.';
+  if (rule.min !== undefined && parsed < rule.min) return `Must be at least ${numberFormat.format(rule.min)}.`;
+  if (rule.max !== undefined && parsed > rule.max) return `Must be at most ${numberFormat.format(rule.max)}.`;
+  if (rule.above !== undefined && parsed <= rule.above) return `Must be above ${rule.above}.`;
   return '';
 }
 
@@ -180,7 +180,7 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   };
 
   const name = form.name.trim();
-  flag('name', !name ? 'Give the run a name.' : name.length > NAME_MAX ? `At most ${NAME_MAX} characters.` : '');
+  flag('name', !name ? 'Give the run a name.' : name.length > NAME_MAX ? `Keep the name to ${NAME_MAX} characters.` : '');
 
   for (const key of ['evaluation_budget', 'target_generations', 'termination.stagnation_generations', 'seed'] as const)
     flag(key, numberError(form.text[key], intRule(overrides[key])));
@@ -188,18 +188,18 @@ export function validate(form: Form, overrides: Presets['overrides']): Record<st
   // A limit longer than target generations doesn't help
   const stagnationTooLong = Number(form.text['termination.stagnation_generations']) > Number(form.text.target_generations);
   if (!errors['termination.stagnation_generations'] && !errors.target_generations && stagnationTooLong)
-    flag('termination.stagnation_generations', 'Must not exceed target generations');
+    flag('termination.stagnation_generations', "Can't be more than the target generations.");
 
   if (form.migration) {
     for (const key of ['migration.interval', 'migration.num_migrants'] as const) flag(key, numberError(form.text[key], intRule(overrides[key])));
     const intervalTooLong = Number(form.text['migration.interval']) > Number(form.text.target_generations);
     if (!errors['migration.interval'] && !errors.target_generations && intervalTooLong)
-      flag('migration.interval', 'Must not exceed target generations');
+      flag('migration.interval', "Can't be more than the target generations.");
     if (form.topology === 'torus' && !torusGrid(form.islands).valid) flag('topology', `A torus needs ${torusNeeds(overrides)}.`);
     // The runner refuses to send a whole population.
     const population = populationOf(form);
     if (!errors['migration.num_migrants'] && population !== null && Number(form.text['migration.num_migrants']) >= population)
-      flag('migration.num_migrants', `Must be below the island's population of ${population}`);
+      flag('migration.num_migrants', `Must be below the island's population of ${population}.`);
   }
 
   const clustering = form.clustering;

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { makeResult, makeRun } from '@/test/fixtures.ts';
 import { button, renderWorkspace } from '@/test/workspace.tsx';
-import type { RunResult, ShapleyAttribution } from '@/types.ts';
+import type { RunResult, Attribution } from '@/types.ts';
 
-const shapleyOf = (result: RunResult) => result.explainability.shapley as ShapleyAttribution;
+const shapleyOf = (result: RunResult) => result.analyses.attribution as Attribution;
 
 const creditRows = () =>
   [...document.querySelectorAll('.credit-row')].map((row) => [
@@ -93,9 +93,9 @@ describe('AttributionTab', () => {
     await renderWorkspace('attribution', {
       result: {
         ...result,
-        explainability: {
-          ...result.explainability,
-          shapley: {
+        analyses: {
+          ...result.analyses,
+          attribution: {
             ...shapley,
             islands: {
               ...shapley.islands,
@@ -130,14 +130,14 @@ describe('AttributionTab', () => {
     expect(screen.queryByText('Whiskers show a ±1 standard error.')).toBeNull();
   });
 
-  it("says when a run could not be attributed, with the analysis's reason on hover", async () => {
+  it("says when a run could not be attributed, with the analysis's reason", async () => {
     await renderWorkspace('attribution', {
       result: makeResult({
-        explainability: { ...makeResult().explainability, shapley: { status: 'unavailable', detail: 'Too few logged parents.' } },
+        analyses: { ...makeResult().analyses, attribution: { status: 'unavailable', detail: 'Too few logged parents.' } },
       }),
     });
 
     expect(screen.getByText('No attribution for this run')).toBeTruthy();
-    expect(screen.getByText('No attribution for this run').closest('.empty-state')!.getAttribute('title')).toBe('Too few logged parents.');
+    expect(screen.getByText('Too few logged parents.')).toBeTruthy();
   });
 });

@@ -7,6 +7,26 @@ import { renderWorkspace } from '@/test/workspace.tsx';
 const row = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!;
 const settingsCard = (name: string) => within(screen.getByRole('heading', { name }).closest('section')!);
 
+// A run's timestamps as seconds after it started; null for a stage it hasn't reached.
+function times(start: number, clustering: number | null, analysing: number | null, finished: number | null, at = Date.UTC(2026, 11, 14)) {
+  const iso = (seconds: number | null) => (seconds === null ? null : new Date(at + seconds * 1000).toISOString());
+  return {
+    created_at: iso(start)!,
+    search_started_at: iso(start),
+    clustering_started_at: iso(clustering),
+    analysis_started_at: iso(analysing),
+    run_ended_at: iso(finished),
+  };
+}
+
+// The timing card's figures by label, leaving out the creation date.
+const timing = () =>
+  Object.fromEntries(
+    [...document.querySelectorAll('.timing-strip > div')]
+      .map((figure) => [figure.firstElementChild?.textContent, figure.lastElementChild?.textContent])
+      .filter(([label]) => label !== 'Created')
+  );
+
 describe('DetailsTab', () => {
   it('shows the value an automatic distance resolved to', async () => {
     await renderWorkspace('details');
@@ -14,11 +34,32 @@ describe('DetailsTab', () => {
     expect(row('BIRCH threshold').textContent).toBe('BIRCH threshold' + 'Auto → 0.354');
   });
 
-  it('switches clustering time from seconds to minutes past a minute', async () => {
-    const result = makeResult();
-    await renderWorkspace('details', { result: { ...result, clustering: { ...result.clustering, elapsed_seconds: 75.8 } } });
+  it("times each of a batch run's stages, which add up to the total", async () => {
+    const run = makeRun('run-1', { stream: false, ...times(0, 600, 615, 2415) });
+    await renderWorkspace('details', { run });
 
-    expect(screen.getByText('Clustering time').nextElementSibling?.textContent).toBe('1m 15s');
+    expect(timing()).toEqual({ Queued: '0s', Running: '10m 00s', Clustering: '15s', Analysing: '30m 00s', 'Total elapsed': '40m 15s' });
+  });
+
+  it("shows a streamed run's run and clustering as one stage, since it clustered as it went", async () => {
+    const run = makeRun('run-1', { stream: true, ...times(0, 600, 603, 2403) });
+    await renderWorkspace('details', { run });
+
+    expect(timing()).toEqual({ Queued: '0s', 'Live run': '10m 03s', Analysing: '30m 00s', 'Total elapsed': '40m 03s' });
+  });
+
+  it('counts up the stage a run is in and leaves later ones empty', async () => {
+    const run = makeRun('run-1', { stream: false, status: 'clustering', ...times(0, 600, null, null, Date.now() - 605_000) });
+    await renderWorkspace('details', { run });
+
+    expect(timing()).toMatchObject({ Running: '10m 00s', Clustering: '5s', Analysing: '—', 'Total elapsed': '10m 05s' });
+  });
+
+  it('shows only the total for a run finished before stage times were recorded', async () => {
+    const run = makeRun('run-1', { stream: false, ...times(0, null, null, 900) });
+    await renderWorkspace('details', { run });
+
+    expect(timing()).toMatchObject({ Running: '—', Clustering: '—', Analysing: '—', 'Total elapsed': '15m 00s' });
   });
 
   it('goes by the stages that actually ran once there is a result, over the settings asked for', async () => {
@@ -69,7 +110,8 @@ describe('DetailsTab', () => {
 
   it('says why the islands stopped, and which island left no end behind', async () => {
     const result = makeResult();
-    await renderWorkspace('details', { result: { ...result, island_ends: result.island_ends.slice(0, 2) } });
+    const islands = result.islands.map((island) => (island.island === 2 ? { ...island, end: null } : island));
+    await renderWorkspace('details', { result: { ...result, islands } });
 
     expect([...document.querySelectorAll('.budget-legend-reason')].map((reason) => reason.textContent)).toEqual([
       '2 islands stagnated',
@@ -78,7 +120,7 @@ describe('DetailsTab', () => {
   });
 
   it('flags warnings and malformed rows instead of calling the data clean', async () => {
-    await renderWorkspace('details', { result: makeResult({ warnings: ['3 rows had no genome'], malformed_rows: 2 }) });
+    await renderWorkspace('details', { result: makeResult({ issues: { warnings: ['3 rows had no genome'], malformed_rows: 2 } }) });
 
     expect(screen.getByText('2 issues')).toBeTruthy();
     expect(screen.getByText('3 rows had no genome')).toBeTruthy();

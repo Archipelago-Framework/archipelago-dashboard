@@ -18,13 +18,8 @@ const nodes = (ids: number[], island = 0): GraphNodes => ({
   progress: ids.map(() => 0),
   first_eval: ids.map(() => 0),
   last_eval: ids.map(() => 0),
-  in_degree: ids.map(() => 0),
-  out_degree: ids.map(() => 0),
   islands_sharing: ids.map(() => 1),
-  island_best: ids.map(() => false),
-  overall_best: ids.map(() => false),
   faded: ids.map(() => false),
-  migration_endpoint: ids.map(() => false),
   genome_hash: ids.map(String),
   weight: null,
 });
@@ -81,8 +76,8 @@ describe('applyDelta', () => {
     expect(columns.nodes.x).toEqual([0, 0.5, 0]);
     expect(columns.edges).toEqual({ id: [10, 12], source: [1, 2], target: [2, 4], weight: [5, 1] });
     expect(columns.migrations.id).toEqual([]);
-    // The bests come whole with each update: node 4 gains both flags and nothing else keeps one.
-    expect(columns.nodes.island_best).toEqual([false, false, true]);
-    expect(columns.nodes.overall_best).toEqual([false, false, true]);
+    // The bests come whole with each update: node 4 holds both and nothing else keeps one.
+    expect(columns.island_best).toEqual([4]);
+    expect(columns.overall_best).toBe(4);
   });
 });

@@ -65,22 +65,40 @@
 
 .start-note {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 12px;
-  padding: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--critical) 10%, transparent);
-  color: color-mix(in srgb, var(--critical) 45%, var(--ink));
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
   font-size: 12.5px;
   line-height: 1.45;
-  overflow-wrap: anywhere;
 }
-
 .start-note svg {
   flex: none;
-  margin-top: 1px;
-  color: var(--critical);
+  color: var(--warning);
+}
+.start-note p {
+  flex: 1;
+  margin: 0;
+  color: var(--ink-2);
+}
+.start-note button {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.start-note button:hover {
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+  background: var(--hover);
 }
 
 @media (max-width: 1279px) {

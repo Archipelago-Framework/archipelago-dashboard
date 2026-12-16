@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { usePresets } from '@/api/queries.ts';
+import { isFinished } from '@/api/runs.ts';
+import { useNow } from '@/clock.ts';
 import Icon from '@/components/Icon.tsx';
 import {
   CLUSTERING_STAGES,
@@ -15,8 +17,9 @@ import {
 } from '@/format.ts';
 import AnalysisInfo from '@/pages/run-workspace/AnalysisInfo.tsx';
 import { Sparkline } from '@/pages/run-workspace/charts/LineChart.tsx';
+import { attractorSummaries } from '@/pages/run-workspace/attractors/summaries.ts';
 import { NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
-import type { Run, RunResult, StageDiagnostic } from '@/types.ts';
+import type { Pipeline, Run, RunResult, StageDiagnostic } from '@/types.ts';
 
 import Budget from './Budget.tsx';
 
@@ -98,10 +101,11 @@ function searchRows(run: Run, result: RunResult | undefined): Row[] {
 }
 
 function attractorRows(result: RunResult): Row[] {
-  const analysis = result.explainability.attractors;
+  const analysis = result.analyses.attractors;
   if (analysis.status !== 'ready') return [];
 
-  const { settings, summary } = analysis;
+  const { settings } = analysis;
+  const { summary } = attractorSummaries(analysis);
   return [
     { label: 'Total stalls', value: numberFormat.format(summary.episode_count) },
     { label: 'Locations', value: numberFormat.format(summary.location_count) },
@@ -113,9 +117,9 @@ function attractorRows(result: RunResult): Row[] {
 
 function clusteringRows(run: Run, result: RunResult | undefined): Row[] {
   const config = run.clustering;
-  const resolved = result?.clustering.resolved;
+  const resolved = result?.search.pipeline.resolved;
   // Once there is a result, its stage list is what actually ran.
-  const ran = (stage: ClusteringStage) => (result ? result.clustering.stages.includes(stage) : config[stage]);
+  const ran = (stage: ClusteringStage) => (result ? result.search.pipeline.stages.includes(stage) : config[stage]);
   const used = CLUSTERING_STAGES.filter(({ key }) => ran(key));
   const notUsed = (stage: ClusteringStage) => (ran(stage) ? undefined : `Not used: ${stageLabel(stage)} was off`);
   // A null distance is picked automatically from the data; the result says which value was used.
@@ -141,28 +145,42 @@ function clusteringRows(run: Run, result: RunResult | undefined): Row[] {
   ];
 }
 
-const clusteringDuration = (seconds: number) => (seconds >= 60 ? duration(seconds * 1000) : `${seconds.toFixed(1)} s`);
-
-function Timing({ run, result }: { run: Run; result: RunResult | undefined }) {
+// Batch runs time each stage. A streamed run clusters as it goes, so its run and clustering are one stage.
+// A stage lasts until the next one starts, or until the run ended or now for the stage it stopped or still is in.
+function Timing({ run }: { run: Run }) {
+  const active = run.search_started_at !== null && !isFinished(run.status);
+  const now = useNow(active);
+  const time = (at: string | null) => (at ? Date.parse(at) : null);
   const created = Date.parse(run.created_at);
-  const started = run.started_at ? Date.parse(run.started_at) : null;
-  const finished = run.finished_at ? Date.parse(run.finished_at) : null;
+  const started = time(run.search_started_at);
+  const clustering = time(run.clustering_started_at);
+  const analysing = time(run.analysis_started_at);
+  const end = time(run.run_ended_at) ?? (active ? now : null);
+  // Runs finished before the stage times were recorded have none.
+  const untimed = run.status === 'done' && analysing === null;
+  const stage = (from: number | null, ...next: (number | null)[]) => {
+    const to = next.find((at) => at !== null) ?? end;
+    return from === null || to === null || untimed ? '—' : duration(to - from);
+  };
+  const stages: [string, string, string][] = run.stream
+    ? [['Live run', stage(started, analysing), 'Time spent searching, with the logs clustered as they came in']]
+    : [
+        ['Running', stage(started, clustering, analysing), 'Time the runner spent searching for a solution'],
+        ['Clustering', stage(clustering, analysing), 'Time taken to cluster the logs'],
+      ];
   const items: [string, string, string?][] = [
-    ['Created', dateTime(run.created_at)],
-    ['Waited for a runner', started !== null ? duration(started - created) : run.status === 'queued' ? 'Still waiting' : '—'],
+    ['Created', dateTime(run.created_at), 'When the run was submitted'],
     [
-      'Elapsed time',
-      started !== null && finished !== null ? duration(finished - started) : started !== null ? 'Still running' : '—',
-      'Start to finish, including clustering',
+      'Queued',
+      started !== null ? duration(started - created) : run.status === 'queued' ? 'Still waiting' : '—',
+      'Time taken for a runner to pick up the run',
     ],
-    [
-      'Clustering time',
-      result ? clusteringDuration(result.clustering.elapsed_seconds) : '—',
-      'Time spent clustering, which overlaps the run when it streams',
-    ],
+    ...stages,
+    ['Analysing', stage(analysing), 'Time taken to run the analyses'],
+    ['Total elapsed', started !== null && end !== null ? duration(end - started) : '—', 'Time from start to finish, excluding the queue'],
   ];
   return (
-    <section className="card stat-strip stat-strip-compact">
+    <section className="card stat-strip stat-strip-compact timing-strip">
       {items.map(([label, value, hint]) => (
         <div key={label} title={hint}>
           <span className="muted">{label}</span>
@@ -176,12 +194,8 @@ function Timing({ run, result }: { run: Run; result: RunResult | undefined }) {
 // Stage values the pipeline shows elsewhere (settings, flow totals) or that only matter inside the stage.
 const SHOWN_ELSEWHERE = new Set([
   'family',
-  'threshold',
   'threshold_checkpoints',
-  'epsilon',
   'epsilon_checkpoints',
-  'half_life',
-  'bucket_width',
   'prune_period',
   'time_span',
   'rows_hashed',
@@ -190,22 +204,21 @@ const SHOWN_ELSEWHERE = new Set([
   'clusters_after',
 ]);
 
-function stageTag(stage: string, diagnostics: Record<string, StageDiagnostic>): string | null {
+function stageTag(stage: string, diagnostics: Record<string, StageDiagnostic>, resolved: Pipeline['resolved']): string | null {
   if (stage === 'lsh') return typeof diagnostics.family === 'string' ? diagnostics.family : null;
   if (stage !== 'birch' && stage !== 'denstream') return null;
 
-  const [key, symbol] = stage === 'birch' ? ['threshold', 'θ'] : ['epsilon', 'ε'];
+  const [key, symbol, value] = stage === 'birch' ? ['threshold', 'θ', resolved.birch_threshold] : ['epsilon', 'ε', resolved.denstream_epsilon];
   const checkpoints = diagnostics[`${key}_checkpoints`];
-  const value = diagnostics[key];
-  const final = typeof value === 'number' ? value : Array.isArray(checkpoints) ? checkpoints.at(-1) : undefined;
+  const final = value ?? (Array.isArray(checkpoints) ? checkpoints.at(-1) : undefined);
   if (final === undefined) return null;
 
   const first = Array.isArray(checkpoints) && checkpoints.length > 1 ? `${significant.format(checkpoints[0]!)} → ` : '';
   return `${symbol} ${first}${significant.format(final)}`;
 }
 
-function Stage({ stage, diagnostics }: { stage: string; diagnostics: Record<string, StageDiagnostic> }) {
-  const tag = stageTag(stage, diagnostics);
+function Stage({ stage, diagnostics, resolved }: { stage: string; diagnostics: Record<string, StageDiagnostic>; resolved: Pipeline['resolved'] }) {
+  const tag = stageTag(stage, diagnostics, resolved);
   const out = diagnostics.clusters_after;
   const counts = Object.entries(diagnostics).filter(
     (entry): entry is [string, number] => typeof entry[1] === 'number' && !SHOWN_ELSEWHERE.has(entry[0])
@@ -245,7 +258,7 @@ function Stage({ stage, diagnostics }: { stage: string; diagnostics: Record<stri
 }
 
 function Pipeline({ result }: { result: RunResult }) {
-  const { counts, stages, diagnostics } = result.clustering;
+  const { counts, stages, diagnostics, resolved } = result.search.pipeline;
   return (
     <>
       <h2 className="section-title">Clustering pipeline</h2>
@@ -260,7 +273,7 @@ function Pipeline({ result }: { result: RunResult }) {
               <span className="flow-arrow">
                 <Icon name="arrowR" />
               </span>
-              <Stage stage={stage} diagnostics={diagnostics[stage] ?? {}} />
+              <Stage stage={stage} diagnostics={diagnostics[stage] ?? {}} resolved={resolved} />
             </div>
           ))}
           <div className="flow-step">
@@ -280,8 +293,9 @@ function Pipeline({ result }: { result: RunResult }) {
 }
 
 function Quality({ result }: { result: RunResult }) {
-  const { layout, graph, clustering, malformed_rows: malformed, warnings } = result;
-  const shapley = result.explainability.shapley;
+  const { layout, graph, pipeline } = result.search;
+  const { malformed_rows: malformed, warnings } = result.issues;
+  const shapley = result.analyses.attribution;
   const attractors = attractorRows(result);
   const clean = malformed === 0 && warnings.length === 0;
   const issues = warnings.length + (malformed ? 1 : 0);
@@ -330,7 +344,7 @@ function Quality({ result }: { result: RunResult }) {
           <dl className="key-value-list">
             <div>
               <dt>Search clusters</dt>
-              <dd>{numberFormat.format(clustering.counts.nodes)}</dd>
+              <dd>{numberFormat.format(pipeline.counts.nodes)}</dd>
             </div>
             <div>
               <dt>Search paths</dt>
@@ -372,7 +386,7 @@ function Quality({ result }: { result: RunResult }) {
           <dl className="key-value-list">
             <div>
               <dt>Rows clustered</dt>
-              <dd>{numberFormat.format(clustering.counts.rows_clustered)}</dd>
+              <dd>{numberFormat.format(pipeline.counts.rows_clustered)}</dd>
             </div>
             <div>
               <dt>Malformed rows</dt>
@@ -409,7 +423,7 @@ export default function DetailsTab({ run, result }: { run: Run; result: ResultQu
   const description = presets.data?.presets.find((preset) => preset.preset === run.preset)?.description;
   return (
     <>
-      <Timing run={run} result={result.data} />
+      <Timing run={run} />
       {result.data && <Budget run={run} result={result.data} />}
       <div className="settings-grid">
         <Settings title="Search settings" note={description} rows={searchRows(run, result.data)} />

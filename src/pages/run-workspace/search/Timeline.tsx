@@ -37,7 +37,7 @@ function Counts({ scene, progress, evaluations }: { scene: Scene; progress: numb
   );
 }
 
-const CONNECTION: Record<LiveGraphState['connection'], { label: string; dot: 'open' | 'waiting' | 'lost' }> = {
+export const CONNECTION: Record<LiveGraphState['connection'], { label: string; dot: 'open' | 'waiting' | 'lost' }> = {
   connecting: { label: 'Connecting…', dot: 'waiting' },
   open: { label: 'Live', dot: 'open' },
   reconnecting: { label: 'Reconnecting…', dot: 'waiting' },
@@ -130,7 +130,6 @@ export default function Timeline({
       <button className="network-play" aria-label={playing ? 'Pause the replay' : 'Replay the run'} onClick={toggle}>
         <MorphIcon from={PLAY} to={PAUSE} on={playing} />
       </button>
-      <span className="network-timeline-caption">{playing ? 'Replaying' : progress < 1 ? 'Paused' : 'Replay'}</span>
       <input
         type="range"
         aria-label="Replay position"

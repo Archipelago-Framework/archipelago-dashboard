@@ -68,6 +68,9 @@
 .overview-rest {
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
 }
+.overview-rest.overview-rest-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
 .overview-search {
   min-width: 0;
   --preview-height: auto;

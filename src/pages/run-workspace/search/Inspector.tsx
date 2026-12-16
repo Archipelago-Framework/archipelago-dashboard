@@ -1,9 +1,11 @@
+import { useMemo } from 'react';
+
 import Icon from '@/components/Icon.tsx';
 import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 import { CopyHash } from '@/pages/run-workspace/viewer/controls.tsx';
 import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
-import type { Graph } from '@/types.ts';
+import type { Graph, GraphEdges } from '@/types.ts';
 
 import type { TourState } from '@/pages/run-workspace/viewer/graph/renderer.ts';
 import type { Scene } from '@/pages/run-workspace/viewer/graph/scene.ts';
@@ -76,6 +78,17 @@ function BestList({
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
+// Search steps into and out of each cluster, by cluster id.
+function stepCounts(edges: GraphEdges) {
+  const into = new Map<number, number>();
+  const out = new Map<number, number>();
+  edges.source.forEach((source, k) => {
+    out.set(source, (out.get(source) ?? 0) + 1);
+    into.set(edges.target[k]!, (into.get(edges.target[k]!) ?? 0) + 1);
+  });
+  return { into, out };
+}
+
 function ClusterDetails({
   scene,
   graph,
@@ -92,6 +105,7 @@ function ClusterDetails({
   onClose: () => void;
 }) {
   const nodes = graph.nodes;
+  const steps = useMemo(() => stepCounts(graph.edges), [graph.edges]);
   const island = nodes.island[node]!;
   const sharing = nodes.islands_sharing[node]!;
   const id = nodes.id[node]!;
@@ -116,13 +130,13 @@ function ClusterDetails({
       </div>
       <div className="network-badges">
         <span className="tag">Island {island}</span>
-        {nodes.overall_best[node] && (
+        {graph.overall_best === id && (
           <span className="tag network-badge-best">
             <span className="network-best-mark network-best-mark-run" />
             Run best
           </span>
         )}
-        {nodes.island_best[node] && !nodes.overall_best[node] && (
+        {graph.island_best.includes(id) && graph.overall_best !== id && (
           <span className="tag network-badge-best">
             <span className="network-best-mark" />
             Island best
@@ -165,7 +179,7 @@ function ClusterDetails({
         <div>
           <dt>Search steps in / out</dt>
           <dd>
-            {nodes.in_degree[node]} / {nodes.out_degree[node]}
+            {steps.into.get(id) ?? 0} / {steps.out.get(id) ?? 0}
           </dd>
         </div>
         <div>

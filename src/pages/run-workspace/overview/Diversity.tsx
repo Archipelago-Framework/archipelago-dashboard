@@ -15,16 +15,18 @@ import './diversity.css';
 
 function useDiversity({ histories, result }: OverviewData) {
   const within = useMemo(() => meanDiversity(histories), [histories]);
-  const separation = result.separation;
+  const divergence = result.analyses.divergence;
   const between = useMemo(
     () =>
-      windowValues(separation).flatMap((values, i) => {
-        const value = meanOf(values);
-        return value === null ? [] : [{ generation: separation.windows.from_generation[i]!, value }];
-      }),
-    [separation]
+      divergence.status === 'ready'
+        ? windowValues(divergence).flatMap((values, i) => {
+            const value = meanOf(values);
+            return value === null ? [] : [{ generation: divergence.windows.from_generation[i]!, value }];
+          })
+        : [],
+    [divergence]
   );
-  const pairs = useMemo(() => wholeRunPairs(separation), [separation]);
+  const pairs = useMemo(() => (divergence.status === 'ready' ? wholeRunPairs(divergence) : []), [divergence]);
   return { within, between, pairs };
 }
 
@@ -183,7 +185,7 @@ export default function Diversity({ data }: { data: OverviewData }) {
       tab="divergence"
     >
       <Headline {...diversity} />
-      <Trends {...diversity} metric={describeDiversity(data.result.generation_history)} />
+      <Trends {...diversity} metric={describeDiversity(data.result.history)} />
     </OverviewCard>
   );
 }

@@ -2,14 +2,14 @@
 
 **Archipelago** is an explainability platform for distributed (island-model) evolutionary algorithms.
 
-This is the dashboard for Archipelago. It starts runs on the [backend](https://github.com/FYP-Archipelago/archipelago-backend), shows the search trajectory network live as a run progresses, and presents migration, clustering, convergence and explainability analysis for each run. The clustering and analysis happen in the [archipelago](https://github.com/FYP-Archipelago/archipelago) module.
+This is the dashboard for Archipelago. It starts runs on the [backend](https://github.com/Archipelago-Framework/archipelago-backend), shows the search trajectory network live as a run progresses, and presents migration, clustering, convergence and explainability analysis for each run. The clustering and analysis happen in the [archipelago](https://github.com/Archipelago-Framework/archipelago) module.
 
 ## Development
 
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/FYP-Archipelago/archipelago-dashboard
+   git clone https://github.com/Archipelago-Framework/archipelago-dashboard
    cd archipelago-dashboard
    ```
 
@@ -25,7 +25,7 @@ This is the dashboard for Archipelago. It starts runs on the [backend](https://g
    cp .env.example .env
    ```
 
-4. Start the [backend](https://github.com/FYP-Archipelago/archipelago-backend#development), then start the dashboard and open <http://127.0.0.1:5173>:
+4. Start the [backend](https://github.com/Archipelago-Framework/archipelago-backend#development), then start the dashboard and open <http://127.0.0.1:5173>:
 
    ```bash
    bun run dev

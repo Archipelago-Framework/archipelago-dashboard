@@ -117,7 +117,7 @@ describe('RunWorkspace loading', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     let status: 'running' | 'done' = 'running';
     const fetchMock = await openApp('/runs/run-1/convergence', {
-      'GET /runs/run-1': () => ({ body: makeRun('run-1', { status }) }),
+      'GET /runs/run-1': () => ({ body: makeRun('run-1', { status, stream: false }) }),
       'GET /runs/run-1/result': () => ({ body: makeResult() }),
     });
     await settle();
@@ -156,9 +156,9 @@ describe('RunWorkspace loading', () => {
     });
     await settle();
 
-    expect(screen.getByText('The run failed in the runner')).toBeTruthy();
+    expect(screen.getByText('Failed during the run')).toBeTruthy();
     expect(screen.getByText('island 2 lost its connection')).toBeTruthy();
-    expect(screen.getByText('The run failed')).toBeTruthy();
+    expect(screen.getByText('No result for this run')).toBeTruthy();
     expect(requests(fetchMock, 'GET', '/runs/run-1/result')).toBe(0);
   });
 });
@@ -336,7 +336,7 @@ describe('RunWorkspace delete', () => {
     fireEvent.click(button('Delete run'));
     await settle();
 
-    expect(screen.getByText('run cleanup is still in progress')).toBeTruthy();
+    expect(await screen.findByText('run cleanup is still in progress')).toBeTruthy();
     expect(window.location.pathname).toBe('/runs/run-1');
   });
 });

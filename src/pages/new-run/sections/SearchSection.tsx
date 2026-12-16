@@ -22,6 +22,7 @@ function NumberTile({ id, label, value, onChange, error, hint, placeholder, chil
       <input
         id={id}
         className={`search-setting-input numeric${error ? ' search-setting-input-invalid' : ''}`}
+        aria-invalid={Boolean(error)}
         inputMode="numeric"
         placeholder={placeholder}
         value={value}

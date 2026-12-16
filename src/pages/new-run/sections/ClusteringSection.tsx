@@ -123,14 +123,15 @@ function DetailSlider({ clustering, patchCluster }: Pick<ClusteringProps, 'clust
 function AdvancedPanel({ clustering, errors, patchCluster, setClusterText }: ClusteringProps) {
   const groups = [...STAGES.map((stage) => ({ key: stage.key as ClusteringStage | null, label: stage.label })), { key: null, label: 'General' }];
   const settingCount = ADVANCED.filter((field) => !field.stage || clustering[field.stage]).length + 1;
+  const invalid = ADVANCED.some((field) => (!field.stage || clustering[field.stage]) && errors[`clustering.${field.key}`]);
 
   return (
     <details className="clustering-advanced">
       <summary>
         <Icon name="chevR" size={14} />
         <span className="advanced-settings-title">Advanced Clustering Settings</span>
-        <span className="advanced-settings-summary">
-          {settingCount} settings · detail {clustering.detail.toFixed(1)}
+        <span className={`advanced-settings-summary${invalid ? ' new-run-fold-invalid' : ''}`}>
+          {invalid ? 'Needs attention' : `${settingCount} settings · detail ${clustering.detail.toFixed(1)}`}
         </span>
       </summary>
       <div className="advanced-settings-body">

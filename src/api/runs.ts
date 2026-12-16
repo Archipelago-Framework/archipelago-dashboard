@@ -6,6 +6,10 @@ export const NAME_MAX = 100;
 
 export const isFinished = (status: RunStatusName) => status === 'done' || status === 'failed' || status === 'cancelled';
 
+const STREAMING: RunStatusName[] = ['queued', 'running', 'clustering', 'analysing'];
+
+export const isStreamingRun = (run: Run) => run.stream && STREAMING.includes(run.status);
+
 type RunQuery = { status?: RunStatusName; cursor?: string };
 
 export function getRuns(query: RunQuery, signal?: AbortSignal): Promise<RunPage> {
@@ -39,3 +43,9 @@ export function renameRun(id: string, name: string): Promise<Run> {
 export function deleteRun(id: string): Promise<void> {
   return request<void>('DELETE', runPath(id));
 }
+
+export const FAILED_IN: Record<NonNullable<Run['error']>['phase'], string> = {
+  runner: 'Failed during the run',
+  clustering: 'Failed during clustering',
+  internal: 'Failed in the backend',
+};

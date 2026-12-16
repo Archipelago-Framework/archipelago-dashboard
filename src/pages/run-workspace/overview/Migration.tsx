@@ -26,11 +26,11 @@ export default function Migration({ data }: { data: OverviewData }) {
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const touch = useTouchHold(() => setFocusIsland(null));
   const maximising = data.result.run.maximising;
-  const analysis = data.result.explainability.migration_outcomes;
-  const outcomes = useMemo(() => (analysis.status === 'ready' ? classify(analysis.outcomes, maximising) : []), [analysis, maximising]);
+  const analysis = data.result.analyses.migration_outcomes;
+  const outcomes = useMemo(() => (analysis.status === 'ready' ? classify(analysis, maximising) : []), [analysis, maximising]);
   const beat = countBy(outcomes, (item) => item.beat, BEAT_KEYS);
   const beatShare = outcomes.length ? (beat.arrived + beat.descendant) / outcomes.length : null;
-  const arrivals = useMemo(() => arrivalsOf(data.result.graph), [data]);
+  const arrivals = useMemo(() => arrivalsOf(data.result.search.graph), [data]);
   const kindOf = (from: number | null, to: number | null): Kind => {
     if (from === null || to === null || from === to) return 'same';
     return (maximising ? from > to : from < to) ? 'lift' : 'behind';

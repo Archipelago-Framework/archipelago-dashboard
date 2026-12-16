@@ -4,11 +4,11 @@ import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import { fitness, numberFormat, plural } from '@/format.ts';
 import { usePhoneLayout } from '@/responsive.ts';
-import type { LonAnalysis, Run, RunResult } from '@/types.ts';
+import type { Optima as OptimaAnalysis, Run, RunResult } from '@/types.ts';
 
 import { MenuButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
-import { EmptyState, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
+import { AnalysisUnavailable, IslandSwatch, NoResult, type ResultQuery } from '../shared.tsx';
 import GpBadge from './GpBadge.tsx';
 import IslandBests from './IslandBests.tsx';
 import OptimaGraph, { type LegendItem, type SavedView } from './OptimaGraph.tsx';
@@ -17,7 +17,7 @@ import { FUNNEL_COLORS, funnelSlots, GLOBAL_COLOR, MIGRATION_COLOR, type GraphNo
 import '@/pages/run-workspace/viewer/viewer.css';
 import './optima.css';
 
-// One node ringed as the global optimum: a sphere's whole landscape.
+// One node ringed as the global optimum: a sphere's whole optima network.
 function SingleOptimum() {
   return (
     <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
@@ -27,8 +27,8 @@ function SingleOptimum() {
   );
 }
 
-export function landscapeDomain(landscape: LonAnalysis) {
-  return [...landscape.reference.optima, ...landscape.paths.basins].map((node) => node.fitness);
+export function networkDomain(network: OptimaAnalysis) {
+  return [...network.reference.optima, ...network.paths.basins].map((node) => node.fitness);
 }
 
 type GraphSettings = {
@@ -47,7 +47,7 @@ type GraphSettings = {
 };
 
 // Basins joined by path moves or migrations, largest first: islands whose paths never meet form separate groups.
-function groups({ basins, edges, migrations }: LonAnalysis['paths']): Set<string>[] {
+function groups({ basins, edges, migrations }: OptimaAnalysis['paths']): Set<string>[] {
   const next = new Map(basins.map((basin) => [basin.id, [] as string[]]));
   for (const [a, b] of [...edges, ...migrations.map((m) => [m.source, m.target] as const)]) {
     next.get(a)?.push(b);
@@ -131,8 +131,8 @@ function linkedNode(location: string | null, graph: 'reference' | 'paths', ids: 
   return index >= 0 ? index : null;
 }
 
-export function ReferenceGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
-  const { reference } = landscape;
+export function ReferenceGraph({ network, location = null, onOpen, views, ...shared }: { network: OptimaAnalysis } & GraphSettings) {
+  const { reference } = network;
   const { nodes, globals, legend } = useMemo(() => {
     const { slotOf, global, named, rest } = funnelSlots(reference.optima);
     const bottoms = new Map(reference.optima.map((optimum) => [optimum.id, optimum.fitness]));
@@ -158,6 +158,11 @@ export function ReferenceGraph({ landscape, location = null, onOpen, views, ...s
             The problem’s own local optima, sampled once per instance by iterated local search. Arrows point to the better optimum a kick escaped to.
           </p>
           <p className="network-panel-hint">A funnel is the set of optima that drain to one bottom: an optimum the search couldn’t escape.</p>
+          <p className="network-panel-hint">
+            Reference sampled by {reference.method} with {numberFormat.format(reference.starts)} chains; each stops after{' '}
+            {numberFormat.format(reference.patience)} failed kicks in a row (cap {numberFormat.format(reference.kick_cap)});{' '}
+            {numberFormat.format(reference.capped)} hit the cap.
+          </p>
         </>
       }
       saved={views?.reference}
@@ -189,19 +194,19 @@ export function ReferenceGraph({ landscape, location = null, onOpen, views, ...s
   );
 }
 
-export function PathsGraph({ landscape, location = null, onOpen, views, ...shared }: { landscape: LonAnalysis } & GraphSettings) {
-  const found = useMemo(() => groups(landscape.paths), [landscape.paths]);
+export function PathsGraph({ network, location = null, onOpen, views, ...shared }: { network: OptimaAnalysis } & GraphSettings) {
+  const found = useMemo(() => groups(network.paths), [network.paths]);
   const [choice, setChoice] = useState(-1);
   const group = shared.compact ? undefined : found[choice];
   const { basins, edges, migrations } = useMemo(() => {
-    const { paths } = landscape;
+    const { paths } = network;
     if (!group) return paths;
     return {
       basins: paths.basins.filter((basin) => group.has(basin.id)),
       edges: paths.edges.filter(([a, b]) => group.has(a) && group.has(b)),
       migrations: paths.migrations.filter((m) => group.has(m.source) && group.has(m.target)),
     };
-  }, [landscape, group]);
+  }, [network, group]);
   const { nodes, palette, islands, globals } = useMemo(() => {
     const islands = [...new Set(basins.map((basin) => basin.island))].sort((a, b) => a - b);
     return {
@@ -299,39 +304,34 @@ export function PathsGraph({ landscape, location = null, onOpen, views, ...share
 }
 
 function Optima({ run, result, location, views }: { run: Run; result: RunResult; location: string | null; views: OptimaViews }) {
-  const lon = result.explainability.lon;
+  const network = result.analyses.optima;
   const maximising = result.run.maximising;
-  const domain = useMemo(() => (lon.status === 'ready' ? landscapeDomain(lon) : []), [lon]);
-  if (lon.status === 'unavailable')
+  const domain = useMemo(() => (network.status === 'ready' ? networkDomain(network) : []), [network]);
+  if (network.status === 'unavailable' && result.run.benchmark === 'sphere')
     return (
       <section className="card">
-        {result.run.benchmark === 'sphere' ? (
-          <div className="empty-state">
-            <SingleOptimum />
-            <h3>Sphere has a single optimum</h3>
-            <p className="ink-2">Every start moves to the same centre, so there is no landscape to map: all islands end in one basin.</p>
-          </div>
-        ) : (
-          <EmptyState icon="optima" title="No landscape for this run">
-            <p className="ink-2">{lon.detail}</p>
-          </EmptyState>
-        )}
+        <div className="empty-state">
+          <SingleOptimum />
+          <h3>Sphere has a single optimum</h3>
+          <p className="ink-2">Every start moves to the same centre, so there is no optima network to map: all islands end in one basin.</p>
+        </div>
       </section>
     );
+  if (network.status === 'unavailable') return <AnalysisUnavailable name="optima network" detail={network.detail} />;
   const graph = { run, maximising, domain, location, views };
   return (
     <div className="optima-page">
       <div className="optima-graphs">
-        <ReferenceGraph landscape={lon} {...graph} notice={lon.problem === 'GP' ? <GpBadge /> : undefined} />
-        <PathsGraph landscape={lon} {...graph} />
+        <ReferenceGraph network={network} {...graph} notice={network.problem === 'GP' ? <GpBadge /> : undefined} />
+        <PathsGraph network={network} {...graph} />
       </div>
-      <IslandBests landscape={lon} maximising={maximising} />
+      <IslandBests network={network} maximising={maximising} />
     </div>
   );
 }
 
-// The landscape the Overview previews, when there is one.
-export const previewLandscape = (lon: RunResult['explainability']['lon']) => (lon.status === 'ready' ? lon : null);
+// The optima network the Overview previews, when there is one.
+export const previewNetwork = (network: RunResult['analyses']['optima']) => (network.status === 'ready' ? network : null);
 
 export default function OptimaTab({ run, result, location, views }: { run: Run; result: ResultQuery; location: string | null; views: OptimaViews }) {
   if (!result.data) return <NoResult run={run} result={result} />;

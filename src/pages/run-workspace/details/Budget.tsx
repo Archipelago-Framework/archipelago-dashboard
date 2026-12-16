@@ -20,17 +20,17 @@ const percent = (share: number) => `${Math.floor(share * 100)}%`;
 const width = (share: number) => `${Math.min(share, 1) * 100}%`;
 
 function islandUse(result: RunResult): IslandUse[] {
-  return historyByIsland(result.generation_history).map((history) => ({
+  return historyByIsland(result.history).map((history) => ({
     island: history.island,
     // Generations count from 0.
     generations: (history.generation.at(-1) ?? 0) + 1,
     evaluations: history.evaluations.at(-1) ?? null,
-    end: result.island_ends.find((end) => end.island_id === history.island) ?? null,
+    end: result.islands.find((island) => island.island === history.island)?.end ?? null,
   }));
 }
 
 // An island with no island_end, which the runner skips for one that crashed, gets a striped dot.
-const markerOf = (end: IslandEnd | null) => (end ? REASONS[end.termination_reason].marker : 'budget-marker-missing');
+const markerOf = (end: IslandEnd | null) => (end ? REASONS[end.reason].marker : 'budget-marker-missing');
 
 // Dots whose islands stopped within 3.5% of the target of a neighbour would overlap, so they form one cluster.
 function clustersOf(islands: IslandUse[], target: number): Cluster[] {
@@ -73,7 +73,7 @@ export default function Budget({ run, result }: { run: Run; result: RunResult })
   const startOf = (index: number) => shares.slice(0, index).reduce((sum, value) => sum + value, 0);
   const clusters = clustersOf(islands, target);
   const reasons = new Map<TerminationReason, number>();
-  for (const { end } of islands) if (end) reasons.set(end.termination_reason, (reasons.get(end.termination_reason) ?? 0) + 1);
+  for (const { end } of islands) if (end) reasons.set(end.reason, (reasons.get(end.reason) ?? 0) + 1);
   const missing = islands.filter((island) => !island.end).length;
   const keyEntries = [
     ...[...reasons]

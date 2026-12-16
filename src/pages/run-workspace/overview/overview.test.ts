@@ -12,6 +12,7 @@ const island = (id: number, evaluations: number[], bestSoFar: number[]): IslandH
   best: bestSoFar,
   bestSoFar,
   mean: bestSoFar,
+  std: bestSoFar.map(() => null),
   diversity: bestSoFar.map(() => null),
 });
 

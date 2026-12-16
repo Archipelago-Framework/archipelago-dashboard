@@ -107,6 +107,9 @@
   stroke-width: 2;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .chart-y-tick {
+    animation: chart-tick-in 0.4s var(--ease) both;
+  }
   .chart-line {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
@@ -136,6 +139,11 @@
   .chart-span,
   .chart-ring {
     animation: reveal-after-draw 0.4s ease-out var(--chart-draw-duration) both;
+  }
+}
+@keyframes chart-tick-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes draw-line {

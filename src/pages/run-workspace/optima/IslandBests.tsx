@@ -3,7 +3,7 @@ import { useMemo, useState, type CSSProperties, type PointerEvent, type ReactNod
 import { islandColor } from '@/colors.ts';
 import { fitness, numberFormat, plural } from '@/format.ts';
 import { usePhoneLayout } from '@/responsive.ts';
-import type { LonAnalysis } from '@/types.ts';
+import type { Optima } from '@/types.ts';
 
 import AnalysisInfo from '../AnalysisInfo.tsx';
 import FloatingTip from '../FloatingTip.tsx';
@@ -13,7 +13,7 @@ import { FUNNEL_COLORS, funnelSlots } from './optimaScene.ts';
 import './island-bests.css';
 
 type Bottom = { value: number; color: string; size: number; global: boolean };
-type Depth = LonAnalysis['depths'][number];
+type Depth = Optima['depths'][number];
 
 type BestsScale = {
   bottoms: Bottom[];
@@ -136,7 +136,7 @@ function BestsLine({ bottoms, depths, at, best, worst, note, picked, onPick, det
 }
 
 // A funnel bottom's card: its fitness, how many optima drain to it, and how many islands got past it.
-function BottomCard({ bottom, depths, maximising }: { bottom: Bottom; depths: LonAnalysis['depths']; maximising: boolean }) {
+function BottomCard({ bottom, depths, maximising }: { bottom: Bottom; depths: Optima['depths']; maximising: boolean }) {
   const past = depths.filter((depth) => (maximising ? depth.fitness > bottom.value : depth.fitness < bottom.value)).length;
   const reached = depths.filter((depth) => depth.fitness === bottom.value).length;
   return (
@@ -165,8 +165,8 @@ function BottomCard({ bottom, depths, maximising }: { bottom: Bottom; depths: Lo
 }
 
 // Each island's best basin against the reference LON's funnel bottoms: rows on laptops, one shared line on phones.
-export default function IslandBests({ landscape, maximising }: { landscape: LonAnalysis; maximising: boolean }) {
-  const { optima } = landscape.reference;
+export default function IslandBests({ network, maximising }: { network: Optima; maximising: boolean }) {
+  const { optima } = network.reference;
   // Each bottom in its funnel's colour from the Reference LON legend.
   const bottoms = useMemo(() => {
     const { slotOf } = funnelSlots(optima);
@@ -185,19 +185,19 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
   const [hover, setHover] = useState<{ index: number; x: number; y: number } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const phone = usePhoneLayout();
-  const values = [...bottoms.map((bottom) => bottom.value), ...landscape.depths.map((depth) => depth.fitness)];
+  const values = [...bottoms.map((bottom) => bottom.value), ...network.depths.map((depth) => depth.fitness)];
   const best = maximising ? Math.max(...values) : Math.min(...values);
   const worst = maximising ? Math.min(...values) : Math.max(...values);
   // Better on the left, zoomed to the funnel bottoms and island bests.
   const at = (value: number) => (best === worst ? 50 : (100 * (value - best)) / (worst - best));
-  const note = (depth: LonAnalysis['depths'][number]) =>
-    landscape.target !== null && depth.fitness === landscape.target
+  const note = (depth: Optima['depths'][number]) =>
+    network.target !== null && depth.fitness === network.target
       ? 'the global optimum'
       : `better than ${numberFormat.format(depth.deeper_than)} of ${numberFormat.format(bottoms.length)}`;
   // On phones the picked bottom's card sits under the line, before the values; on laptops under the rows.
   const details = picked !== null && bottoms[picked] && (
     <TapDetails label="Picked funnel bottom" onClose={() => setPicked(null)}>
-      <BottomCard bottom={bottoms[picked]!} depths={landscape.depths} maximising={maximising} />
+      <BottomCard bottom={bottoms[picked]!} depths={network.depths} maximising={maximising} />
     </TapDetails>
   );
   return (
@@ -217,11 +217,11 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
       {!phone ? (
         <div className="optima-rows">
           {/* Each bottom's line runs down through every island's track, so an island's best reads against it. */}
-          <div className="optima-depth-guides" style={{ gridRow: `1 / ${landscape.depths.length + 2}` }} aria-hidden="true">
+          <div className="optima-depth-guides" style={{ gridRow: `1 / ${network.depths.length + 2}` }} aria-hidden="true">
             {bottoms.map(({ value, color }, i) => (
               <i
                 key={i}
-                className={landscape.target !== null && value === landscape.target ? 'optima-depth-global' : undefined}
+                className={network.target !== null && value === network.target ? 'optima-depth-global' : undefined}
                 style={{ '--at': `${at(value)}%`, '--funnel': color } as CSSProperties}
               />
             ))}
@@ -235,7 +235,7 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
                   bottom={bottom}
                   index={i}
                   at={at(bottom.value)}
-                  tall={landscape.target !== null && bottom.value === landscape.target}
+                  tall={network.target !== null && bottom.value === network.target}
                   picked={picked === i}
                   onPick={setPicked}
                   onHover={setHover}
@@ -244,7 +244,7 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
             </div>
             <span />
           </div>
-          {landscape.depths.map((depth, row) => (
+          {network.depths.map((depth, row) => (
             <div className="optima-row" key={depth.island} style={{ gridRow: row + 2 }}>
               <span className="optima-label">
                 <IslandSwatch island={depth.island} />
@@ -263,7 +263,7 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
               </span>
             </div>
           ))}
-          <div className="optima-row optima-depth-ends muted" style={{ gridRow: landscape.depths.length + 2 }}>
+          <div className="optima-row optima-depth-ends muted" style={{ gridRow: network.depths.length + 2 }}>
             <div>
               <span>{fitness(best)} · better</span>
               <span>worse · {fitness(worst)}</span>
@@ -273,7 +273,7 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
       ) : (
         <BestsLine
           bottoms={bottoms}
-          depths={landscape.depths}
+          depths={network.depths}
           at={at}
           best={best}
           worst={worst}
@@ -285,7 +285,7 @@ export default function IslandBests({ landscape, maximising }: { landscape: LonA
       )}
       {hover && bottoms[hover.index] && (
         <FloatingTip x={hover.x} y={hover.y}>
-          <BottomCard bottom={bottoms[hover.index]!} depths={landscape.depths} maximising={maximising} />
+          <BottomCard bottom={bottoms[hover.index]!} depths={network.depths} maximising={maximising} />
         </FloatingTip>
       )}
       {!phone && details}

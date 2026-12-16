@@ -11,7 +11,7 @@ describe('fitness height', () => {
   it('ranks clusters by best fitness, better lower, whichever way fitness points', () => {
     // Best fitness 80, 90, 60, 60, 60 while the means rank the clusters differently, so a height drawn from the mean
     // would not match. The three clusters tied at the best share the lowest height.
-    const minimising = makeResult().graph;
+    const minimising = makeResult().search.graph;
     const expected = [0, 0.9, -0.9, -0.9, -0.9];
     expect(heights(minimising, false)).toEqual(expected.map(Math.fround));
 

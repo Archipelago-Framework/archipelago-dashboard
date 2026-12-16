@@ -85,7 +85,7 @@ function CohortStrip({ shares, foreign, mean }: { shares: number[]; foreign: num
 export default function Stats({ lineage, best }: { lineage: BestLineage; best: IslandBest }) {
   const shares = lineage.cohort_foreign_shares;
   const foreign = foreignShare(lineage);
-  const top = lineage.founders.find((founder) => founder.island_id !== lineage.island_id);
+  const top = lineage.founders.find((founder) => founder.island !== lineage.island);
   const shownForeign = useCountUp(foreign);
   const shownAncestry = useCountUp(lineage.ancestry_size);
   return (
@@ -94,7 +94,7 @@ export default function Stats({ lineage, best }: { lineage: BestLineage; best: I
         <span className="muted">Inherited from other islands</span>
         <strong>{percent(shownForeign)}</strong>
         <span className="stat-note">
-          {top ? `Most from Island ${top.island_id}'s founders (${percent(top.share)})` : `All from Island ${lineage.island_id}'s own founders`}
+          {top ? `Most from Island ${top.island}'s founders (${percent(top.share)})` : `All from Island ${lineage.island}'s own founders`}
         </span>
       </div>
       <div>
@@ -115,8 +115,8 @@ export default function Stats({ lineage, best }: { lineage: BestLineage; best: I
             Against the {numberFormat.format(shares.length)} others in its generation
             <AnalysisInfo title="Against the others in its generation">
               <p>
-                Each dot is another individual Island {lineage.island_id} evaluated in generation {best.generation}, placed by how much of it came
-                from other islands. The solid mark is the best and the dashed one their average. The scale is zoomed, so read its two ends.
+                Each dot is another individual Island {lineage.island} evaluated in generation {best.generation}, placed by how much of it came from
+                other islands. The solid mark is the best and the dashed one their average. The scale is zoomed, so read its two ends.
               </p>
             </AnalysisInfo>
           </span>

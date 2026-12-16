@@ -67,7 +67,7 @@ const KEY_TEXT: Record<string, string> = {
 
 type Hover = { kind: 'lane'; island: number } | { kind: 'band'; index: number; nearRight: boolean };
 
-function LaneTip({ lane, best, end, axis, style }: { lane: Lane; best?: IslandBest; end?: IslandEnd; axis: Axis; style: CSSProperties }) {
+function LaneTip({ lane, best, end, axis, style }: { lane: Lane; best: IslandBest | null; end: IslandEnd | null; axis: Axis; style: CSSProperties }) {
   return (
     <div className="hover-tip run-timeline-tip" style={style}>
       <div className="hover-tip-title">
@@ -100,12 +100,12 @@ function LaneTip({ lane, best, end, axis, style }: { lane: Lane; best?: IslandBe
 // bigger ones), dashed after its last, and a marker for why it stopped.
 function Timeline({ data, improvement }: { data: OverviewData; improvement: Improvement }) {
   const { histories, axis, curve } = data;
-  const ends = data.result.island_ends;
-  const best = data.best && data.bestX !== null ? { island: data.best.island_id, x: data.bestX } : null;
+  const best = data.best && data.bestX !== null ? { island: data.result.run.best_island!, x: data.bestX } : null;
   const [ref, size] = useSize();
   const [hover, setHover] = useState<Hover | null>(null);
   const lanes = useMemo(() => histories.flatMap((history) => laneOf(history, axis, improvement) ?? []), [histories, axis, improvement]);
-  const endOf = (island: number) => ends.find((end) => end.island_id === island);
+  const islandOf = (island: number) => data.result.islands.find((entry) => entry.island === island);
+  const endOf = (island: number) => islandOf(island)?.end ?? null;
 
   const width = Math.max(size.width, MIN_WIDTH);
   const scrolls = size.width < width;
@@ -158,7 +158,7 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
   // One key entry per marker shape in use.
   const stopKeys = new Map<string, TerminationReason | null>();
   for (const lane of lanes) {
-    const reason = endOf(lane.island)?.termination_reason ?? null;
+    const reason = endOf(lane.island)?.reason ?? null;
     const marker = reason === null ? 'missing' : REASONS[reason].marker;
     if (!stopKeys.has(marker)) stopKeys.set(marker, reason);
   }
@@ -236,7 +236,7 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
                       strokeWidth={1.5}
                     />
                     <g transform={`translate(${sx(lane.end)},${y})`}>
-                      <StopGlyph reason={end?.termination_reason ?? null} color={color} />
+                      <StopGlyph reason={end?.reason ?? null} color={color} />
                     </g>
                   </g>
                 );
@@ -316,7 +316,7 @@ function Timeline({ data, improvement }: { data: OverviewData; improvement: Impr
         {hoveredLane >= 0 && (
           <LaneTip
             lane={lanes[hoveredLane]!}
-            best={data.bests.find((best) => best.island_id === lanes[hoveredLane]!.island)}
+            best={islandOf(lanes[hoveredLane]!.island)?.best ?? null}
             end={endOf(lanes[hoveredLane]!.island)}
             axis={axis}
             style={{

@@ -42,6 +42,7 @@ export default function StagnationLimit({ form, error, setText, picks }: Props) 
       <input
         id="f-stagnation"
         className={`search-setting-input numeric search-stagnation-input${off ? ' search-stagnation-input-off' : ''}${error ? ' search-setting-input-invalid' : ''}`}
+        aria-invalid={Boolean(error)}
         inputMode="numeric"
         value={off ? 'Off' : form.text['termination.stagnation_generations']}
         spellCheck={false}

@@ -20,9 +20,10 @@ import './overview.css';
 // Below, the credit sits beside a wider diversity, and lineage closes across the page.
 function Overview({ run, result }: { run: Run; result: RunResult }) {
   const data = useMemo(() => overviewData(run, result), [run, result]);
-  const migrated = run.run_settings['migration.enabled'] && result.migration_routes.some((route) => route.migrants > 0);
-  const attractors = result.explainability.attractors;
-  const beside = attractors.status === 'ready' || migrated;
+  const migrated = run.run_settings['migration.enabled'] && result.migration.routes.some((route) => route.migrants > 0);
+  const { attractors, attribution, migration_outcomes } = result.analyses;
+  const outcomes = migrated && migration_outcomes.status === 'ready';
+  const beside = attractors.status === 'ready' || outcomes;
   return (
     <div className="overview">
       <div className="hero-slot">
@@ -35,16 +36,16 @@ function Overview({ run, result }: { run: Run; result: RunResult }) {
         </div>
         {beside && (
           <div className="overview-stack">
-            {attractors.status === 'ready' && <AttractorPreview analysis={attractors} runId={run.run_id} />}
-            {migrated && <Migration data={data} />}
+            {attractors.status === 'ready' && <AttractorPreview analysis={attractors} maximising={result.run.maximising} runId={run.run_id} />}
+            {outcomes && <Migration data={data} />}
           </div>
         )}
       </div>
-      <div className="overview-rest">
-        <Contributions data={data} />
+      <div className={`overview-rest${attribution.status === 'ready' ? '' : ' overview-rest-alone'}`}>
+        {attribution.status === 'ready' && <Contributions data={data} />}
         <Diversity data={data} />
       </div>
-      <OptimaPreview lon={result.explainability.lon} run={run} maximising={result.run.maximising} />
+      <OptimaPreview network={result.analyses.optima} run={run} maximising={result.run.maximising} />
       {migrated && <Lineage result={result} runId={run.run_id} />}
     </div>
   );

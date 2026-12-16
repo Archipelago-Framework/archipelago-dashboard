@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useRenameRun } from '@/api/queries.ts';
-import { isFinished, NAME_MAX } from '@/api/runs.ts';
+import { isFinished, isStreamingRun, NAME_MAX } from '@/api/runs.ts';
 import { useNow } from '@/clock.ts';
 import Icon, { type IconName } from '@/components/Icon.tsx';
 import Link from '@/components/Link.tsx';
 import Menu from '@/components/Menu.tsx';
 import { CancelRunDialog, DeleteRunDialog } from '@/components/RunDialogs.tsx';
+import { toastFailure } from '@/components/toast.tsx';
 import { ago, duration, longDateTime, TOPOLOGIES } from '@/format.ts';
 import { useCompactLayout } from '@/responsive.ts';
 import { navigate, rerunHref, RUN_TAB_LABELS, RUN_TABS, runHref, runsHref, type RunTab } from '@/route.ts';
@@ -26,20 +27,21 @@ const RUN_TAB_ICONS = {
   lineage: 'lineage',
   details: 'info',
 } satisfies Record<RunTab, IconName>;
+const LIVE_TABS: RunTab[] = ['search', 'convergence'];
 const MORE_VIEWS: RunTab[] = RUN_TABS.filter((tab) => tab !== 'overview' && tab !== 'search');
 
 // Active runs count up every second. The header shows when the run started or was created.
 function RunTime({ run }: { run: Run }) {
-  const counting = run.started_at !== null && run.finished_at === null && !isFinished(run.status);
+  const counting = run.search_started_at !== null && run.run_ended_at === null && !isFinished(run.status);
   const now = useNow(counting);
 
-  if (!run.started_at) return <span title={longDateTime(run.created_at)}>Created {ago(run.created_at)}</span>;
-  const startedAt = longDateTime(run.started_at);
-  if (run.finished_at) return <span>{startedAt}</span>;
+  if (!run.search_started_at) return <span title={longDateTime(run.created_at)}>Created {ago(run.created_at)}</span>;
+  const startedAt = longDateTime(run.search_started_at);
+  if (run.run_ended_at) return <span>{startedAt}</span>;
   return (
     <span>
       Started {startedAt}
-      {counting && ` · running for ${duration(now - Date.parse(run.started_at))}`}
+      {counting && ` · running for ${duration(now - Date.parse(run.search_started_at))}`}
     </span>
   );
 }
@@ -95,7 +97,8 @@ function RunName({ run }: { run: Run }) {
   const finish = () => {
     const name = draft?.trim();
     setDraft(null);
-    if (!discard.current && name && name !== run.run_name) rename.mutate(name);
+    if (!discard.current && name && name !== run.run_name)
+      rename.mutate(name, { onError: (error) => toastFailure("Couldn't rename the run", error) });
     discard.current = false;
   };
 
@@ -133,11 +136,6 @@ function RunName({ run }: { run: Run }) {
           </span>
         )}
       </h1>
-      {rename.isError && (
-        <span className="action-error" title={rename.error.message}>
-          Couldn&apos;t rename the run
-        </span>
-      )}
     </>
   );
 }
@@ -162,6 +160,8 @@ function RunMenu({ run }: { run: Run }) {
 
 // The underline slides between tabs; it is placed without a transition the first time.
 function Tabs({ run, tab }: { run: Run; tab: RunTab }) {
+  // During a streamed run only Search and Convergence show anything; the rest fill in when it finishes.
+  const later = (name: RunTab) => isStreamingRun(run) && !LIVE_TABS.includes(name);
   const id = run.run_id;
   const moreTab = MORE_VIEWS.includes(tab) ? tab : null;
   const nav = useRef<HTMLElement>(null);
@@ -197,7 +197,7 @@ function Tabs({ run, tab }: { run: Run; tab: RunTab }) {
       {RUN_TABS.map((name) => (
         <Link
           key={name}
-          className={`run-tab${name === tab ? ' run-tab-active' : ''}${MORE_VIEWS.includes(name) ? ' run-tab-secondary' : ''}`}
+          className={`run-tab${name === tab ? ' run-tab-active' : ''}${MORE_VIEWS.includes(name) ? ' run-tab-secondary' : ''}${later(name) ? ' run-tab-later' : ''}`}
           href={runHref(id, name)}
           aria-current={name === tab ? 'page' : undefined}
         >

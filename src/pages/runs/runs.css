@@ -77,7 +77,10 @@
   color: var(--ink);
 }
 .table-note {
-  padding: 40px 14px !important;
+  position: sticky;
+  left: 0;
+  width: 100%;
+  padding: 40px 14px;
   text-align: center;
   color: var(--muted);
 }

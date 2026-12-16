@@ -6,7 +6,7 @@ import { markedMoments, momentsOf, placedGenerations } from './dominant.ts';
 
 const step = (id: string, generation: number, moments: LineageMoment[] = [], share = 1): LineageStep => ({
   individual_id: id,
-  island_id: 0,
+  island: 0,
   generation,
   fitness: 1,
   operator: null,

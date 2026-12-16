@@ -8,6 +8,9 @@ import type { Presets } from '@/types.ts';
 
 import NewRunPage from './NewRunPage.tsx';
 
+const { toastFailure } = vi.hoisted(() => ({ toastFailure: vi.fn() }));
+vi.mock('@/components/toast.tsx', () => ({ toastFailure }));
+
 type CreateReply = { status: number; body: unknown };
 
 // Renders the page on fake timers, so the start button's delays can be stepped through.
@@ -95,7 +98,7 @@ describe('NewRunPage start', () => {
     fireEvent.click(start);
     await wait(400);
     expect(start.textContent).toBe('Couldn’t start');
-    expect(screen.getByText('runner unreachable')).toBeTruthy();
+    expect(toastFailure).toHaveBeenCalledWith("Couldn't start the run", expect.objectContaining({ message: 'runner unreachable' }));
 
     await wait(1600);
     expect(start.disabled).toBe(false);
@@ -104,7 +107,7 @@ describe('NewRunPage start', () => {
 
     expect(runRequests(fetchMock)).toHaveLength(2);
     expect(start.textContent).toBe('Run started');
-    expect(screen.queryByText('runner unreachable')).toBeNull();
+    expect(toastFailure).toHaveBeenCalledTimes(1);
   });
 
   it('cannot start while a field is invalid', async () => {
@@ -116,7 +119,7 @@ describe('NewRunPage start', () => {
     await wait(400);
 
     expect(start.disabled).toBe(true);
-    expect(screen.getByText('Fix the highlighted field to start.')).toBeTruthy();
+    expect(screen.getByText('Fix the highlighted field.')).toBeTruthy();
     expect(runRequests(fetchMock)).toHaveLength(0);
   });
 });
@@ -368,7 +371,7 @@ describe('NewRunPage form', () => {
     fireEvent.pointerMove(plot, { clientX: 900, pointerId: 1 });
     expect(limit.value).toBe('200');
     fireEvent.change(limit, { target: { value: '201' } });
-    expect(limit.closest('.search-stagnation')!.textContent).toContain('Must not exceed target generations');
+    expect(limit.closest('.search-stagnation')!.textContent).toContain("Can't be more than the target generations.");
 
     fireEvent.click(within(limit.closest('.search-stagnation')!).getByText('Off'));
     expect(limit.value).toBe('Off');
@@ -391,7 +394,7 @@ describe('NewRunPage form', () => {
     expect(migrants.value).toBe('99');
 
     fireEvent.change(migrants, { target: { value: '100' } });
-    expect(screen.getByText("Must be below the island's population of 100")).toBeTruthy();
+    expect(screen.getByText("Must be below the island's population of 100.")).toBeTruthy();
     expect(start.disabled).toBe(true);
   });
 

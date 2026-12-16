@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { makeResult } from '@/test/fixtures.ts';
 import { button, findButton, renderWorkspace } from '@/test/workspace.tsx';
+import type { Convergence } from '@/types.ts';
 
 const pressed = (name: string) => button(name).getAttribute('aria-pressed');
 
@@ -34,6 +35,40 @@ describe('ConvergenceTab', () => {
     expect(screen.getByText('Higher is better')).toBeTruthy();
   });
 
+  it('shades each island’s mean ± one standard deviation behind the Spread switch, for mean fitness only', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(720);
+    await renderWorkspace('convergence');
+    const bands = () => document.querySelectorAll('.chart path[fill-opacity]').length;
+    expect(findButton(/^Spread/)).toBeUndefined();
+
+    fireEvent.click(button('Mean fitness'));
+    const spread = button(/^Spread/);
+    expect(spread.getAttribute('aria-checked')).toBe('false');
+    expect(bands()).toBe(0);
+
+    fireEvent.click(spread);
+    expect(bands()).toBeGreaterThan(0);
+    expect(screen.getByText(/^Band around each line/)).toBeTruthy();
+
+    fireEvent.click(button('Best so far'));
+    expect(findButton(/^Spread/)).toBeUndefined();
+    expect(bands()).toBe(0);
+  });
+
+  it('says how many individuals diversity was measured on only when the runner sampled them', async () => {
+    const result = makeResult();
+    await renderWorkspace('convergence', { result });
+    fireEvent.click(button('Diversity'));
+    expect(screen.queryByText(/sampled on/)).toBeNull();
+
+    cleanup();
+    await renderWorkspace('convergence', {
+      result: { ...result, history: { ...result.history, diversity_sample_size: result.history.island.map(() => 30) } },
+    });
+    fireEvent.click(button('Diversity'));
+    expect(screen.getByText(/\(sampled on 30 individuals\) · higher means a more varied population$/)).toBeTruthy();
+  });
+
   it('keeps at least one island on the chart', async () => {
     await renderWorkspace('convergence');
 
@@ -46,10 +81,10 @@ describe('ConvergenceTab', () => {
 
   it('hides the chart switch when the runner stopped no island on stagnation, even one that went the limit without improving', async () => {
     const result = makeResult();
-    result.island_ends = result.island_ends.map((end) => ({ ...end, termination_reason: 'max_evaluations' }));
+    result.islands = result.islands.map((island) => ({ ...island, end: { ...island.end!, reason: 'max_evaluations' } }));
     await renderWorkspace('convergence', { result });
 
-    expect(findButton('Stagnation markers')).toBeUndefined();
+    expect(findButton('Stagnation')).toBeUndefined();
     expect(screen.queryByText('Stagnated')).toBeNull();
   });
 
@@ -65,28 +100,30 @@ describe('ConvergenceTab', () => {
     const result = makeResult();
     // The logs show island 2 improving in its last generation, but below the runner's tolerance, so the runner's count
     // and stop reason are what the table shows. Island 1 went 2 generations without but used up its budget.
-    result.island_ends = result.island_ends.map((end) =>
-      end.island_id === 2
-        ? { ...end, termination_reason: 'stagnation', generations_since_improvement: 2 }
-        : { ...end, termination_reason: 'max_evaluations' }
-    );
+    result.islands = result.islands.map(({ island, best, end }) => ({
+      island,
+      best,
+      end: island === 2 ? { ...end!, reason: 'stagnation', since_improvement: 2 } : { ...end!, reason: 'max_evaluations' },
+    }));
     await renderWorkspace('convergence', { result });
     expect(flagged()).toEqual(['Island 2']);
     expect(document.querySelector('.stagnation-flag')!.parentElement!.textContent).toBe('2 generations (40%)Stagnated');
 
     cleanup();
-    await renderWorkspace('convergence', { result: makeResult({ island_ends: [] }) });
+    await renderWorkspace('convergence', { result: makeResult({ islands: makeResult().islands.map((island) => ({ ...island, end: null })) }) });
     expect(flagged()).toEqual([]);
   });
 
   it('labels stagnated islands and lets users turn their chart markers on without redrawing their lines', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(720);
     const result = makeResult();
-    result.island_ends = result.island_ends.map((end) => (end.island_id === 0 ? { ...end, termination_reason: 'max_evaluations' } : end));
-    result.generation_history.find((row) => row.island_id === 1 && row.generation === 4)!.mean_fitness = null;
+    result.islands = result.islands.map((island) =>
+      island.island === 0 ? { ...island, end: { ...island.end!, reason: 'max_evaluations' } } : island
+    );
+    result.history.mean[result.history.island.findIndex((island, i) => island === 1 && result.history.generation[i] === 4)] = null;
     await renderWorkspace('convergence', { result });
 
-    const markers = button('Stagnation markers');
+    const markers = button('Stagnation');
     const firstLine = document.querySelector('.chart-line');
     const firstCross = document.querySelector('.chart-end-cross')!;
     expect(markers.closest('.chart-card')).toBeTruthy();
@@ -129,16 +166,17 @@ describe('ConvergenceTab', () => {
     // Island 1 now keeps improving until the last generation, where it reaches the run's best of 55.
     // The worker puts the 99% and 99.9% points there, with nothing of the run after them.
     const result = makeResult();
-    const last = { island_id: 1, fitness: 55, after: 0 };
+    const last = { island: 1, fitness: 55, after: 0 };
     const levels = [0.99, 0.999].map((share) => ({ share, generation: { ...last, x: 4 }, evaluations: { ...last, x: 50 } }));
-    await renderWorkspace('convergence', { result: { ...result, convergence: { ...result.convergence!, final_fitness: 55, levels } } });
+    const convergence = { ...(result.analyses.convergence as Convergence), final_fitness: 55, levels };
+    await renderWorkspace('convergence', { result: { ...result, analyses: { ...result.analyses, convergence } } });
     expect(screen.getByText('No estimated convergence: the run was still improving at the end')).toBeTruthy();
   });
 
   it('falls back to generations when the runner logged no evaluation counts', async () => {
     const result = makeResult();
     await renderWorkspace('convergence', {
-      result: { ...result, generation_history: result.generation_history.map((row) => ({ ...row, evaluations_total: null })) },
+      result: { ...result, history: { ...result.history, evaluations: result.history.evaluations.map(() => null) } },
     });
 
     expect(button('Evaluations')).toHaveProperty('disabled', true);
