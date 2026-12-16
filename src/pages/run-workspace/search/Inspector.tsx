@@ -5,8 +5,8 @@ import { CopyHash } from '@/pages/run-workspace/viewer/controls.tsx';
 import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
 import type { Graph } from '@/types.ts';
 
-import type { TourState } from './renderer.ts';
-import type { Scene } from './scene.ts';
+import type { TourState } from '@/pages/run-workspace/viewer/graph/renderer.ts';
+import type { Scene } from '@/pages/run-workspace/viewer/graph/scene.ts';
 
 import '@/pages/run-workspace/viewer/inspector.css';
 import './inspector.css';

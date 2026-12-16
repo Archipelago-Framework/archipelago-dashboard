@@ -1,5 +1,6 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 
+import { plural } from '@/format.ts';
 import { maxOf } from '@/math.ts';
 import { niceTicks, useSize } from '@/pages/run-workspace/charts/LineChart.tsx';
 import { describeDiversity } from '@/pages/run-workspace/convergence/convergence.ts';
@@ -8,7 +9,7 @@ import { useCompactLayout } from '@/responsive.ts';
 import { ScrollRegion } from '@/pages/run-workspace/shared.tsx';
 
 import OverviewCard from './OverviewCard.tsx';
-import { capitalise, meanDiversity, percent, plural, type OverviewData } from './overview.ts';
+import { capitalise, meanDiversity, percent, type OverviewData } from './overview.ts';
 
 import './diversity.css';
 

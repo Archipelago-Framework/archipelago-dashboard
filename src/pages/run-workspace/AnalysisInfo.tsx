@@ -14,11 +14,11 @@ export default function AnalysisInfo({ title, className, children }: Props) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<CSSProperties | null>(null);
-  const open = position !== null;
+  const [popover, setPopover] = useState<{ position: CSSProperties; container: Element } | null>(null);
+  const open = popover !== null;
 
   const toggle = () => {
-    if (open) return setPosition(null);
+    if (open) return setPopover(null);
     const button = trigger.current!;
     const rect = button.getBoundingClientRect();
     const viewportRight = document.documentElement.clientWidth - EDGE;
@@ -33,16 +33,20 @@ export default function AnalysisInfo({ title, className, children }: Props) {
     const below = window.innerHeight - rect.bottom - GAP - EDGE;
     const above = rect.top - GAP - EDGE;
     const drop = below >= 240 || below >= above;
-    setPosition({
-      width,
-      left: Math.max(leftEdge, Math.min(preferredLeft, rightEdge - width)),
-      ...(drop ? { top: rect.bottom + GAP, maxHeight: below } : { bottom: window.innerHeight - rect.top + GAP, maxHeight: above }),
+    const fullScreen = document.fullscreenElement;
+    setPopover({
+      position: {
+        width,
+        left: Math.max(leftEdge, Math.min(preferredLeft, rightEdge - width)),
+        ...(drop ? { top: rect.bottom + GAP, maxHeight: below } : { bottom: window.innerHeight - rect.top + GAP, maxHeight: above }),
+      },
+      container: fullScreen?.contains(button) ? fullScreen : document.body,
     });
   };
 
   useEffect(() => {
     if (!open) return;
-    const dismiss = () => setPosition(null);
+    const dismiss = () => setPopover(null);
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!trigger.current?.contains(target) && !panel.current?.contains(target)) dismiss();
@@ -56,11 +60,13 @@ export default function AnalysisInfo({ title, className, children }: Props) {
     document.addEventListener('pointerdown', outside);
     document.addEventListener('scroll', scroll, true);
     document.addEventListener('keydown', escape);
+    document.addEventListener('fullscreenchange', dismiss);
     window.addEventListener('resize', dismiss);
     return () => {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('scroll', scroll, true);
       document.removeEventListener('keydown', escape);
+      document.removeEventListener('fullscreenchange', dismiss);
       window.removeEventListener('resize', dismiss);
     };
   }, [open]);
@@ -77,20 +83,20 @@ export default function AnalysisInfo({ title, className, children }: Props) {
         aria-describedby={open ? `${id}-description` : undefined}
         onClick={toggle}
         onBlur={(event) => {
-          if (event.relatedTarget && !panel.current?.contains(event.relatedTarget)) setPosition(null);
+          if (event.relatedTarget && !panel.current?.contains(event.relatedTarget)) setPopover(null);
         }}
       >
         <Icon name="help" size={15} />
       </button>
-      {position &&
+      {popover &&
         createPortal(
-          <div ref={panel} id={id} className="analysis-info" style={position}>
+          <div ref={panel} id={id} className="analysis-info" style={popover.position}>
             <strong>{title}</strong>
             <div className="analysis-info-copy" id={`${id}-description`}>
               {children}
             </div>
           </div>,
-          document.body
+          popover.container
         )}
     </>
   );

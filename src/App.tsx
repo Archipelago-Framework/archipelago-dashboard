@@ -19,7 +19,7 @@ export default function App() {
   const main = useRef<HTMLElement>(null);
   const { pathname, search } = window.location;
   useLayoutEffect(() => {
-    if (main.current && window.innerWidth <= 960) main.current.scrollTop = 0;
+    if (main.current) main.current.scrollTop = 0;
   }, [pathname, search]);
   return (
     <div className="app">

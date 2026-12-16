@@ -2,19 +2,10 @@ const PATHS = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   sidebar: <path d="M9 4v16M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />,
   sidebarOpen: <path d="M9 4v16m4-11 3 3-3 3M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />,
-  runs: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   dashboard: (
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M3 9h18m-11 0v11" />
-    </>
-  ),
-  network: (
-    <>
-      <circle cx="5.5" cy="12" r="2.5" />
-      <circle cx="18.5" cy="5.5" r="2.5" />
-      <circle cx="18.5" cy="18.5" r="2.5" />
-      <path d="m7.7 10.9 8.6-4.3m-8.6 6.5 8.6 4.3" />
     </>
   ),
   arrowsAcross: <path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4" />,
@@ -111,12 +102,6 @@ const PATHS = {
       <path d="M3 3v5h5" />
     </>
   ),
-  resetDisplay: (
-    <>
-      <path d="M3.5 12a8.5 8.5 0 1 1 3.3 6.7M3.5 7.5V12H8" />
-      <path d="M9.5 9h7m-7 5h7m-5-6.5v3m3 2v3" />
-    </>
-  ),
   download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   expand: <path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7" />,
   shrink: <path d="M4 14h6v6M10 14l-7 7M20 10h-6V4M14 10l7-7" />,
@@ -138,6 +123,14 @@ const PATHS = {
       <circle cx="12" cy="12" r="7" />
       <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
       <circle cx="12" cy="12" r="1.5" />
+    </>
+  ),
+  optima: (
+    <>
+      <circle cx="4.5" cy="5.5" r="2.5" />
+      <circle cx="12" cy="18" r="2.5" />
+      <circle cx="19.5" cy="5.5" r="2.5" />
+      <path d="M4.58 8Q5.15 15.98 9.53 17.59M14.47 17.59Q18.85 15.98 19.42 8" />
     </>
   ),
   converge: (

@@ -271,3 +271,17 @@
     margin: 2px 0 0;
   }
 }
+
+.arrival-pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .arrival-pages {
+    justify-content: space-between;
+  }
+}

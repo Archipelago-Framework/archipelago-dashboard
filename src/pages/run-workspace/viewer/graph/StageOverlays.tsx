@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 
-import type { Scene } from './scene.ts';
+import { HEIGHTS, type HeightMode, type Scene } from './scene.ts';
 
 type Hover = { node: number; x: number; y: number };
 
@@ -24,7 +24,8 @@ export function hoverStore() {
   };
 }
 
-export default function HoverTip({ scene, store }: { scene: Scene; store: ReturnType<typeof hoverStore> }) {
+// The hovered cluster's card, by the pointer.
+export function HoverTip({ scene, store }: { scene: Scene; store: ReturnType<typeof hoverStore> }) {
   const hover = useSyncExternalStore(store.subscribe, store.get);
   if (!hover || hover.node >= scene.count) return null;
   const i = hover.node;
@@ -44,6 +45,18 @@ export default function HoverTip({ scene, store }: { scene: Scene; store: Return
       <div className="hover-tip-row">
         Evaluations<b>{numberFormat.format(scene.visits[i]!)}</b>
       </div>
+    </div>
+  );
+}
+
+// Which end of the height is which, on the right edge of the stage.
+export function HeightScale({ height }: { height: HeightMode }) {
+  const { top, bottom } = HEIGHTS[height];
+  return (
+    <div className={`network-scale${top ? '' : ' network-scale-off'}`} aria-hidden="true">
+      <span>{top ?? ''}</span>
+      <i />
+      <span>{bottom ?? ''}</span>
     </div>
   );
 }

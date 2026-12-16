@@ -88,7 +88,6 @@ export function changeText(start: number, final: number): string {
 }
 
 export const percent = (share: number) => (share > 0 && share < 0.01 ? '<1%' : `${Math.round(share * 100)}%`);
-export const plural = (count: number, noun: string) => `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`;
 export const listed = (items: string[]) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

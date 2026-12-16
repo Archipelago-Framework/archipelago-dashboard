@@ -334,11 +334,7 @@ export default function AttractorPlot({
           </div>
         ) : (
           <p className="attractor-plot-empty">
-            {!islands.size
-              ? 'Select islands to show their stalls'
-              : scope.hasStalls
-                ? 'No stall locations could be plotted'
-                : 'No stalls met the threshold on the selected islands'}
+            {scope.hasStalls ? 'No stall locations could be plotted' : 'No stalls met the threshold on the selected islands'}
           </p>
         )}
         {stacked && <ZoomControl zoom={camera.scale} hasLocations={hasLocations} onZoom={zoomBy} corner />}

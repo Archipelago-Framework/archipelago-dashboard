@@ -68,11 +68,11 @@
 .overview-rest {
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
 }
-.overview-network {
+.overview-search {
   min-width: 0;
   --preview-height: auto;
 }
-.overview-network .preview-stage {
+.overview-search .preview-stage {
   min-height: 420px;
 }
 .overview-stack {
@@ -138,7 +138,7 @@
   .overview-stack {
     gap: 14px;
   }
-  .overview-network .preview-stage {
+  .overview-search .preview-stage {
     min-height: 280px;
   }
   .preview-card > .card-header {

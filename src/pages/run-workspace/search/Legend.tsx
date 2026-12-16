@@ -6,9 +6,10 @@ import { numberFormat } from '@/format.ts';
 import { MenuButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
 import { PathsPanel, RoutesPanel } from './LayerPanels.tsx';
-import type { Layers } from './renderer.ts';
-import type { Scene } from './scene.ts';
-import type { Change, Menu, Settings } from './settings.ts';
+import type { Layers } from '@/pages/run-workspace/viewer/graph/renderer.ts';
+import type { Scene } from '@/pages/run-workspace/viewer/graph/scene.ts';
+import type { Change, Settings } from '@/pages/run-workspace/viewer/graph/settings.ts';
+import type { Menu } from './Toolbar.tsx';
 
 import '@/pages/run-workspace/viewer/legend.css';
 import './legend.css';

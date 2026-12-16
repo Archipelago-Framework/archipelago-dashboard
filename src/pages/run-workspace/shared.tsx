@@ -89,3 +89,15 @@ export function ScrollRegion({ label, startAtEnd = false, children }: { label: s
     </div>
   );
 }
+
+// A tapped part's card under its chart, closed by its own button: phones get this where a mouse gets a hover tip.
+export function TapDetails({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="tap-details" role="region" aria-label={label}>
+      <button className="tap-details-close" aria-label="Close the details" onClick={onClose}>
+        <Icon name="x" size={16} />
+      </button>
+      {children}
+    </div>
+  );
+}

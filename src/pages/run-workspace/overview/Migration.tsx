@@ -3,6 +3,7 @@ import { useMemo, useState, type PointerEvent } from 'react';
 import { numberFormat } from '@/format.ts';
 import { useTouchHold } from '@/gestures.ts';
 import { arrivalsOf } from '@/pages/run-workspace/migration/migration.ts';
+import { BEAT_KEYS, classify, countBy } from '@/pages/run-workspace/migration/outcomes.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
 
 import OverviewCard from './OverviewCard.tsx';
@@ -25,6 +26,10 @@ export default function Migration({ data }: { data: OverviewData }) {
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const touch = useTouchHold(() => setFocusIsland(null));
   const maximising = data.result.run.maximising;
+  const analysis = data.result.explainability.migration_outcomes;
+  const outcomes = useMemo(() => (analysis.status === 'ready' ? classify(analysis.outcomes, maximising) : []), [analysis, maximising]);
+  const beat = countBy(outcomes, (item) => item.beat, BEAT_KEYS);
+  const beatShare = outcomes.length ? (beat.arrived + beat.descendant) / outcomes.length : null;
   const arrivals = useMemo(() => arrivalsOf(data.result.graph), [data]);
   const kindOf = (from: number | null, to: number | null): Kind => {
     if (from === null || to === null || from === to) return 'same';
@@ -67,7 +72,8 @@ export default function Migration({ data }: { data: OverviewData }) {
       info={
         <p>
           Each migration link compares the best fitness of the cluster migrants left with the one they arrived in, accounting for whether the run
-          maximises or minimises. Same covers tied bests and links where either best is missing.
+          maximises or minimises. Same covers tied bests and links where either best is missing. Through a descendant means one of the migrant’s
+          descendants beat the island’s leader before the next migration.
         </p>
       }
       runId={data.run.run_id}
@@ -80,6 +86,12 @@ export default function Migration({ data }: { data: OverviewData }) {
           <p className="overview-headline">
             <b>{percent(totals.lift / all)}</b> of migrants came from better regions and could help their new island.{' '}
             <b>{percent(totals.behind / all)}</b> landed where the search was already ahead.
+            {beatShare !== null && (
+              <>
+                {' '}
+                <b>{percent(beatShare)}</b> beat the island’s leader, themselves or through a descendant.
+              </>
+            )}
           </p>
           <div className="arrivals">
             <div className="arrivals-waffle" role="img" aria-label="Where migrants landed, compared with where they left">

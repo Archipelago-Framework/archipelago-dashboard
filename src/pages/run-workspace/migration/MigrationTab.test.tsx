@@ -85,7 +85,7 @@ describe('MigrationTab', () => {
     expect(arrivalRows().map((row) => row[4])).toEqual(['Worse by 20', 'Same', 'Better by 20']);
   });
 
-  it('shows the busiest ten links until asked for the rest', async () => {
+  it('pages the links ten at a time, busiest first', async () => {
     const graph = makeResult().graph;
     const many = Array.from({ length: 12 }, (_, i) => i);
     await renderWorkspace('migration', {
@@ -97,8 +97,8 @@ describe('MigrationTab', () => {
     expect(arrivalRows()).toHaveLength(10);
     expect(arrivalRows()[0]![3]).toBe('12');
 
-    fireEvent.click(button('Show all 12 links'));
-    expect(arrivalRows()).toHaveLength(12);
+    fireEvent.click(button('Next'));
+    expect(arrivalRows()).toHaveLength(2);
   });
 
   it('says migration was off instead of showing empty charts', async () => {

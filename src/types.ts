@@ -413,6 +413,8 @@ export type RunResult = {
     // From the runner's run_start; null for logs that lack them. 0 stagnation generations means the rule was off.
     budget_per_island: number | null;
     stagnation_generations: number | null;
+    // The benchmark's best possible value, from the runner or the stock-instance catalogue; null when it has none.
+    known_optimum: number | null;
   };
   layout: { method: 'pca' | 'mds' | 'none'; variance_kept_2d: number; variance_kept_3d: number };
   graph: Graph;
@@ -439,6 +441,8 @@ export type RunResult = {
     shapley: ShapleyAttribution | ExplainabilityAnalysisUnavailable;
     attractors: AttractorAnalysis | ExplainabilityAnalysisUnavailable;
     lineage: LineageAttribution | ExplainabilityAnalysisUnavailable;
+    lon: LonAnalysis | ExplainabilityAnalysisUnavailable;
+    migration_outcomes: { status: 'ready'; outcomes: MigrationOutcome[] } | ExplainabilityAnalysisUnavailable;
   };
   malformed_rows: number;
   warnings: string[];
@@ -460,4 +464,67 @@ export type IslandEnd = {
   generations_completed: number;
   evaluations_total: number;
   generations_since_improvement: number | null;
+};
+
+export type LonEdge = [string, string, number];
+
+type ReferenceOptimum = {
+  id: string;
+  fitness: number;
+  x: number;
+  y: number;
+  reached: number;
+  kind: 'global' | 'sink' | 'optimum';
+  funnel: string;
+};
+type IslandBasin = {
+  id: string;
+  fitness: number;
+  x: number;
+  y: number;
+  island: number;
+  islands: number[];
+  generations: number;
+  is_global: boolean;
+};
+// The Optima tab's analysis: a reference LON of the problem and the basins the island leaders sat in.
+export type LonAnalysis = {
+  status: 'ready';
+  problem: string;
+  target: number | null;
+  reference: {
+    method: string;
+    patience: number;
+    capped: number;
+    optima: ReferenceOptimum[];
+    edges: LonEdge[];
+    funnels: number;
+  };
+  paths: { basins: IslandBasin[]; edges: LonEdge[]; migrations: PathMigration[] };
+  depths: { island: number; fitness: number; deeper_than: number }[];
+};
+// A migrant whose genes reached the receiving island's leader while that leader's basin changed.
+type PathMigration = {
+  source: string;
+  target: string;
+  source_island: number;
+  target_island: number;
+  generation: number;
+  improved: boolean;
+};
+
+export type MigrationOutcome = {
+  generation: number;
+  source: number;
+  target: number;
+  migrant: number;
+  // The receiving population's leader just before the delivery, or the island's best so far when the runner didn't log the leader.
+  baseline: number | null;
+  baseline_kind: 'leader' | 'best_so_far';
+  // The best score among the migrant's descendants on the receiving island until the next delivery there.
+  descendant_before_next: number | null;
+  // Whether the island's leader a few generations later descends from the migrant; null when that can't be settled.
+  reached_leader: boolean | null;
+  unknown_reason: 'no_window' | 'several_deliveries' | 'another_migration' | 'no_leader' | 'no_lineage' | null;
+  leader_after: number | null;
 };

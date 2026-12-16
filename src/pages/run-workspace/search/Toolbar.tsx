@@ -1,8 +1,8 @@
 import Icon from '@/components/Icon.tsx';
 import { HelpPanel, MenuButton, NodeSize, ToolButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
-import { HEIGHTS, type HeightMode } from './scene.ts';
-import type { Change, Menu, Settings } from './settings.ts';
+import { HEIGHTS, type HeightMode } from '@/pages/run-workspace/viewer/graph/scene.ts';
+import type { Change, Settings } from '@/pages/run-workspace/viewer/graph/settings.ts';
 
 import '@/pages/run-workspace/viewer/toolbar.css';
 import './toolbar.css';
@@ -50,6 +50,9 @@ const TOUCH_SHORTCUTS: [string, string][] = [
   ['Pinch', 'Zoom'],
   ['Tap', 'Inspect a cluster'],
 ];
+
+// Which menu is open; one at a time across the toolbar and the legend.
+export type Menu = 'height' | 'paths' | 'routes' | 'help';
 
 // Along the top of the stage: what height shows, grouping by island, node size, and the view tools.
 export default function Toolbar({
@@ -135,7 +138,7 @@ export default function Toolbar({
             open={menu === 'help'}
             onOpen={() => setMenu('help')}
             onClose={() => setMenu(null)}
-            label="About search network and controls"
+            label="About the search network and controls"
             className="network-help"
             align="end"
             button={<Icon name="help" size={16} />}
@@ -158,18 +161,6 @@ export default function Toolbar({
           </MenuButton>
         </div>
       </div>
-    </div>
-  );
-}
-
-// Which end of the height is which, on the right edge of the stage.
-export function HeightScale({ height }: { height: HeightMode }) {
-  const { top, bottom } = HEIGHTS[height];
-  return (
-    <div className={`network-scale${top ? '' : ' network-scale-off'}`} aria-hidden="true">
-      <span>{top ?? ''}</span>
-      <i />
-      <span>{bottom ?? ''}</span>
     </div>
   );
 }

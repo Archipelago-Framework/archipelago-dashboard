@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { compactNumber, duration, fitness, numberFormat } from '@/format.ts';
+import { compactNumber, duration, fitness, numberFormat, plural } from '@/format.ts';
 import { budgetPerIsland, reasonPhrase } from '@/pages/run-workspace/stops.ts';
 import { reducedMotion } from '@/style.ts';
 import type { TerminationReason } from '@/types.ts';
 
 import IslandMap from './IslandMap.tsx';
-import { capitalise, changeText, levelPoint, listed, percent, plural, runNotes, type OverviewData } from './overview.ts';
+import { capitalise, changeText, levelPoint, listed, percent, runNotes, type OverviewData } from './overview.ts';
 
 import './hero.css';
 
@@ -160,7 +160,23 @@ function facts(data: OverviewData): [string, ReactNode, string?][] {
   const evaluations = result.clustering.counts.evaluations;
   const budget = run.run_settings.evaluation_budget;
   const took = run.started_at && run.finished_at ? Date.parse(run.finished_at) - Date.parse(run.started_at) : null;
+  const known = result.run.known_optimum;
+  const best = data.best?.fitness ?? null;
   return [
+    known === null
+      ? ['Known optimum', 'Not known', 'This benchmark instance has no known best possible value']
+      : [
+          'Known optimum',
+          <>
+            {fitness(known)}
+            {best !== null && (
+              <small>
+                {best === known ? 'reached' : `${known === 0 ? fitness(Math.abs(best)) : percent(Math.abs(best - known) / Math.abs(known))} away`}
+              </small>
+            )}
+          </>,
+          'The benchmark’s known optimum, and how far the run’s best is from it',
+        ],
     [
       'Evaluations',
       <>
@@ -173,8 +189,6 @@ function facts(data: OverviewData): [string, ReactNode, string?][] {
     ['Generations', histories.length ? (fewest === most ? most : `${fewest}–${most}`) : '—'],
     ['Search clusters', numberFormat.format(result.graph.nodes.id.length)],
     ['Took', took === null ? '—' : duration(took)],
-    // Near 1, each island kept to its own ground; near the island count, they all searched the same places.
-    ['Islands per cluster', result.graph.overlap.toFixed(1), 'How many islands visited each search cluster, on average'],
     ['Stopped', stopsShort(data), stopsText(data) ?? undefined],
   ];
 }

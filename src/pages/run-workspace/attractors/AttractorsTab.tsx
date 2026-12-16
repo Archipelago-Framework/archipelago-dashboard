@@ -145,7 +145,9 @@ function Attractors({
     [stopTour]
   );
   const chooseIsland = (island: number | null) => {
-    const hidden = island === null ? [] : hiddenIslands.includes(island) ? hiddenIslands.filter((id) => id !== island) : [...hiddenIslands, island];
+    const next = island === null ? [] : hiddenIslands.includes(island) ? hiddenIslands.filter((id) => id !== island) : [...hiddenIslands, island];
+    // Hiding the last shown island would leave an empty plot, so it shows them all, as on the Search tab.
+    const hidden = analysis.coverage.included_islands.every((id) => next.includes(id)) ? [] : next;
     stopTour();
     onSettingsChange((current) => ({ ...current, hiddenIslands: hidden }));
     if (selected && !analysis.node_usage.some((usage) => usage.node_id === selected && !hidden.includes(usage.island_id))) setSelected(null);

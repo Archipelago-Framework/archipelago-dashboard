@@ -1,0 +1,96 @@
+.gp-badge > button,
+.gp-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, #f5c26b 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, #f5c26b 10%, transparent);
+  color: #f5c26b;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.gp-badge > button:hover,
+.gp-badge > button.network-menu-button-open {
+  background: color-mix(in srgb, #f5c26b 18%, transparent);
+  color: #f5c26b;
+}
+
+.gp-badge > button:active {
+  transform: none;
+}
+
+.gp-badge .network-panel {
+  width: min(380px, calc(100vw - 48px));
+  animation: gp-badge-in 0.15s ease-out;
+}
+
+.gp-badge .network-panel.network-sheet {
+  width: auto;
+  animation: drawer-in 0.28s var(--ease);
+}
+
+@keyframes gp-badge-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.gp-badge-panel {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.gp-badge-panel b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.gp-badge-panel p {
+  margin: 0;
+}
+
+.gp-badge-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.gp-badge-pill {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .gp-badge > button,
+  .gp-badge > button:hover,
+  .gp-badge > button.network-menu-button-open {
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin-left: -5px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .gp-badge-label {
+    display: none;
+  }
+
+  .gp-badge-pill {
+    display: inline-flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-badge .network-panel {
+    animation: none;
+  }
+}

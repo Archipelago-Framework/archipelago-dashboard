@@ -90,10 +90,7 @@ describe('AttractorsTab', () => {
     expect(node('attractor-node-1')).toBeNull();
 
     fireEvent.click(islandButton(1));
-    expect(screen.getByText('Select islands to show their stalls')).toBeTruthy();
-    expect(totals()).toBe('4 stalls at 3 locations · 1 improved · 3 final');
-
-    [0, 1, 2].forEach((island) => fireEvent.click(islandButton(island)));
+    [0, 1, 2].forEach((island) => expect(islandButton(island).getAttribute('aria-pressed')).toBe('true'));
     expect(node('attractor-node-0')!.getAttribute('aria-label')).toMatch(/· 2 episodes ·/);
     expect(node('attractor-node-2')).toBeTruthy();
   });
@@ -291,9 +288,11 @@ describe('AttractorsTab', () => {
     const stop = within(screen.getByRole('status', { name: 'Final stall tour stop' }));
     expect(stop.getByText('Island 1 final stall')).toBeTruthy();
     expect(stop.getByText('1 of 1')).toBeTruthy();
+    // Hiding the last shown island brings every island back, and still ends the tour.
     fireEvent.click(islandButton(1));
     expect(screen.queryByRole('status', { name: 'Final stall tour stop' })).toBeNull();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Tour final stalls' }).disabled).toBe(true);
+    expect(islandButton(0).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Tour final stalls' }).disabled).toBe(false);
   });
 
   it('opens the inspector for a clicked or keyboard-selected location and keeps its episodes scoped by island', async () => {

@@ -481,3 +481,118 @@ button.heat-cell {
   z-index: 1;
   background: var(--surface);
 }
+
+.hover-tip.floating-tip {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.tip-card {
+  display: grid;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.tip-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tip-card-head .tip-card-island {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.tip-card-head > span {
+  white-space: nowrap;
+}
+
+.tip-card-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.tip-card-figures div {
+  display: grid;
+  gap: 1px;
+}
+
+.tip-card-figures b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tip-card-figures b.tip-card-up {
+  color: #3fb68b;
+}
+
+.tip-card-figures b.tip-card-down {
+  color: #e5736b;
+}
+
+.tip-card-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+
+.tip-card-line i {
+  flex: none;
+  align-self: flex-start;
+  width: 8px;
+  height: 8px;
+  margin-top: 0.4em;
+  border-radius: 2px;
+}
+
+.tip-card-head.tip-card-line {
+  justify-content: flex-start;
+  gap: 7px;
+}
+
+.tap-details {
+  position: relative;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+  animation: enter 0.25s var(--ease);
+}
+.tap-details .tip-card-head {
+  padding-right: 36px;
+  white-space: normal;
+}
+.tap-details-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--ink-2);
+}
+.tap-details-close:active {
+  background: var(--hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tap-details {
+    animation: none;
+  }
+}

@@ -30,6 +30,8 @@ export const humanise = (key: string) => key.charAt(0).toUpperCase() + key.slice
 
 export const numberFormat = new Intl.NumberFormat('en');
 
+export const plural = (count: number, one: string, many = `${one}s`) => `${numberFormat.format(count)} ${count === 1 ? one : many}`;
+
 export const compactNumber = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
 const fitnessFormat = new Intl.NumberFormat('en', { maximumSignificantDigits: 6 });

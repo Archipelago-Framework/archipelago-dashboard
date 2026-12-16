@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
-import { numberFormat } from '@/format.ts';
+import { numberFormat, plural } from '@/format.ts';
 import { AttractorEmptyState } from '@/pages/run-workspace/attractors/AttractorsTab.tsx';
 import AttractorCanvas, { FitnessLegend } from '@/pages/run-workspace/attractors/AttractorCanvas.tsx';
 import { DEFAULT_NODE_SIZE, usePlotModel } from '@/pages/run-workspace/attractors/plot.ts';
@@ -11,10 +11,9 @@ import { locationHref, navigate } from '@/route.ts';
 import type { AttractorAnalysis } from '@/types.ts';
 
 import OverviewCard from './OverviewCard.tsx';
-import { plural } from './overview.ts';
 
 import '@/pages/run-workspace/viewer/viewer.css';
-import './network-preview.css';
+import './preview.css';
 
 function PreviewPlot({ analysis, runId }: { analysis: AttractorAnalysis; runId: string }) {
   const [engaged, setEngaged] = useState(false);

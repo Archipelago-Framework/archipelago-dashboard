@@ -135,6 +135,7 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
     maximising: false,
     budget_per_island: 50,
     stagnation_generations: 2,
+    known_optimum: null,
   },
   layout: { method: 'pca', variance_kept_2d: 0.5, variance_kept_3d: 0.6 },
   // Migrants went 10 -> 12 into a better cluster, back 12 -> 10 into a worse one, 13 -> 20 into an equal one, and
@@ -378,6 +379,8 @@ export const makeResult = (change: Partial<RunResult> = {}): RunResult => ({
         },
       },
     },
+    lon: { status: 'unavailable', detail: 'LON analysis unavailable: no landscape in this fixture' },
+    migration_outcomes: { status: 'ready', outcomes: [] },
   },
   malformed_rows: 0,
   warnings: [],

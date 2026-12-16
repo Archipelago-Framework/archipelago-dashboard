@@ -9,18 +9,18 @@ import { reducedMotion } from '@/style.ts';
 import type { Graph, Run, RunResult } from '@/types.ts';
 
 import '@/pages/run-workspace/viewer/viewer.css';
-import './network.css';
+import '@/pages/run-workspace/viewer/graph/graph.css';
 
-import type { Camera } from './camera.ts';
-import HoverTip, { hoverStore } from './HoverTip.tsx';
-import { saveNetworkImage } from './image.ts';
+import type { Camera } from '@/pages/run-workspace/viewer/graph/camera.ts';
+import { HeightScale, HoverTip, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
+import { saveSearchImage } from './image.ts';
 import Inspector from './Inspector.tsx';
 import Legend from './Legend.tsx';
-import { createRenderer, type Renderer, type TourState, type ViewSettings } from './renderer.ts';
-import { buildScene, HEIGHTS } from './scene.ts';
-import type { Menu, Settings } from './settings.ts';
+import { createRenderer, type Renderer, type TourState, type ViewSettings } from '@/pages/run-workspace/viewer/graph/renderer.ts';
+import { buildScene, HEIGHTS } from '@/pages/run-workspace/viewer/graph/scene.ts';
+import type { Settings } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import Timeline, { RetryCountdown } from './Timeline.tsx';
-import Toolbar, { HeightScale } from './Toolbar.tsx';
+import Toolbar, { type Menu } from './Toolbar.tsx';
 
 type ViewProps = {
   location: string | null;
@@ -29,7 +29,7 @@ type ViewProps = {
   cameraRef: RefObject<Camera | null>;
 };
 
-function Network({
+function Search({
   run,
   graph,
   result,
@@ -158,7 +158,7 @@ function Network({
   };
   const save = () => {
     const snapshot = renderer.current?.snapshot();
-    if (snapshot) void saveNetworkImage(snapshot, run, HEIGHTS[settings.height].label);
+    if (snapshot) void saveSearchImage(snapshot, run, HEIGHTS[settings.height].label);
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -248,11 +248,11 @@ function Network({
 
 const STREAMING: Run['status'][] = ['queued', 'running', 'clustering'];
 
-export default function NetworkTab({ run, result, ...view }: { run: Run; result: ResultQuery } & ViewProps) {
+export default function SearchTab({ run, result, ...view }: { run: Run; result: ResultQuery } & ViewProps) {
   const streaming = run.stream && STREAMING.includes(run.status) && !result.data;
   const live = useLiveGraph(run.run_id, streaming);
-  if (result.data) return <Network run={run} graph={result.data.graph} result={result.data} live={null} {...view} />;
-  if (live.graph?.nodes.id.length) return <Network run={run} graph={live.graph} result={null} live={live} {...view} />;
+  if (result.data) return <Search run={run} graph={result.data.graph} result={result.data} live={null} {...view} />;
+  if (live.graph?.nodes.id.length) return <Search run={run} graph={live.graph} result={null} live={live} {...view} />;
   if (streaming && live.connection === 'lost')
     return (
       <EmptyState icon="cloudOff" title="Connection to the run lost">

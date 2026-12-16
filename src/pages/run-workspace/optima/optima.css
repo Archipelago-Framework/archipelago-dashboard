@@ -1,0 +1,284 @@
+.optima-page {
+  display: grid;
+  gap: 16px;
+}
+
+.optima-graphs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.optima-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+}
+
+.optima-panel > .optima-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 52px;
+  margin: 0;
+  padding: 10px 16px 10px 20px;
+}
+
+.optima-stage {
+  --stage-height: clamp(380px, 56vh, 640px);
+  flex: 1 0 auto;
+  border-top: 1px solid var(--border);
+}
+
+.optima-panel-full {
+  border: 0;
+  border-radius: 0;
+}
+
+.optima-panel-full .optima-stage {
+  flex: 1;
+  height: auto;
+  border-top: 0;
+}
+
+.optima-legend .network-island-dot span {
+  display: inline;
+}
+
+@media (min-width: 961px) {
+  .optima-legend .network-island-row {
+    gap: 2px;
+  }
+
+  .optima-legend.network-layers {
+    max-width: calc(100% - 20px);
+  }
+
+  .optima-legend .network-island-dot {
+    gap: 4px;
+    padding: 0 6px;
+  }
+
+  .optima-legend .network-layer {
+    gap: 6px;
+    padding: 0 7px 0 5px;
+  }
+
+  .optima-legend .network-layers-divider {
+    margin: 0 2px;
+  }
+
+  .optima-legend.optima-legend-split .network-layers-divider {
+    flex-basis: 100%;
+    height: 0;
+    margin: 0;
+  }
+}
+
+.optima-legend-lead {
+  padding: 0 2px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .optima-graphs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .optima-panel:not(.optima-panel-compact) .optima-stage {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+
+  .optima-legend-lead {
+    display: none;
+  }
+
+  .optima-legend .network-layer-options > .network-layer {
+    grid-column: span 3;
+    justify-content: center;
+  }
+
+  .optima-legend .network-layer-options > .network-layer:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .optima-legend .network-island-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .optima-legend .network-island-row > .network-island-dot {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .optima-panel > .optima-head {
+    padding: 12px 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  .optima-panel:not(.optima-panel-full) .network-canvas {
+    touch-action: pan-y;
+  }
+}
+
+.optima-panel-compact .optima-stage {
+  --stage-height: clamp(260px, 36vh, 380px);
+  border-top: 0;
+}
+
+.optima-corner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  max-width: calc(100% - 64px);
+}
+
+.optima-corner-title {
+  display: block;
+  overflow: hidden;
+  padding-top: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px #000;
+  pointer-events: none;
+}
+
+.optima-groups {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.optima-groups select {
+  width: auto;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .optima-panel > .optima-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .optima-panel > .optima-head > .optima-groups {
+    grid-column: 1 / -1;
+  }
+
+  .optima-head .network-tools.network-glass {
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .optima-head .card-heading:has(> .gp-badge) {
+    display: flex;
+    align-items: center;
+  }
+
+  .optima-head .card-heading:has(> .gp-badge) > .muted {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .optima-groups {
+    width: 100%;
+  }
+
+  .optima-groups > .network-menu-button {
+    justify-content: space-between;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 400;
+  }
+
+  .optima-groups select {
+    flex: 1;
+    max-width: none;
+  }
+}
+
+.optima-dims {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+}
+
+.optima-dims .segmented-control.network-glass {
+  padding: 3px;
+}
+
+.network-details-sheet > .tip-card {
+  padding: 4px 8px 8px;
+}
+
+.optima-led {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.optima-led-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.optima-led-chip.optima-led-longest {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.optima-led-chip .swatch {
+  align-self: center;
+  margin-top: 0;
+  border-radius: 50%;
+}
+
+.optima-led-chip small {
+  color: var(--muted);
+  font-size: 11px;
+}

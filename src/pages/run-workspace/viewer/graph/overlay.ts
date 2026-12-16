@@ -55,8 +55,13 @@ export type OverlayFrame = {
   width: number;
   height: number;
   at: (node: number) => readonly [number, number] | null;
+  // Whether a node is drawn at all: revealed and on a shown island.
+  shownNode?: (node: number) => boolean;
+  // For an edge whose far end is behind the camera: where it leaves the view, from the near end.
+  toward?: (from: number, to: number) => readonly [number, number] | null;
   // How far a cluster's core has grown past its unscaled size, so its markers sit that much further out.
   grow: (node: number) => number;
+  radius: (node: number) => number;
   // While the best solutions tour runs: the best it is at (-1 between bests), which of them it is, and how far its card
   // has faded in.
   tour: { node: number; step: number; steps: number; alpha: number } | null;
@@ -66,6 +71,7 @@ export type OverlayFrame = {
   // Island names outside each patch while the layout is grouped, faded in with `labelAlpha`.
   islandLabels: IslandLabel[];
   labelAlpha: number;
+  directedPaths?: Map<number, Path2D>;
 };
 
 // Island best rings, the run best's diamond and tag, the selection and hover brackets, and island names when grouped.
@@ -73,10 +79,109 @@ export type OverlayFrame = {
 export function drawOverlay(
   ctx: CanvasRenderingContext2D,
   dpr: number,
-  { scene, view, width, height, at, grow, tour, focus, hover, islandLabels, labelAlpha }: OverlayFrame
+  { scene, view, width, height, at, shownNode, toward, grow, radius, tour, focus, hover, islandLabels, labelAlpha, directedPaths }: OverlayFrame
 ) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  if (scene.directed && view.directedFocus) {
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.fillRect(0, 0, width, height);
+  }
+  if (scene.directed && (view.layers.paths || view.layers.migrations)) {
+    const { a, b, weight } = scene.edges;
+    const muted = scene.directed.edgeStyle === 'muted';
+    const density = Math.min(1, Math.sqrt(330 / Math.max(1, a.length)));
+    const head = muted ? 3.2 + 1.6 * density : 4 + 3 * density;
+    for (let i = 0; i < a.length; i++) {
+      if (weight[i]! < view.minTraversals) continue;
+      const color = scene.directed.edgeColours[i];
+      // Coloured edges are migration links; the rest are the graph's own paths.
+      if (!(color === undefined ? view.layers.paths : view.layers.migrations)) continue;
+      if (view.layers.migrations && scene.directed.covered?.[i]) continue;
+      if (shownNode && !(shownNode(a[i]!) && shownNode(b[i]!))) continue;
+      const near = at(a[i]!);
+      const far = at(b[i]!);
+      // An end behind the camera is replaced by where the edge leaves the view; with its tip gone, no arrowhead.
+      const from = near ?? (far && toward?.(b[i]!, a[i]!)) ?? null;
+      const to = far ?? (near && toward?.(a[i]!, b[i]!)) ?? null;
+      if (!from || !to) continue;
+      const tipless = !far;
+      const dx = to[0] - from[0];
+      const dy = to[1] - from[1];
+      const distance = Math.hypot(dx, dy);
+      const clearance = tipless ? 0 : radius(b[i]!) + 2;
+      const start = near ? radius(a[i]!) + 1 : 0;
+      const overlap = color !== undefined && distance < clearance + start + 12;
+      const length = overlap ? head * 0.8 : Math.min(color ? head * 0.8 : head, (distance - clearance - start) * (muted ? 0.78 : 0.55));
+      if (length < (muted ? 1.9 : 2.5)) continue;
+      const ux = distance ? dx / distance : 1;
+      const uy = distance ? dy / distance : 0;
+      let x = to[0] - ux * clearance;
+      let y = to[1] - uy * clearance;
+      const wing = length * 0.44;
+      let arrowX = ux;
+      let arrowY = uy;
+      const strokeWidth = 0.66 + 0.24 * density + 0.17 * Math.log2(weight[i]!);
+      ctx.lineWidth = color ? 0.9 + 0.3 * Math.log2(weight[i]!) : Math.min(muted ? 1 : 1.5, strokeWidth);
+      // Long foreground strokes can obscure unrelated nodes in a dense fitness view.
+      const alpha = muted ? (0.12 + 0.32 * density) * Math.max(0.42, Math.min(1, 70 / distance)) : density;
+      const spotlight = view.directedFocus?.includes(i) ?? false;
+      // A legend hover fades edges outside the hovered group: a path needs both ends in it, a link one.
+      const ends = [focus[scene.slot[a[i]!]!] ?? 1, focus[scene.slot[b[i]!]!] ?? 1];
+      const emphasis = (view.directedFocus && !spotlight ? 0.65 : 1) * (color === undefined ? Math.min(...ends) : Math.max(...ends));
+      ctx.globalAlpha = (color ? (spotlight ? 1 : 0.6) : alpha) * emphasis;
+      if (spotlight) ctx.lineWidth += 1.4;
+      ctx.strokeStyle = color ?? (muted ? '#9bacc6' : 'rgba(155, 172, 198, 0.64)');
+      const selectable = view.selectableEdges?.has(i) ?? false;
+      const path = selectable ? new Path2D() : ctx;
+      ctx.beginPath();
+      if (color) {
+        // Migrations bend gently to the right of their direction, so links each way between two basins stay apart.
+        // Basins drawn on top of each other get a small loop clear of both cores instead.
+        const bend = overlap ? Math.max(start, clearance) + 10 : Math.min(36, distance * 0.18);
+        const controlX = (from[0] + to[0]) / 2 - uy * bend;
+        const controlY = (from[1] + to[1]) / 2 + ux * bend;
+        const out = Math.hypot(controlX - from[0], controlY - from[1]) || 1;
+        const into = Math.hypot(to[0] - controlX, to[1] - controlY) || 1;
+        arrowX = (to[0] - controlX) / into;
+        arrowY = (to[1] - controlY) / into;
+        x = to[0] - arrowX * clearance;
+        y = to[1] - arrowY * clearance;
+        path.moveTo(from[0] + ((controlX - from[0]) / out) * start, from[1] + ((controlY - from[1]) / out) * start);
+        path.quadraticCurveTo(controlX, controlY, x, y);
+      } else {
+        path.moveTo(from[0] + ux * start, from[1] + uy * start);
+        path.lineTo(x, y);
+      }
+      const interactivePath = selectable ? (path as Path2D) : null;
+      if (interactivePath) directedPaths?.set(i, interactivePath);
+      const stroke = () => (interactivePath ? ctx.stroke(interactivePath) : ctx.stroke());
+      stroke();
+      if (tipless) continue;
+      ctx.globalAlpha = (color ? (spotlight ? 1 : 0.75) : muted ? 0.18 + density * 0.36 : Math.min(1, density * 1.12)) * emphasis;
+      ctx.fillStyle = color ?? '#b8c7dd';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - arrowX * length + arrowY * wing, y - arrowY * length - arrowX * wing);
+      ctx.lineTo(x - arrowX * length - arrowY * wing, y - arrowY * length + arrowX * wing);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  for (const { node, color } of view.rings ?? []) {
+    const p = at(node);
+    if (!p) continue;
+    ctx.globalAlpha = focus[scene.slot[node]!] ?? 1;
+    ctx.lineWidth = 1.75;
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], Math.max(5.5, radius(node) + 3.5), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
   // At a best on the tour, the other bests' marks step back so the one being shown stands out.
   const toured = tour && tour.node >= 0 ? tour.node : -1;
   const recede = (node: number) => (toured >= 0 && node !== toured ? 0.3 : 1);
