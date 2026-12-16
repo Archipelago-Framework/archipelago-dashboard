@@ -14,7 +14,7 @@ import NewRunPage from './pages/new-run/NewRunPage.tsx';
 import PageNotFound from './pages/not-found/PageNotFound.tsx';
 import RunWorkspace from './pages/run-workspace/RunWorkspace.tsx';
 import RunsPage from './pages/runs/RunsPage.tsx';
-import { navigate, runsHref, useRoute } from './route.ts';
+import { authHref, loginHref, navigate, runsHref, useRoute } from './route.ts';
 
 if (window.location.pathname === '/') window.history.replaceState(null, '', runsHref);
 
@@ -24,16 +24,28 @@ export default function App() {
   useSessionEnded();
   const user = session.data?.user;
   const onAuthPage = route.name === 'login' || route.name === 'signup';
+  const next = route.name === 'login' || route.name === 'signup' ? route.next : null;
+  const loggedOut = !onAuthPage && session.isSuccess && !user;
 
-  // Logging in from /login or /signup goes on to the runs.
+  // Logging in from /login or /signup goes on to the page that sent the user there, or to the runs.
   useEffect(() => {
-    if (user && onAuthPage) navigate(runsHref, { replace: true });
-  }, [user, onAuthPage]);
+    if (user && onAuthPage) navigate(next ?? runsHref, { replace: true });
+  }, [user, onAuthPage, next]);
+  // A logged-out visitor anywhere else goes to /login, which brings them back to this page afterwards.
+  useEffect(() => {
+    if (loggedOut) navigate(authHref(loginHref, window.location.pathname + window.location.search), { replace: true });
+  }, [loggedOut]);
 
+  if (!onAuthPage && session.isPending)
+    return (
+      <div className="app-loading">
+        <span className="page-spinner" aria-label="Loading" />
+      </div>
+    );
   if (!user)
     return (
       <>
-        {route.name === 'signup' ? <SignupPage /> : <LoginPage />}
+        {route.name === 'signup' ? <SignupPage next={next} /> : <LoginPage next={next} />}
         <Toaster />
       </>
     );

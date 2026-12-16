@@ -36,13 +36,15 @@ export type Route =
   | { name: 'runs' }
   | { name: 'new'; sourceId?: string }
   | { name: 'run'; id: string; tab: RunTab; location: string | null }
-  | { name: 'login' }
-  | { name: 'signup' }
+  | { name: 'login'; next: string | null }
+  | { name: 'signup'; next: string | null }
   | { name: 'not-found' };
 
 export const runsHref = '/runs';
 export const loginHref = '/login';
 export const signupHref = '/signup';
+
+export const authHref = (page: string, next: string | null) => (next ? `${page}?${new URLSearchParams({ next })}` : page);
 export const newRunHref = '/runs/new';
 export const rerunHref = (id: string) => `${newRunHref}?${new URLSearchParams({ from: id })}`;
 export const runHref = (id: string, tab?: RunTab) => `/runs/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
@@ -51,10 +53,20 @@ export const locationHref = (id: string, tab: 'search' | 'attractors' | 'optima'
 
 const isRunTab = (value: string | undefined): value is RunTab => RUN_TABS.includes(value as RunTab);
 
+// Where to go after logging in, kept only if it is a page of this dashboard, as OWASP advises against open redirects.
+// The browser's own parsing decides, so disguises such as "//site", "/\site" or hidden tabs resolve to another origin and are dropped.
+function safeNext(value: string | null): string | null {
+  if (!value?.startsWith('/')) return null;
+  const url = new URL(value, window.location.origin);
+  if (url.origin !== window.location.origin) return null;
+  const page = url.pathname.split('/').filter(Boolean)[0];
+  return page === 'login' || page === 'signup' ? null : url.pathname + url.search;
+}
+
 function parseRoute({ pathname, searchParams }: URL): Route {
   const segments = pathname.split('/').filter(Boolean);
   const [first, second, third] = segments;
-  if (segments.length === 1 && (first === 'login' || first === 'signup')) return { name: first };
+  if (segments.length === 1 && (first === 'login' || first === 'signup')) return { name: first, next: safeNext(searchParams.get('next')) };
   if (first !== 'runs' || segments.length > 3) return { name: 'not-found' };
   if (second === 'new') {
     const sourceId = searchParams.get('from');

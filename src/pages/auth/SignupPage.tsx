@@ -5,7 +5,7 @@ import { useRegister } from '@/api/session.ts';
 import { Field, FormAlert, noteId, PasswordInput, PasswordRules } from '@/components/Form.tsx';
 import Link from '@/components/Link.tsx';
 import { passwordProblem } from '@/password.ts';
-import { loginHref } from '@/route.ts';
+import { authHref, loginHref } from '@/route.ts';
 
 import AuthShell from './AuthShell.tsx';
 import { backendErrors, EMAIL, EMAIL_MAX } from './shared.ts';
@@ -13,7 +13,7 @@ import { backendErrors, EMAIL, EMAIL_MAX } from './shared.ts';
 const NAME_MAX = 120;
 const INSTITUTION_MAX = 200;
 
-export default function SignupPage() {
+export default function SignupPage({ next }: { next: string | null }) {
   const id = useId();
   const register = useRegister();
   const [values, setValues] = useState({ full_name: '', email: '', institution: '', password: '', confirm: '' });
@@ -69,7 +69,7 @@ export default function SignupPage() {
       footer={
         <>
           Already have an account?{' '}
-          <Link href={loginHref} animated>
+          <Link href={authHref(loginHref, next)} animated>
             Log in
           </Link>
         </>

@@ -94,4 +94,20 @@ describe('Link', () => {
     expect(clickPassedThrough(screen.getByText('Open'), { ctrlKey: true })).toBe(true);
     expect(window.location.pathname).toBe('/runs');
   });
+
+  // OWASP's open-redirect advice: only a page of this dashboard is followed after logging in, whatever the link says.
+  it.each([
+    ['/runs/run-1/optima?location=3', '/runs/run-1/optima?location=3'],
+    ['https://evil.example/runs', null],
+    ['//evil.example/runs', null],
+    ['/\\evil.example/runs', null],
+    ['/\t/evil.example/runs', null],
+    ['javascript:alert(1)', null],
+    ['/login?next=/runs', null],
+    ['/signup', null],
+  ])('keeps %s as where to go after logging in only if it is a page of the dashboard', (next, kept) => {
+    window.history.replaceState(null, '', `/login?${new URLSearchParams({ next })}`);
+
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'login', next: kept });
+  });
 });

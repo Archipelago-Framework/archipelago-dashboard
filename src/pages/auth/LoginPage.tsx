@@ -4,12 +4,12 @@ import { isUnauthorized } from '@/api/client.ts';
 import { useLogin } from '@/api/session.ts';
 import { Field, FormAlert, noteId, PasswordInput } from '@/components/Form.tsx';
 import Link from '@/components/Link.tsx';
-import { signupHref } from '@/route.ts';
+import { authHref, signupHref } from '@/route.ts';
 
 import AuthShell from './AuthShell.tsx';
 import { backendErrors, EMAIL, EMAIL_MAX } from './shared.ts';
 
-export default function LoginPage() {
+export default function LoginPage({ next }: { next: string | null }) {
   const id = useId();
   const login = useLogin();
   const [email, setEmail] = useState('');
@@ -44,7 +44,7 @@ export default function LoginPage() {
       footer={
         <>
           New to Archipelago?{' '}
-          <Link href={signupHref} animated>
+          <Link href={authHref(signupHref, next)} animated>
             Create an account
           </Link>
         </>

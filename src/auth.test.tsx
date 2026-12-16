@@ -18,11 +18,17 @@ const calls = (fetchMock: Awaited<ReturnType<typeof openApp>>, route: string) =>
   fetchMock.mock.calls.filter(([input, init]) => `${init?.method ?? 'GET'} ${new URL(input).pathname}` === route);
 
 describe('auth', () => {
-  it('asks a signed-out visitor to log in without losing the address they opened', async () => {
-    await openApp('/runs/run-1/optima', signedOut);
+  it('sends a signed-out visitor to log in, then back to the page they opened', async () => {
+    await openApp('/runs?status=done', { ...signedOut, 'POST /auth/login': () => ({ body: SESSION }) });
+    const next = `?${new URLSearchParams({ next: '/runs?status=done' })}`;
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Log in');
-    expect(window.location.pathname).toBe('/runs/run-1/optima');
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe(`/login${next}`));
+    expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe(`/signup${next}`);
+    type('Email', 'ada@example.com');
+    type('Password', 'tidal lantern over basalt');
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/runs?status=done'));
   });
 
   it('logs in with a digest of the password, never the password itself', async () => {
@@ -64,5 +70,18 @@ describe('auth', () => {
     expect(screen.getByText('Use at least 8 characters.')).toBeTruthy();
     expect(screen.getByText("The passwords don't match.")).toBeTruthy();
     expect(calls(fetchMock, 'POST /auth/register')).toHaveLength(0);
+  });
+
+  // The check never answers here, so what shows is what a slow check looks like.
+
+  it('keeps app pages blank while it checks who is logged in, but shows the login form at once', async () => {
+    const pending = { 'GET /auth/me': () => new Promise<never>(() => {}) };
+
+    await openApp('/runs', pending);
+    expect(document.querySelector('.app-loading')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Log in' })).toBeNull();
+
+    await openApp('/login', pending);
+    expect(screen.getByRole('heading', { name: 'Log in' })).toBeTruthy();
   });
 });
