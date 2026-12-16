@@ -37,6 +37,8 @@ type RendererEvents = {
   // While the tour runs: the best it is at (-1 between bests), how far through its stops it is (0 to 1), and whether
   // it is paused.
   onTour: (tour: TourState | null) => void;
+  // How close the camera is, as a percentage of the distance a reset frames the whole network from.
+  onZoom?: (percent: number) => void;
 };
 
 export type Renderer = {
@@ -44,6 +46,8 @@ export type Renderer = {
   setSettings: (settings: ViewSettings) => void;
   flyTo: (node: number) => void;
   resetView: () => void;
+  // Steps the zoom toward the middle of the view; above 1 moves in.
+  zoomBy: (factor: number) => void;
   // Starts the tour of the best clusters, or stops it.
   toggleTour: () => void;
   // Freezes the tour where it is, camera mid-glide included, or carries on from there.
@@ -118,6 +122,9 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
   let cam: Camera = { ...(start ?? HOME) };
   let tween: { from: Camera; to: Camera; start: number; duration: number } | null = null;
   let zoom: { target: number; nx: number; ny: number; node: number } | null = null;
+  // The distance a reset frames the network from, worked out again whenever the scene, settings or size change.
+  let homeDistance = 0;
+  let shownZoom = 0;
   // Stops are cluster ids, so a live update cannot send the tour to the wrong cluster; null is the overview of all the
   // bests first and the way back last. `paused` is when it was paused, or null while it runs.
   let tour: { stops: (number | null)[]; index: number; start: number; paused: number | null; overview: Camera; origin: Camera } | null = null;
@@ -262,7 +269,11 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
   }
 
   // Reset view: top down for a flat ungrouped graph, otherwise tilted.
-  const resetCamera = () => fitGraph(settings?.group ? GROUPED : settings?.height === 'flat' ? TOP_DOWN : HOME);
+  const resetCamera = () => {
+    const home = fitGraph(settings?.group ? GROUPED : settings?.height === 'flat' ? TOP_DOWN : HOME);
+    homeDistance = home.dist;
+    return home;
+  };
 
   const stopMotion = () => {
     tween = null;
@@ -541,6 +552,14 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
         busy = true;
       }
     }
+    if (scene && events.onZoom) {
+      if (!homeDistance) resetCamera();
+      const percent = Math.round((homeDistance / cam.dist) * 100);
+      if (percent !== shownZoom) {
+        shownZoom = percent;
+        events.onZoom(percent);
+      }
+    }
     if (tour && tour.paused === null && now - tour.start >= 1600 + (tourNode() >= 0 ? 2600 : 900)) {
       tour.index++;
       // Bests that went away in a live update are skipped.
@@ -563,6 +582,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
       if (element.width !== width || element.height !== height) {
         element.width = width;
         element.height = height;
+        homeDistance = 0;
       }
 
     viewProjection = multiply(perspective(width / height, Math.max(0.00002, cam.dist * 0.004), cam.dist * 8 + 40), viewMatrix(cam));
@@ -711,6 +731,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
 
   return {
     setScene(next) {
+      homeDistance = 0;
       const first = !scene;
       const height = settings?.height ?? 'fitness';
       retarget(next, height);
@@ -724,6 +745,7 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
       invalidate();
     },
     setSettings(next) {
+      homeDistance = 0;
       const previous = settings;
       settings = next;
       if (!scene) return;
@@ -760,6 +782,12 @@ export function createRenderer(canvas: HTMLCanvasElement, overlay: HTMLCanvasEle
     },
     flyTo,
     resetView,
+    zoomBy(factor) {
+      tween = null;
+      if (tour) stopMotion();
+      zoom = { target: Math.max(0.05, Math.min(16, (zoom?.target ?? cam.dist) / factor)), nx: 0, ny: 0, node: -1 };
+      invalidate();
+    },
     toggleTour,
     pauseTour,
     snapshot() {

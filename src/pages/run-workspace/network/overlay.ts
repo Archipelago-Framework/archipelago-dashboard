@@ -1,11 +1,11 @@
 import { islandColor } from '@/colors.ts';
 import { fitness, numberFormat } from '@/format.ts';
+import { FONT } from '@/pages/run-workspace/viewer/image.ts';
 
 import type { ViewSettings } from './renderer.ts';
 import type { Scene } from './scene.ts';
 
 const BEST = '#ffffff';
-export const FONT = '"Geist Variable", system-ui, sans-serif';
 
 // An island's patch on screen (its centre and half size), and the way out from the middle of all the patches, where its name goes.
 type IslandLabel = { island: number; x: number; y: number; halfWidth: number; halfHeight: number; dx: number; dy: number };

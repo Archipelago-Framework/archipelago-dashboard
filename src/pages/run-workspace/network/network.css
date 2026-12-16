@@ -155,6 +155,27 @@
   margin-left: auto;
   padding: 3px;
 }
+.network-view-controls {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.network-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+.network-view-controls > .network-tools {
+  margin-left: 0;
+}
+.network-zoom-level {
+  min-width: 44px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 .network-tool,
 .network-help .network-menu-button,
 .network-icon-button {

@@ -3,12 +3,12 @@ import type { ReactNode } from 'react';
 import { islandColor } from '@/colors.ts';
 import Icon from '@/components/Icon.tsx';
 import { numberFormat } from '@/format.ts';
+import { MenuButton } from '@/pages/run-workspace/viewer/controls.tsx';
 
 import { PathsPanel, RoutesPanel } from './LayerPanels.tsx';
-import MenuButton, { type Menu } from './MenuButton.tsx';
 import type { Layers } from './renderer.ts';
 import type { Scene } from './scene.ts';
-import type { Change, Settings } from './settings.ts';
+import type { Change, Menu, Settings } from './settings.ts';
 
 import './legend.css';
 

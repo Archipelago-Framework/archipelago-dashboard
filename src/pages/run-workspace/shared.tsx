@@ -34,7 +34,7 @@ const WAITING: Partial<Record<Run['status'], string>> = {
 };
 
 // What a tab shows while the run has no result: still loading it, or the reason there is none.
-export function NoResult({ run, result, waitingMessage }: { run: Run; result: ResultQuery; waitingMessage?: string }) {
+export function NoResult({ run, result }: { run: Run; result: ResultQuery }) {
   if (run.status === 'done')
     return result.isError ? (
       <EmptyState icon="cloudOff" title="Couldn't load the result" detail={result.error.message} />
@@ -45,9 +45,5 @@ export function NoResult({ run, result, waitingMessage }: { run: Run; result: Re
     );
   if (run.status === 'failed' || run.status === 'cancelled')
     return <EmptyState icon="alert" title={run.status === 'failed' ? 'The run failed' : 'The run was cancelled'} />;
-  return (
-    <EmptyState icon="spinner" title={WAITING[run.status] ?? 'Waiting for the result'}>
-      {waitingMessage && <p>{waitingMessage}</p>}
-    </EmptyState>
-  );
+  return <EmptyState icon="spinner" title={WAITING[run.status] ?? 'Waiting for the result'} />;
 }

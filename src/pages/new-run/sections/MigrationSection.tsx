@@ -6,7 +6,7 @@ import { populationOf, torusGrid, torusNeeds, type Form, type Patch, type Schedu
 import { arrowStep } from '@/pages/new-run/shared.ts';
 import type { Presets } from '@/types.ts';
 
-import { InlineNumber, OnOffToggle } from './fields.tsx';
+import { InlineNumber } from './fields.tsx';
 import TopologyGlyph from './TopologyGlyph.tsx';
 
 import './migration.css';
@@ -239,7 +239,20 @@ export default function MigrationSection({ form, errors, overrides, patch, setTe
     <section className="new-run-step">
       <div className="migration-header">
         <h2>Migration</h2>
-        <OnOffToggle label="Migration" value={form.migration} onChange={(migration) => patch({ migration })} />
+        <div className={`migration-toggle${form.migration ? ' migration-toggle-on' : ''}`} role="radiogroup" aria-label="Migration">
+          <i className="migration-toggle-thumb" aria-hidden="true" />
+          {[false, true].map((on) => (
+            <button
+              key={String(on)}
+              role="radio"
+              aria-checked={form.migration === on}
+              className={form.migration === on ? 'migration-toggle-selected' : undefined}
+              onClick={() => patch({ migration: on })}
+            >
+              {on ? 'On' : 'Off'}
+            </button>
+          ))}
+        </div>
       </div>
       <p className="new-run-step-description">{form.migration ? 'How individuals move between islands.' : 'Islands evolve in isolation.'}</p>
       <fieldset className="migration-fieldset" disabled={!form.migration}>

@@ -1,6 +1,7 @@
 import { fitness } from '@/format.ts';
 import { pointAt } from '@/pages/run-workspace/convergence/convergence.ts';
 import { historyByIsland, type IslandHistory } from '@/pages/run-workspace/history.ts';
+import { budgetPerIsland } from '@/pages/run-workspace/stops.ts';
 import type { ConvergencePoint, IslandBest, Run, RunResult, ShapleyAttribution, ShapleyGame } from '@/types.ts';
 
 export type Axis = 'evaluations' | 'generation';
@@ -131,7 +132,7 @@ export function overviewData(run: Run, result: RunResult): OverviewData {
 // The worker's crossing point for a share of the improvement, along the overview's axis.
 export const levelPoint = (data: OverviewData, share: number): ConvergencePoint | null => pointAt(data.result.convergence, share, data.axis);
 
-export function runNotes(data: OverviewData, limit = 2): string[] {
+export function runNotes(data: OverviewData, limit = 3): string[] {
   const { curve, histories, islandCount, axis, shapley, bests, run, result } = data;
   const notes: { weight: number; text: string }[] = [];
 
@@ -164,9 +165,38 @@ export function runNotes(data: OverviewData, limit = 2): string[] {
     else if (needed >= 0.5) notes.push({ weight: 60, text: `${percent(needed)} of the gain depended on migrants moving between islands.` });
   }
 
+  // The run best's material came mostly from another island's founders.
+  const lineage = result.explainability.lineage;
+  const bestLineage = lineage.status === 'ready' && result.run_best_island !== null ? lineage.islands[result.run_best_island] : undefined;
+  const founder = bestLineage?.status === 'ready' ? bestLineage.founders[0] : undefined;
+  if (founder && founder.island_id !== result.run_best_island && founder.share >= 0.51)
+    notes.push({
+      weight: 55,
+      text: `Most of the run best's material (${percent(founder.share)}) came from Island ${founder.island_id}'s founders, not Island ${result.run_best_island}'s.`,
+    });
+
+  // Islands whose last stall, the one they stopped in, sat at the same location.
+  const attractors = result.explainability.attractors;
+  const endedAt = new Map<string, Set<number>>();
+  if (attractors.status === 'ready')
+    for (const episode of attractors.episodes)
+      if (episode.status === 'censored' && episode.node_id)
+        endedAt.set(episode.node_id, (endedAt.get(episode.node_id) ?? new Set()).add(episode.island_id));
+  const together = Math.max(0, ...[...endedAt.values()].map((islands) => islands.size));
+  if (together > 1 && together >= islandCount / 2) {
+    const subject = together === islandCount ? `All ${islandCount}` : `${together} of ${islandCount}`;
+    notes.push({ weight: 52, text: `${subject} islands ended stalled at the same location.` });
+  }
+
   // Every island ended on the same best value, and clusters were shared by most islands on average.
   const finals = bests.map((island) => island.fitness);
-  if (islandCount > 1 && finals.length === islandCount && finals.every((value) => value === finals[0]) && result.graph.overlap >= 0.6 * islandCount)
+  if (
+    together < islandCount &&
+    islandCount > 1 &&
+    finals.length === islandCount &&
+    finals.every((value) => value === finals[0]) &&
+    result.graph.overlap >= 0.6 * islandCount
+  )
     notes.push({ weight: 50, text: `All ${islandCount} islands reached the same best fitness.` });
 
   if (shapley) {
@@ -184,6 +214,13 @@ export function runNotes(data: OverviewData, limit = 2): string[] {
     const unit = axis === 'evaluations' ? 'evaluations' : 'generations';
     if (after >= 0.3) notes.push({ weight: 35, text: `${percent(after)} of the ${unit} came after the run had made 99% of its gain.` });
   }
+
+  // The longest an island held one best before improving on it, against its budget.
+  const escaped = attractors.status === 'ready' ? attractors.episodes.filter((episode) => episode.status === 'completed') : [];
+  const stall = escaped.sort((a, b) => b.gap_evaluations - a.gap_evaluations)[0];
+  const held = stall ? stall.gap_evaluations / budgetPerIsland(run, result) : 0;
+  if (stall && held >= 0.25)
+    notes.push({ weight: 30, text: `Island ${stall.island_id} held the same best for ${percent(held)} of its budget before improving again.` });
 
   return notes
     .sort((a, b) => b.weight - a.weight)

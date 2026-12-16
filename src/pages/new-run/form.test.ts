@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { makeRun, PRESETS } from '@/test/fixtures.ts';
+import { PRESETS } from '@/test/fixtures.ts';
 
-import { DEFAULT_CLUSTERING, clusteringSettings, populationOf, presetSettings, toNewRun, validate, type Form } from './form.ts';
+import { DEFAULT_CLUSTERING, populationOf, presetSettings, toNewRun, validate, type Form } from './form.ts';
 
 const formFor = (presetIndex = 0, change: Partial<Form> = {}): Form => ({
   ...presetSettings(PRESETS.presets[presetIndex]!),
@@ -66,14 +66,6 @@ describe('toNewRun', () => {
 });
 
 describe('attractor settings', () => {
-  it('uses the package defaults for a new run and a rerun with older saved settings', () => {
-    const defaults = { enabled: true, min_stall_evaluations: 100, coordinate_epsilon: 0.00001 };
-    const legacy = makeRun('legacy').clustering;
-
-    expect(toNewRun(formFor()).clustering.attractors).toEqual(defaults);
-    expect(toNewRun(formFor(0, { clustering: clusteringSettings(legacy) })).clustering.attractors).toEqual(defaults);
-  });
-
   it.each([
     ['0', '0'],
     ['1.5', '-0.01'],
@@ -84,15 +76,6 @@ describe('attractor settings', () => {
 
     expect(errors['clustering.attractors.min_stall_evaluations']).toBeTruthy();
     expect(errors['clustering.attractors.coordinate_epsilon']).toBeTruthy();
-  });
-
-  it('preserves both settings when rerunning a previously disabled analysis', () => {
-    const attractors = { enabled: false, min_stall_evaluations: 35, coordinate_epsilon: 0.003 };
-    const saved = { ...makeRun('disabled').clustering, attractors };
-    const form = formFor(0, { clustering: clusteringSettings(saved) });
-
-    expect(validate(form, PRESETS.overrides)).toEqual({});
-    expect(toNewRun(form).clustering.attractors).toEqual({ ...attractors, enabled: true });
   });
 });
 

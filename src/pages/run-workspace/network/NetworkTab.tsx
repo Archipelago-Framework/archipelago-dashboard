@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 
 import { useLiveGraph, type LiveGraphState } from '@/api/events.ts';
 import { EmptyState, NoResult, type ResultQuery } from '@/pages/run-workspace/shared.tsx';
+import { useFullScreen } from '@/pages/run-workspace/viewer/controls.tsx';
 import type { Graph, Run, RunResult } from '@/types.ts';
 
 import './network.css';
@@ -11,14 +12,14 @@ import HoverTip, { hoverStore } from './HoverTip.tsx';
 import { saveNetworkImage } from './image.ts';
 import Inspector from './Inspector.tsx';
 import Legend from './Legend.tsx';
-import type { Menu } from './MenuButton.tsx';
 import { createRenderer, type Renderer, type TourState, type ViewSettings } from './renderer.ts';
 import { buildScene, HEIGHTS } from './scene.ts';
-import type { Settings } from './settings.ts';
+import type { Menu, Settings } from './settings.ts';
 import Timeline, { RetryCountdown } from './Timeline.tsx';
 import Toolbar, { HeightScale } from './Toolbar.tsx';
 
 type ViewProps = {
+  location: string | null;
   settings: Settings;
   onSettingsChange: Dispatch<SetStateAction<Settings>>;
   cameraRef: RefObject<Camera | null>;
@@ -29,6 +30,7 @@ function Network({
   graph,
   result,
   live,
+  location,
   settings,
   onSettingsChange,
   cameraRef,
@@ -39,18 +41,18 @@ function Network({
   const routes = result?.migration_routes ?? live?.routes;
   const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
-  const [selectedId, setSelectedId] = useState<number | null>(() => {
-    const asked = new URLSearchParams(window.location.search).get('cluster');
-    return asked !== null && graph.nodes.id.includes(Number(asked)) ? Number(asked) : null;
+  const [selectedId, setSelectedId] = useState(() => {
+    const linked = location ? Number(location) : NaN;
+    return graph.nodes.id.includes(linked) ? linked : null;
   });
   const [focusIsland, setFocusIsland] = useState<number | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [progress, setProgress] = useState(1);
-  const [fullScreen, setFullScreen] = useState(false);
+  const [zoom, setZoom] = useState<number | null>(null);
   const [supported, setSupported] = useState(true);
   const [tour, setTour] = useState<TourState | null>(null);
 
-  const workspace = useRef<HTMLDivElement>(null);
+  const { workspace, fullScreen, toggleFullScreen } = useFullScreen<HTMLDivElement>();
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
@@ -67,6 +69,7 @@ function Network({
         onHover: (node, x, y) => hover.set(node >= 0 ? { node, x, y } : null),
         onSelect: (node) => selectNode(node),
         onTour: setTour,
+        onZoom: setZoom,
       },
       cameraRef.current ?? undefined
     );
@@ -92,7 +95,7 @@ function Network({
     wasLive.current = live !== null;
   }, [live]);
 
-  // A cluster asked for in the address (from the Migration tab's links) is flown to once the network is drawn.
+  // A linked cluster is flown to once the network is drawn.
   const askedFor = useRef(selectedId);
   useEffect(() => {
     if (askedFor.current === null) return;
@@ -100,13 +103,6 @@ function Network({
     askedFor.current = null;
     if (node !== undefined) setTimeout(() => renderer.current?.flyTo(node), 300);
   }, [scene]);
-
-  useEffect(() => {
-    const onChange = () => setFullScreen(document.fullscreenElement === workspace.current);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-  const toggleFullScreen = () => (document.fullscreenElement ? document.exitFullscreen() : workspace.current?.requestFullscreen())?.catch(() => {});
 
   const pick = (node: number) => {
     const island = scene.islands[scene.slot[node]!]!;
@@ -162,6 +158,8 @@ function Network({
               onReset={() => renderer.current?.resetView()}
               onSave={save}
               onFullScreen={() => void toggleFullScreen()}
+              zoom={zoom}
+              onZoom={(factor) => renderer.current?.zoomBy(factor)}
             />
             <HeightScale height={settings.height} />
             <Legend scene={scene} settings={settings} change={change} onFocusIsland={setFocusIsland} menu={menu} setMenu={setMenu} />

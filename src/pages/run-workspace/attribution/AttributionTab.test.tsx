@@ -94,6 +94,7 @@ describe('AttributionTab', () => {
       result: {
         ...result,
         explainability: {
+          ...result.explainability,
           shapley: {
             ...shapley,
             islands: {
@@ -107,12 +108,14 @@ describe('AttributionTab', () => {
       },
     });
 
-    expect(document.querySelector('.credit-row small')!.textContent).toBe('22 ± 1.5');
-    expect(screen.getByText('Estimated from 1,024 sampled orders')).toBeTruthy();
+    expect(document.querySelector('.credit-row')!.getAttribute('title')).toBe('Shapley value 22 ± 1.5');
+    expect(screen.getByText('Estimated from 1,024 sampled orders · Gains in fitness units')).toBeTruthy();
     expect(document.querySelector('.attribution-wide .credit-bars-wide')).toBeTruthy();
     expect(screen.queryByText('Coalitions')).toBeNull();
     expect(document.querySelectorAll('.credit-error-bar')).toHaveLength(2);
-    expect(screen.getByText(/ ± 0$/).closest('.credit-row')?.querySelector('.credit-error-bar')).toBeNull();
+    const exact = [...document.querySelectorAll('.credit-row')].find((row) => row.getAttribute('title')?.endsWith(' ± 0'));
+    expect(exact).toBeTruthy();
+    expect(exact!.querySelector('.credit-error-bar')).toBeNull();
     expect(screen.getByText('Whiskers show a ±1 standard error.').querySelector('.credit-error-symbol')).toBeTruthy();
     const help = button('About Shapley credit');
     fireEvent.click(help);
@@ -129,7 +132,9 @@ describe('AttributionTab', () => {
 
   it("says when a run could not be attributed, with the analysis's reason on hover", async () => {
     await renderWorkspace('attribution', {
-      result: makeResult({ explainability: { shapley: { status: 'unavailable', detail: 'Too few logged parents.' } } }),
+      result: makeResult({
+        explainability: { ...makeResult().explainability, shapley: { status: 'unavailable', detail: 'Too few logged parents.' } },
+      }),
     });
 
     expect(screen.getByText('No attribution for this run')).toBeTruthy();

@@ -48,7 +48,8 @@ function Headline({ within, pairs }: ReturnType<typeof useDiversity>) {
 function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & { metric: string | null }) {
   const [box, size] = useSize();
   const [hoverX, setHoverX] = useState<number | null>(null);
-  const height = 220;
+  // Fills the card when a taller card beside it sets the row's height.
+  const height = Math.max(220, size.height);
   const pad = { left: 40, right: 16, top: 12, bottom: 24 };
   const lines = [
     { key: 'within', label: 'Within islands', note: metric ?? 'Mean diversity', points: within, color: 'var(--ink)' },
@@ -68,7 +69,7 @@ function Trends({ within, between, metric }: ReturnType<typeof useDiversity> & {
   const at = (line: (typeof lines)[number], x: number) => [...line.relative].reverse().find((point) => point.x <= x) ?? line.relative[0]!;
   return (
     <>
-      <div ref={box} className="diversity-trends" style={{ height }}>
+      <div ref={box} className="diversity-trends">
         {size.width > 0 && (
           <svg width={size.width} height={height} role="img" aria-label="Diversity within and between islands, as a share of each one's peak">
             {[0, 0.5, 1].map((tick) => (

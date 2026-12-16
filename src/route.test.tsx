@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { describe, expect, it } from 'vitest';
 
 import Link from './components/Link.tsx';
-import { navigate, newRunHref, RUN_TABS, runHref, useRoute } from './route.ts';
+import { locationHref, navigate, newRunHref, RUN_TABS, runHref, useRoute } from './route.ts';
 
 describe('routing', () => {
   it('reads the new run page as its own route, not as a run named "new"', () => {
@@ -13,17 +13,26 @@ describe('routing', () => {
 
   it('round-trips run ids that need escaping, with and without a tab', () => {
     const id = 'run 1/a?b#c';
-    window.history.replaceState(null, '', runHref(id, 'attractors'));
-    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'attractors' });
+    window.history.replaceState(null, '', runHref(id, 'details'));
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'details', location: null });
 
     window.history.replaceState(null, '', runHref(id));
-    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: RUN_TABS[0] });
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: RUN_TABS[0], location: null });
+
+    window.history.replaceState(null, '', locationHref(id, 'attractors', 'attractor-node-1'));
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'attractors', location: 'attractor-node-1' });
+
+    window.history.replaceState(null, '', locationHref(id, 'network', 12));
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'network', location: '12' });
+
+    window.history.replaceState(null, '', `${runHref(id, 'details')}?location=12`);
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id, tab: 'details', location: null });
   });
 
   it("opens a run's first tab for a tab it does not have", () => {
     window.history.replaceState(null, '', '/runs/run-1/nonsense');
 
-    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id: 'run-1', tab: RUN_TABS[0] });
+    expect(renderHook(useRoute).result.current).toEqual({ name: 'run', id: 'run-1', tab: RUN_TABS[0], location: null });
   });
 
   it.each(['/somewhere/else', '/runs/run-1/details/extra'])('reads %s as a page that does not exist', (path) => {
@@ -37,7 +46,7 @@ describe('routing', () => {
     const { result } = renderHook(useRoute);
 
     act(() => navigate(runHref('run-1')));
-    expect(result.current).toEqual({ name: 'run', id: 'run-1', tab: RUN_TABS[0] });
+    expect(result.current).toEqual({ name: 'run', id: 'run-1', tab: RUN_TABS[0], location: null });
 
     act(() => {
       window.history.replaceState(null, '', '/runs');

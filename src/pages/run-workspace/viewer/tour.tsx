@@ -37,7 +37,7 @@ export const PAUSE = [
 
 // One icon sliding into another, as YouTube's play button turns into pause: `from` and `to` are the same number of
 // polygons with the same number of corners, matched corner by corner, on a 14px grid. Off shows `from`, on shows `to`.
-export default function MorphIcon({ from, to, on }: { from: Shape; to: Shape; on: boolean }) {
+export function MorphIcon({ from, to, on }: { from: Shape; to: Shape; on: boolean }) {
   // 0 is `from`, 1 is `to`.
   const [shown, setShown] = useState(on ? 1 : 0);
   const at = useRef(shown);
@@ -67,5 +67,45 @@ export default function MorphIcon({ from, to, on }: { from: Shape; to: Shape; on
         />
       ))}
     </svg>
+  );
+}
+
+export function TourControls({
+  tour,
+  startLabel,
+  startTitle,
+  disabled,
+  onToggle,
+  onPause,
+}: {
+  tour: { paused: boolean; progress: number } | null;
+  startLabel: string;
+  startTitle: string;
+  disabled?: boolean;
+  onToggle: () => void;
+  onPause: () => void;
+}) {
+  return (
+    <div className="network-tour-controls">
+      <button
+        className={`button network-tour${tour ? ' network-tour-on' : ''}`}
+        onClick={tour ? onPause : onToggle}
+        title={tour ? (tour.paused ? 'Continue the tour' : 'Pause the tour') : startTitle}
+        disabled={disabled && !tour}
+      >
+        <span className="network-tour-progress" style={{ transform: `scaleX(${tour?.progress ?? 0})` }} />
+        <MorphIcon from={PLAY} to={PAUSE} on={!!tour && !tour.paused} />
+        <span key={tour ? (tour.paused ? 'resume' : 'pause') : 'tour'} className="network-tour-label">
+          {tour ? (tour.paused ? 'Resume tour' : 'Pause tour') : startLabel}
+        </span>
+      </button>
+      {tour && (
+        <button className="button network-tour-stop" onClick={onToggle} aria-label="Stop tour" title="Stop tour">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+            <rect x="4" y="4" width="6" height="6" fill="currentColor" />
+          </svg>
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,34 +1,14 @@
-import { useEffect, useState } from 'react';
-
 import Icon from '@/components/Icon.tsx';
 import { fitness, numberFormat } from '@/format.ts';
 import { IslandSwatch } from '@/pages/run-workspace/shared.tsx';
+import { CopyHash } from '@/pages/run-workspace/viewer/controls.tsx';
+import { TourControls } from '@/pages/run-workspace/viewer/tour.tsx';
 import type { Graph } from '@/types.ts';
 
 import type { TourState } from './renderer.ts';
 import type { Scene } from './scene.ts';
-import TourControls from './TourControls.tsx';
 
 import './inspector.css';
-
-function CopyHash({ hash }: { hash: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button
-      className="network-hash monospace"
-      title="Copy genome hash"
-      onClick={() => navigator.clipboard?.writeText(hash).then(() => setCopied(true))}
-    >
-      <span>{hash}</span>
-      <Icon name={copied ? 'check' : 'copy'} size={13} />
-    </button>
-  );
-}
 
 function BestList({
   scene,

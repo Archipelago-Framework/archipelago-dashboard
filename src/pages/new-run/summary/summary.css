@@ -37,14 +37,9 @@
 
 .new-run-summary dl {
   display: grid;
-  gap: 10px;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
   margin: 0;
-}
-
-.new-run-summary dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
 }
 
 .new-run-summary dt {
@@ -56,6 +51,10 @@
   text-align: right;
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.new-run-summary dd.new-run-summary-stages {
+  white-space: nowrap;
 }
 
 .new-run-summary hr {

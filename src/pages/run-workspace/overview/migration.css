@@ -13,7 +13,6 @@
   aspect-ratio: 1;
   border-radius: 3px;
 }
-/* Neutral shades: neither way of landing is good or bad in itself. */
 .arrivals-lift {
   background: var(--ink);
 }
@@ -37,9 +36,6 @@
 .overview-legend.arrivals-legend {
   margin-top: auto;
   padding-top: 12px;
-}
-.arrivals-legend > .analysis-info-trigger {
-  margin-left: auto;
 }
 
 .arrivals-row {

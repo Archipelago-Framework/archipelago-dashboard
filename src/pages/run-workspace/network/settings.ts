@@ -15,3 +15,6 @@ export const DEFAULT_SETTINGS: Settings = {
   animateMigrations: true,
   nodeSize: 1,
 };
+
+// Which menu is open; one at a time across the toolbar and the legend.
+export type Menu = 'height' | 'paths' | 'routes' | 'help';
