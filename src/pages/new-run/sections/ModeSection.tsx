@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { seeded } from '@/drawing.ts';
+import { useOnScreen } from '@/responsive.ts';
 import { reducedMotion } from '@/style.ts';
 
 import './mode.css';
@@ -144,17 +145,19 @@ function RunPreview({ stream, progress }: { stream: boolean; progress: number })
 
 // Each mode card plays what you would see with it, in step with the other.
 export default function ModeSection({ stream, setStream }: ModeProps) {
-  // Progress through the simulated run, looping; it stays at the end when motion is reduced.
+  // Progress through the simulated run, looping while on screen; it stays at the end when motion is reduced.
   const [progress, setProgress] = useState(1);
+  const section = useRef<HTMLElement>(null);
+  const onScreen = useOnScreen(section);
   useEffect(() => {
-    if (reducedMotion()) return;
+    if (reducedMotion() || !onScreen) return;
     const start = performance.now();
     const timer = window.setInterval(() => setProgress(((performance.now() - start) % CYCLE_MS) / CYCLE_MS), 70);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [onScreen]);
 
   return (
-    <section className="new-run-step">
+    <section ref={section} className="new-run-step">
       <h2>Mode</h2>
       <p className="new-run-step-description">Watch the network grow, or wait for the final finished network.</p>
       <div className="radio-cards" role="radiogroup" aria-label="Mode">

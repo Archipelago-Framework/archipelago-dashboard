@@ -116,6 +116,9 @@
       island-map-fade 0.6s ease 1.2s backwards;
   }
 }
+.island-map-paused * {
+  animation-play-state: paused;
+}
 @keyframes island-map-pop {
   from {
     opacity: 0;

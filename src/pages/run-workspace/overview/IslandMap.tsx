@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { islandColor } from '@/colors.ts';
 import { seeded, type Point } from '@/drawing.ts';
 import { useTouchHold } from '@/gestures.ts';
+import { useOnScreen } from '@/responsive.ts';
 import { reducedMotion, vars } from '@/style.ts';
 
 import type { OverviewData } from './overview.ts';
@@ -93,6 +94,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const touch = useTouchHold(() => setHovered(null));
   const svg = useRef<SVGSVGElement>(null);
+  const onScreen = useOnScreen(svg);
   const [pointer, setPointer] = useState<Point | null>(null);
   const [speed, setSpeed] = useState(0);
   const [knocked, setKnocked] = useState<Map<string, Knocked>>(new Map());
@@ -191,7 +193,7 @@ export default function IslandMap({ data }: { data: OverviewData }) {
   });
 
   return (
-    <div className="island-map">
+    <div className={`island-map${onScreen ? '' : ' island-map-paused'}`}>
       <svg
         ref={svg}
         viewBox={`0 0 ${W} ${H}`}

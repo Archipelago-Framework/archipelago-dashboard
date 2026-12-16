@@ -165,12 +165,6 @@
   }
 }
 
-@media (960px < width <= 1279px) {
-  .app:has(.runs-page) {
-    --sidebar-width: clamp(200px, 20%, 248px);
-  }
-}
-
 @media (max-width: 1279px) {
   .runs-page {
     padding-inline: 16px;

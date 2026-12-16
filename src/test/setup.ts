@@ -24,6 +24,15 @@ window.ResizeObserver = class {
   disconnect() {}
 };
 
+// Nor IntersectionObserver. This one reports each element on screen once when it starts observing.
+window.IntersectionObserver = class {
+  constructor(private readonly report: IntersectionObserverCallback) {}
+  observe(target: Element) {
+    this.report([{ target, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+  }
+  disconnect() {}
+} as unknown as typeof IntersectionObserver;
+
 HTMLCanvasElement.prototype.getContext = () => null;
 
 // Nor EventSource. A streamed run's Search tab opens one; this one stays connecting and never sends anything.

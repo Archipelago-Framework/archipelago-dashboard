@@ -24,7 +24,7 @@ describe('api', () => {
   it('falls back to the status code when the error has no detail', async () => {
     mockBackend({ 'GET /runs': () => ({ status: 500 }) });
 
-    await expect(getRuns({})).rejects.toThrow('The backend ran into an error.');
+    await expect(getRuns({})).rejects.toThrow('The server ran into an error.');
   });
 
   it('says the backend is unreachable when the request never gets an answer', async () => {
@@ -34,7 +34,7 @@ describe('api', () => {
       },
     });
 
-    await expect(getRuns({})).rejects.toThrow("Couldn't reach the backend.");
+    await expect(getRuns({})).rejects.toThrow("Couldn't reach the server.");
   });
 
   it('says the request timed out when the backend never answers', async () => {
@@ -48,7 +48,7 @@ describe('api', () => {
     const request = getRuns({});
     timeout.abort(new DOMException('timed out', 'TimeoutError'));
 
-    await expect(request).rejects.toThrow('The backend timed out.');
+    await expect(request).rejects.toThrow('The server took too long to answer.');
   });
 
   // Pages tell a cancelled request from a failed one by the abort, so it must not become "unreachable".

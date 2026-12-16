@@ -47,5 +47,5 @@ export function deleteRun(id: string): Promise<void> {
 export const FAILED_IN: Record<NonNullable<Run['error']>['phase'], string> = {
   runner: 'Failed during the run',
   clustering: 'Failed during clustering',
-  internal: 'Failed in the backend',
+  internal: 'Failed on the server',
 };
