@@ -15,7 +15,8 @@ function signedGain(value: number | null) {
   if (value === null) return '—';
   if (value === 0) return 'same';
   const size = Math.abs(value);
-  return `${value > 0 ? '+' : '−'}${size >= 10_000 ? compactNumber.format(size) : fitness(size)}`;
+  const text = size >= 1e15 ? Number(size.toPrecision(3)).toExponential() : size >= 10_000 ? compactNumber.format(size) : fitness(size);
+  return `${value > 0 ? '+' : '−'}${text}`;
 }
 
 const tone = (value: number | null) => (value === null || value === 0 ? undefined : value > 0 ? 'tip-card-up' : 'tip-card-down');
@@ -74,14 +75,18 @@ function usePlotCanvas(width: number, height: number, draw: (context: CanvasRend
 }
 
 // A signed square-root axis over all the data, zero always included, with room at each end so no point sits on the edge.
-function axis(values: number[], start: number, end: number) {
+function axis(values: number[], start: number, end: number, gap: number) {
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
   const room = Math.max(1e-6, signedRoot(high) - signedRoot(low)) * 0.08;
   const from = signedRoot(low) - room;
   const to = signedRoot(high) + room;
-  const ticks = [...rootTicks(-low).filter((tick) => tick < 0), 0, ...rootTicks(high).filter((tick) => tick > 0)];
-  return { at: (value: number) => start + ((signedRoot(value) - from) / (to - from)) * (end - start), low, high, ticks };
+  const at = (value: number) => start + ((signedRoot(value) - from) / (to - from)) * (end - start);
+  const wanted = [...rootTicks(-low).filter((tick) => tick < 0), ...rootTicks(high).filter((tick) => tick > 0)];
+  const kept = wanted
+    .sort((a, b) => Math.abs(b) - Math.abs(a))
+    .reduce((acc, tick) => (acc.every((other) => Math.abs(at(other) - at(tick)) >= gap) ? [...acc, tick] : acc), [0]);
+  return { at, low, high, ticks: kept.sort((a, b) => a - b) };
 }
 
 // A mouse shows the point under it by the pointer; a tap pins it in a card under the plot.
@@ -119,7 +124,7 @@ export default function OutcomeScatter({ gains }: { gains: Gains[] }) {
   const narrow = width < 560;
   // Tall enough on phones for the upright y-axis name.
   const height = narrow ? 330 : 360;
-  const pad = { left: narrow ? 70 : 80, right: narrow ? 6 : 14, top: 14, bottom: 54 };
+  const base = { left: narrow ? 70 : 80, right: narrow ? 6 : 14, top: 14, bottom: 54 };
   const points = useMemo(() => gains.filter((g): g is Placed => g.arrival !== null && g.descendant !== null), [gains]);
   // The quadrants switched off in the key, as "<arrival better> <descendant better>"; their points are not drawn.
   const [off, setOff] = useState<string[]>([]);
@@ -151,15 +156,19 @@ export default function OutcomeScatter({ gains }: { gains: Gains[] }) {
     const frame = requestAnimationFrame(setNow);
     return () => cancelAnimationFrame(frame);
   }, [switches, now]);
+  const y = axis(
+    points.map((p) => p.descendant),
+    height - base.bottom,
+    base.top,
+    16
+  );
+  const widest = Math.max(...y.ticks.map((tick) => signedGain(tick).length));
+  const pad = { ...base, left: Math.max(base.left, widest * 6.5 + 30) };
   const x = axis(
     points.map((p) => p.arrival),
     pad.left,
-    width - pad.right
-  );
-  const y = axis(
-    points.map((p) => p.descendant),
-    height - pad.bottom,
-    pad.top
+    width - pad.right,
+    30
   );
   const [hover, setHover] = useState<{ found: Placed; x: number; y: number } | null>(null);
   const [picked, setPicked] = useState<Placed | null>(null);
