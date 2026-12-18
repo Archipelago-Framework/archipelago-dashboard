@@ -44,7 +44,8 @@ function Search({
   // A live graph is only shown once updates are live, and those always say which way fitness points.
   const maximising = result?.run.maximising ?? live?.maximising ?? false;
   const routes = result?.migration.routes ?? live?.routes;
-  const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
+  const layout = result?.search.layout ?? live?.layout;
+  const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? [], layout), [graph, islands, maximising, routes, layout]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
   const [selectedId, setSelectedId] = useState(() => {
     const linked = location ? Number(location) : NaN;
@@ -101,12 +102,12 @@ function Search({
   const view = useMemo<ViewSettings>(() => ({ ...settings, focusIsland, reveal: progress, selected }), [settings, focusIsland, progress, selected]);
   useEffect(() => renderer.current?.setSettings(view), [view]);
   useEffect(() => renderer.current?.setScene(scene), [scene]);
-  // A streamed run's final layout can differ from the live one, so when it finishes the view starts over on it.
+  // The live and final TSP layouts share a frame. Keep the camera where the user left it.
   const wasLive = useRef(live !== null);
   useEffect(() => {
-    if (wasLive.current && !live) renderer.current?.resetView();
+    if (wasLive.current && !live && !layout?.jaccard_mds) renderer.current?.resetView();
     wasLive.current = live !== null;
-  }, [live]);
+  }, [live, layout]);
 
   // A linked cluster is flown to once the network is drawn.
   const askedFor = useRef(selectedId);

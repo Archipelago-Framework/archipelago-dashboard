@@ -160,7 +160,13 @@ export type Graph = {
   overlap: number;
 };
 
-type LayoutInfo = { method: 'pca' | 'mds' | 'none'; variance_kept_2d: number; variance_kept_3d: number };
+type LayoutInfo = {
+  method: 'pca' | 'mds' | 'none';
+  variance_kept_2d: number;
+  variance_kept_3d: number;
+  // Live and final TSP positions, in visible node ID order.
+  jaccard_mds?: Pick<GraphNodes, 'x' | 'y' | 'z'> | null;
+};
 
 export type StageDiagnostic = number | string | boolean | number[] | null;
 

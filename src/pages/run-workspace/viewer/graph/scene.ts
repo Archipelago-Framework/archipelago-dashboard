@@ -1,6 +1,6 @@
 import { maxOf } from '@/math.ts';
 import { routeKey } from '@/pages/run-workspace/shared.tsx';
-import type { Graph, MigrationRoute } from '@/types.ts';
+import type { Graph, MigrationRoute, RunResult } from '@/types.ts';
 
 export const HEIGHTS = {
   fitness: { label: 'Best fitness', detail: 'Better clusters sit lower', top: 'Worse', bottom: 'Better' },
@@ -68,8 +68,15 @@ function ranks(values: (number | null)[], maximising: boolean): Float32Array {
   return Float32Array.from(values, (v) => place.get(badness(v))!);
 }
 
-export function buildScene(graph: Graph, islands: number[], maximising: boolean, routes: MigrationRoute[]): Scene {
+export function buildScene(
+  graph: Graph,
+  islands: number[],
+  maximising: boolean,
+  routes: MigrationRoute[],
+  layout?: RunResult['search']['layout'] | null
+): Scene {
   const nodes = graph.nodes;
+  const positions = layout?.jaccard_mds ?? nodes;
   const count = nodes.id.length;
   const index = new Map(nodes.id.map((id, i) => [id, i]));
   const slots = new Map(islands.map((island, i) => [island, i]));
@@ -83,7 +90,7 @@ export function buildScene(graph: Graph, islands: number[], maximising: boolean,
     fitness: ranks(nodes.best_fitness, maximising).map(toHeight),
     mean: ranks(nodes.mean_fitness, maximising).map(toHeight),
     time: Float32Array.from(nodes.progress, toHeight),
-    genome: Float32Array.from(nodes.z),
+    genome: Float32Array.from(positions.z),
     flat: new Float32Array(count),
   };
 
@@ -118,8 +125,8 @@ export function buildScene(graph: Graph, islands: number[], maximising: boolean,
     islands,
     clusters,
     slot,
-    x: Float32Array.from(nodes.x),
-    y: Float32Array.from(nodes.y),
+    x: Float32Array.from(positions.x),
+    y: Float32Array.from(positions.y),
     heights,
     bestFitness: nodes.best_fitness,
     meanFitness: nodes.mean_fitness,
