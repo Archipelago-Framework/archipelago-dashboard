@@ -44,8 +44,7 @@ function Search({
   // A live graph is only shown once updates are live, and those always say which way fitness points.
   const maximising = result?.run.maximising ?? live?.maximising ?? false;
   const routes = result?.migration.routes ?? live?.routes;
-  const layout = result?.search.layout ?? live?.layout;
-  const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? [], layout), [graph, islands, maximising, routes, layout]);
+  const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
   const [selectedId, setSelectedId] = useState(() => {
     const linked = location ? Number(location) : NaN;
@@ -102,12 +101,14 @@ function Search({
   const view = useMemo<ViewSettings>(() => ({ ...settings, focusIsland, reveal: progress, selected }), [settings, focusIsland, progress, selected]);
   useEffect(() => renderer.current?.setSettings(view), [view]);
   useEffect(() => renderer.current?.setScene(scene), [scene]);
-  // The live and final TSP layouts share a frame. Keep the camera where the user left it.
+  // A PCA layout is refitted from scratch when a streamed run finishes, so the view starts over on it.
+  // The Jaccard map's last refit starts from the live map, so the camera stays where the user left it.
   const wasLive = useRef(live !== null);
+  const method = result?.search.layout.method;
   useEffect(() => {
-    if (wasLive.current && !live && !layout?.jaccard_mds) renderer.current?.resetView();
+    if (wasLive.current && !live && method !== 'jaccard_mds') renderer.current?.resetView();
     wasLive.current = live !== null;
-  }, [live, layout]);
+  }, [live, method]);
 
   // A linked cluster is flown to once the network is drawn.
   const askedFor = useRef(selectedId);

@@ -29,12 +29,28 @@ function AttractorSettingsList({ settings, layout }: { settings: AttractorSettin
         <dt>Location tolerance</dt>
         <dd>{settings.coordinate_epsilon}</dd>
       </div>
-      {layout?.variance_kept != null && (
+      {layout?.method === 'pca' && layout.variance_kept !== null && (
         <div title="How much of the locations’ variation the plot’s two axes keep; the rest is lost in projecting them to two dimensions">
           <dt className="attractor-variance">
-            Variance kept in 2D<span className="tag">{layout.method.toUpperCase()}</span>
+            Variance kept in 2D<span className="tag">PCA</span>
           </dt>
           <dd>{Math.round(layout.variance_kept * 100)}%</dd>
+        </div>
+      )}
+      {layout?.method === 'jaccard_mds' && layout.neighbours !== null && (
+        <div title="Share of each location’s 10 nearest on the plot that are among its 10 most similar locations: higher is better">
+          <dt className="attractor-variance">
+            Neighbours kept<span className="tag">Jaccard MDS</span>
+          </dt>
+          <dd>{Math.round(layout.neighbours * 100)}%</dd>
+        </div>
+      )}
+      {layout?.method === 'jaccard_mds' && (
+        <div title="How far the plot’s distances are from the Jaccard distances between locations, after the best overall scaling: lower is better and 0 is exact">
+          <dt className="attractor-variance">
+            Stress<span className="tag">Jaccard MDS</span>
+          </dt>
+          <dd>{layout.stress.toFixed(2)}</dd>
         </div>
       )}
     </dl>

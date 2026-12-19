@@ -23,16 +23,3 @@ describe('fitness height', () => {
     expect(heights(maximising, true)).toEqual(expected.map(Math.fround));
   });
 });
-
-it('uses one SMACOF projection for the search plane and genome depth', () => {
-  const { graph, layout } = makeResult().search;
-  const positions = { x: [1, 0.5, 0, -0.5, -1], y: [0, 1, 0, -1, 0], z: [-1, 0, 1, 0, 0] };
-  const base = buildScene(graph, [0, 1, 2], false, [], layout);
-  const scene = buildScene(graph, [0, 1, 2], false, [], { ...layout, jaccard_mds: positions });
-  expect(scene.x).toEqual(Float32Array.from(positions.x));
-  expect(scene.y).toEqual(Float32Array.from(positions.y));
-  expect(scene.heights.genome).toEqual(Float32Array.from(positions.z));
-  expect(scene.heights.fitness).toEqual(base.heights.fitness);
-  expect(base.x).toEqual(Float32Array.from(graph.nodes.x));
-  expect(base.heights.genome).toEqual(Float32Array.from(graph.nodes.z));
-});

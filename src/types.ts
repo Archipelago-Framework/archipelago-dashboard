@@ -160,13 +160,10 @@ export type Graph = {
   overlap: number;
 };
 
-type LayoutInfo = {
-  method: 'pca' | 'mds' | 'none';
-  variance_kept_2d: number;
-  variance_kept_3d: number;
-  // Live and final TSP positions, in visible node ID order.
-  jaccard_mds?: Pick<GraphNodes, 'x' | 'y' | 'z'> | null;
-};
+type LayoutInfo =
+  | { method: 'pca'; variance_kept_2d: number; variance_kept_3d: number }
+  | { method: 'jaccard_mds'; stress_2d: number; stress_3d: number; neighbours_2d: number | null }
+  | { method: 'none' };
 
 export type StageDiagnostic = number | string | boolean | number[] | null;
 
@@ -330,14 +327,19 @@ export type AttractorEdge = {
   establishment_gap_max: number;
 };
 
-type AttractorLayout = {
-  method: 'original' | 'pca' | 'mds' | 'none';
+type AttractorAxes = {
   x_axis: string;
   y_axis: string;
   original_dimension: number | null;
   normalisation: 'benchmark-bounds' | 'raw-units' | 'feature-adapter' | 'none';
-  variance_kept: number | null;
 };
+
+type AttractorLayout = AttractorAxes &
+  (
+    | { method: 'original' | 'none' }
+    | { method: 'pca'; variance_kept: number | null }
+    | { method: 'jaccard_mds'; stress: number; neighbours: number | null }
+  );
 
 type AttractorIslandIssue = { island: number; reason: string };
 

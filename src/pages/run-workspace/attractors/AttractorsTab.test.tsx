@@ -21,7 +21,7 @@ function threeIslandResult() {
   };
   return resultWithAttractors({
     ...original,
-    layout: { ...original.layout, method: 'mds', x_axis: 'MDS 1', y_axis: 'MDS 2' },
+    layout: { ...original.layout, method: 'jaccard_mds', x_axis: 'MDS 1', y_axis: 'MDS 2', stress: 0.3, neighbours: 0.6 },
     coverage: { ...original.coverage, included_islands: [0, 1, 2] },
     nodes: [...original.nodes, location],
     episodes: [...original.episodes, episode],
