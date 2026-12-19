@@ -1,6 +1,0 @@
-**/*.test.ts
-**/*.test.tsx
-src/test-setup.ts
-.idea/
-.vscode/
-.DS_Store
