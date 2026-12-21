@@ -294,6 +294,27 @@ function Pipeline({ result }: { result: RunResult }) {
 
 function Quality({ result }: { result: RunResult }) {
   const { layout, graph, pipeline } = result.search;
+  const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
+  const figures: [string, string, number, string?][] = [];
+  if (layout.method === 'pca')
+    figures.push(
+      ['Variance kept in 2D', percent(layout.variance_kept_2d), layout.variance_kept_2d],
+      ['Variance kept in 3D', percent(layout.variance_kept_3d), layout.variance_kept_3d]
+    );
+  if (layout.method === 'jaccard_mds') {
+    if (layout.neighbours_2d !== null)
+      figures.push([
+        'Neighbours kept in 2D',
+        percent(layout.neighbours_2d),
+        layout.neighbours_2d,
+        'Higher is better; 100% means every cluster keeps its 10 most similar',
+      ]);
+    const lower = 'Lower is better; 0 means the map keeps every distance';
+    figures.push(
+      ['Stress in 2D', layout.stress_2d.toFixed(2), layout.stress_2d, lower],
+      ['Stress in 3D', layout.stress_3d.toFixed(2), layout.stress_3d, lower]
+    );
+  }
   const { malformed_rows: malformed, warnings } = result.issues;
   const shapley = result.analyses.attribution;
   const attractors = attractorRows(result);
@@ -306,36 +327,27 @@ function Quality({ result }: { result: RunResult }) {
         <section className="card">
           <div className="card-header">
             <div className="analysis-label">
-              <h3>{layout.jaccard_mds ? 'Base projection' : 'Layout'}</h3>
+              <h3>Layout</h3>
               <AnalysisInfo title="Network layout">
-                {layout.jaccard_mds && (
-                  <p>
-                    SMACOF fits three axes to Jaccard distances between representative tours’ edge sets. Genome depth uses the third axis. The
-                    variance figures describe the base projection.
-                  </p>
-                )}
+                <p>Vectors and bitstrings use PCA. Variance kept is how much of the genomes’ variation the first two or three axes hold.</p>
                 <p>
-                  Genomes are projected onto a few axes, with PCA or landmark MDS depending on the genome encoding. Landmark MDS fits a sample of
-                  genomes and projects the rest onto the same axes.
+                  Tours and GP trees use Jaccard MDS, fitted to how many edges or subtrees clusters share. Genome depth adds a third axis on top of
+                  the flat map.
                 </p>
                 <p>
-                  2D and 3D are the variance explained by the first two or three axes. Each cluster sits at the mean of its members’ positions.
-                  Projection and axis scaling make distances on the map approximate.
+                  Stress is how far map distances are from the real ones, so lower is better and 0 is exact. Neighbours kept, where higher is better,
+                  is how many of each cluster’s 10 nearest on the map are among its 10 most similar.
                 </p>
               </AnalysisInfo>
             </div>
-            <span className="tag card-header-end">{layout.method.toUpperCase()}</span>
+            <span className="tag card-header-end">{{ pca: 'PCA', jaccard_mds: 'Jaccard MDS', none: 'None' }[layout.method]}</span>
           </div>
-          {(
-            [
-              ['Variance kept in 2D', layout.variance_kept_2d],
-              ['Variance kept in 3D', layout.variance_kept_3d],
-            ] as const
-          ).map(([label, share]) => (
-            <div key={label} className="meter-row">
+          {layout.method === 'none' && <p className="ink-2">No genomes could be placed, so the run has no layout.</p>}
+          {figures.map(([label, value, share, hint]) => (
+            <div key={label} className="meter-row" title={hint}>
               <div>
                 <span className="ink-2">{label}</span>
-                <strong>{(share * 100).toFixed(1)}%</strong>
+                <strong>{value}</strong>
               </div>
               <div className="quality-meter">
                 <i style={{ width: `${share * 100}%` }} />
@@ -348,12 +360,6 @@ function Quality({ result }: { result: RunResult }) {
             <h3>Graph</h3>
           </div>
           <dl className="key-value-list">
-            {layout.jaccard_mds && (
-              <div>
-                <dt>Search layout</dt>
-                <dd>Jaccard MDS · 3D</dd>
-              </div>
-            )}
             <div>
               <dt>Search clusters</dt>
               <dd>{numberFormat.format(pipeline.counts.nodes)}</dd>

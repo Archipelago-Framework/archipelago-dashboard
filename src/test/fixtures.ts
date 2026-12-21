@@ -457,7 +457,6 @@ export const makeAttractors = (): Attractors => ({
     y_axis: 'x2',
     original_dimension: 2,
     normalisation: 'raw-units',
-    variance_kept: null,
   },
   coverage: { included_islands: [0, 1], excluded_islands: [], tail_warnings: [], unlocated_episodes: 0, complete: true },
   nodes: [

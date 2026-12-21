@@ -14,7 +14,6 @@ type LiveProgress = { run: RunInfo | null; islands: Island[]; history: History }
 
 type Snapshot = {
   graph: Graph | null;
-  layout: RunUpdate['search']['layout'];
   maximising: boolean | null;
   routes: MigrationRoute[];
   progress: LiveProgress | null;
@@ -25,16 +24,7 @@ type Snapshot = {
 
 export type LiveGraphState = Snapshot & { retry: () => void };
 
-const CLOSED: Snapshot = {
-  graph: null,
-  layout: null,
-  maximising: null,
-  routes: [],
-  progress: null,
-  connection: 'closed',
-  updatedAt: null,
-  retryAt: null,
-};
+const CLOSED: Snapshot = { graph: null, maximising: null, routes: [], progress: null, connection: 'closed', updatedAt: null, retryAt: null };
 const CONNECTING: Snapshot = { ...CLOSED, connection: 'connecting' };
 
 // Runs whose stream is open. The stream reports every status change, so useRun stops polling these.
@@ -121,7 +111,6 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
         shownNodes = graph.nodes.id.length;
         update({
           graph,
-          layout: message.search.layout,
           maximising: message.maximising,
           routes: message.migration.routes,
           progress,
@@ -182,6 +171,6 @@ export function useLiveGraph(id: string, enabled: boolean): LiveGraphState {
   const retry = useCallback(() => retryNow.current(), []);
   if (!enabled) return { ...CLOSED, retry };
   if (state.id !== id) return { ...CONNECTING, retry };
-  const { graph, layout, maximising, routes, progress, connection, updatedAt, retryAt } = state;
-  return { graph, layout, maximising, routes, progress, connection, updatedAt, retryAt, retry };
+  const { graph, maximising, routes, progress, connection, updatedAt, retryAt } = state;
+  return { graph, maximising, routes, progress, connection, updatedAt, retryAt, retry };
 }

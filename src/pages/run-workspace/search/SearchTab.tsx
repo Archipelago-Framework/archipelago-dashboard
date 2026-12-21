@@ -23,11 +23,14 @@ import type { Settings } from '@/pages/run-workspace/viewer/graph/settings.ts';
 import Timeline, { RetryCountdown } from './Timeline.tsx';
 import Toolbar, { type Menu } from './Toolbar.tsx';
 
+// The camera kept while the tab is closed, and whether it was on a live graph.
+export type SavedCamera = { camera: Camera; live: boolean };
+
 type ViewProps = {
   location: string | null;
   settings: Settings;
   onSettingsChange: Dispatch<SetStateAction<Settings>>;
-  cameraRef: RefObject<Camera | null>;
+  cameraRef: RefObject<SavedCamera | null>;
 };
 
 function Search({
@@ -44,8 +47,7 @@ function Search({
   // A live graph is only shown once updates are live, and those always say which way fitness points.
   const maximising = result?.run.maximising ?? live?.maximising ?? false;
   const routes = result?.migration.routes ?? live?.routes;
-  const layout = result?.search.layout ?? live?.layout;
-  const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? [], layout), [graph, islands, maximising, routes, layout]);
+  const scene = useMemo(() => buildScene(graph, islands, maximising, routes ?? []), [graph, islands, maximising, routes]);
   const change = useCallback((patch: Partial<Settings>) => onSettingsChange((current) => ({ ...current, ...patch })), [onSettingsChange]);
   const [selectedId, setSelectedId] = useState(() => {
     const linked = location ? Number(location) : NaN;
@@ -65,6 +67,7 @@ function Search({
   const overlay = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<Renderer | null>(null);
   const [hover] = useState(hoverStore);
+  const wasLive = useRef(live !== null);
   const selected = selectedId === null ? -1 : (scene.index.get(selectedId) ?? -1);
 
   // Stacked, centring on a cluster tucks its details sheet away so the graph shows; choosing a cluster brings it back.
@@ -75,6 +78,8 @@ function Search({
   });
   const readInsets = useEffectEvent(() => (stacked ? { top: 20, bottom: 36, side: 32, right: 64 } : undefined));
   useEffect(() => {
+    // A streamed run's final graph is clustered again from scratch, so a camera saved on its live graph doesn't fit it.
+    const saved = cameraRef.current;
     const created = createRenderer(
       canvas.current!,
       overlay.current!,
@@ -84,7 +89,7 @@ function Search({
         onTour: setTour,
         onZoom: setZoom,
       },
-      cameraRef.current ?? undefined,
+      saved && (wasLive.current || !saved.live) ? saved.camera : undefined,
       () => readInsets()
     );
     if (!created) {
@@ -93,7 +98,7 @@ function Search({
     }
     renderer.current = created;
     return () => {
-      cameraRef.current = created.camera();
+      cameraRef.current = { camera: created.camera(), live: wasLive.current };
       created.destroy();
       renderer.current = null;
     };
@@ -102,12 +107,16 @@ function Search({
   const view = useMemo<ViewSettings>(() => ({ ...settings, focusIsland, reveal: progress, selected }), [settings, focusIsland, progress, selected]);
   useEffect(() => renderer.current?.setSettings(view), [view]);
   useEffect(() => renderer.current?.setScene(scene), [scene]);
-  // The live and final TSP layouts share a frame. Keep the camera where the user left it.
-  const wasLive = useRef(live !== null);
+  // A streamed run's final graph is clustered again from scratch, so its node ids and positions don't match the live ones.
+  // The selection and hover pointed into the live graph, so they are cleared, and the view (and any tour) starts over.
   useEffect(() => {
-    if (wasLive.current && !live && !layout?.jaccard_mds) renderer.current?.resetView();
+    if (wasLive.current && !live) {
+      setSelectedId(null);
+      hover.set(null);
+      renderer.current?.resetView();
+    }
     wasLive.current = live !== null;
-  }, [live, layout]);
+  }, [live, hover]);
 
   // A linked cluster is flown to once the network is drawn.
   const askedFor = useRef(selectedId);

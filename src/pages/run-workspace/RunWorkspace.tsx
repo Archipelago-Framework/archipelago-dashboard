@@ -18,7 +18,7 @@ import Header from './Header.tsx';
 import LineageTab from './lineage/LineageTab.tsx';
 import MigrationTab from './migration/MigrationTab.tsx';
 import type { Camera } from '@/pages/run-workspace/viewer/graph/camera.ts';
-import SearchTab from './search/SearchTab.tsx';
+import SearchTab, { type SavedCamera } from './search/SearchTab.tsx';
 import type { Dimensions } from './optima/OptimaGraph.tsx';
 import OptimaTab, { type OptimaViews } from './optima/OptimaTab.tsx';
 import OverviewTab from './overview/OverviewTab.tsx';
@@ -33,7 +33,7 @@ export default function RunWorkspace({ id, tab, location }: { id: string; tab: R
   const result = useRunResult(id, run.data?.status === 'done');
   const [showStagnationMarkers, setShowStagnationMarkers] = useState(false);
   const [searchSettings, setSearchSettings] = useState(DEFAULT_SEARCH_SETTINGS);
-  const searchCameraRef = useRef<Camera | null>(null);
+  const searchCameraRef = useRef<SavedCamera | null>(null);
   const optimaReferenceCamera = useRef<Camera | null>(null);
   const optimaPathsCamera = useRef<Camera | null>(null);
   const [optimaDimensions, setOptimaDimensions] = useState<Record<'reference' | 'paths', Dimensions>>({ reference: 'fitness', paths: 'fitness' });
