@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from 'react';
 import './theme.css';
 import './ui.css';
 
+import DeploymentNotice from './components/DeploymentNotice.tsx';
 import Sidebar from './components/Sidebar.tsx';
 import { Toaster } from './components/toast.tsx';
 import NewRunPage from './pages/new-run/NewRunPage.tsx';
@@ -27,6 +28,7 @@ export default function App() {
       <div className="app">
         <Sidebar route={route} />
         <main ref={main} className="main">
+          <DeploymentNotice />
           {route.name === 'runs' && <RunsPage />}
           {route.name === 'new' && <NewRunPage sourceId={route.sourceId} />}
           {route.name === 'run' && <RunWorkspace key={route.id} id={route.id} tab={route.tab} location={route.location} />}

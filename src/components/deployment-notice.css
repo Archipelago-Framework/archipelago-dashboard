@@ -1,0 +1,34 @@
+.deployment-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.sidebar-collapsed ~ .main .deployment-notice {
+  padding-left: 52px;
+}
+.deployment-notice > svg {
+  color: var(--warning);
+}
+.deployment-notice button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+.deployment-notice button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .deployment-notice button {
+    width: 40px;
+    height: 40px;
+  }
+}
