@@ -104,7 +104,7 @@ function progressText(data: OverviewData): ReactNode {
   const unit = axis === 'evaluations' ? 'evaluations' : 'generations';
   return (
     <>
-      Half the gain in the first <b>{percent(1 - half.after)}</b> of {unit}
+      Half the gain in the first <b>{percent(1 - half.after)}</b> of each island&apos;s {unit}
       {last !== null && (
         <>
           {' · '}

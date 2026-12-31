@@ -206,6 +206,12 @@ function Lineage({ result, lineages }: { result: RunResult; lineages: Lineages }
                   The white line is its dominant lineage: from the best back, each step goes to the parent that passed on the most. Generations are
                   each island&apos;s own count.
                 </p>
+                {result.run.algorithm === 'pso' && (
+                  <p>
+                    In PSO, a particle&apos;s only parent here is itself one move earlier. The best particle guiding it, which can be a migrant, is
+                    not counted; Attribution counts both.
+                  </p>
+                )}
               </AnalysisInfo>
             </div>
             {lineage.columns.length === 1 ? (
