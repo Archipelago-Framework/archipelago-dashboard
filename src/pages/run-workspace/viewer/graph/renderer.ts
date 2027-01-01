@@ -440,7 +440,7 @@ export function createRenderer(
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     drag = { ...drag, x: event.clientX, y: event.clientY, travel: drag.travel + Math.abs(dx) + Math.abs(dy) };
-    if (drag.mode === 'orbit') cam = { ...cam, az: cam.az - dx * 0.006, el: Math.max(-1.45, Math.min(TOP_DOWN.el, cam.el + dy * 0.005)) };
+    if (drag.mode === 'orbit') cam = { ...cam, az: cam.az - dx * 0.006, el: Math.max(-TOP_DOWN.el, Math.min(TOP_DOWN.el, cam.el + dy * 0.005)) };
     else pan(dx, dy);
     invalidate();
   };
