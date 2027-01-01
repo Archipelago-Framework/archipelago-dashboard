@@ -5,6 +5,7 @@ import { canvasPixelRatio, reducedMotion, SIDEBAR_SETTLED, sidebarSliding } from
 
 import { basis, between, type Camera, eyeOf, fitOnScreen, FOV, GROUPED, HOME, multiply, perspective, TOP_DOWN, viewMatrix } from './camera.ts';
 import { ARC_ATTRIBUTES, arcVertices, type Glide, GRAPH_ATTRIBUTES, graphVertices, islandRing, type Offsets } from './geometry.ts';
+import { drawGizmo } from './gizmo.ts';
 import { drawOverlay, islandLabels } from './overlay.ts';
 import type { HeightMode, Scene } from './scene.ts';
 import { ARC_FRAGMENT, ARC_VERTEX, FULLSCREEN_VERTEX, GRAPH_VERTEX, LINE_FRAGMENT, MAX_ISLANDS, POINT_FRAGMENT, TONE_FRAGMENT } from './shaders.ts';
@@ -36,6 +37,8 @@ export type ViewSettings = {
   insets?: { top: number; bottom: number };
   // The furthest out the camera may go, as a share of the view a reset frames (0.5 stops at 50%).
   minZoom?: number;
+  // False hides the gizmo, which shows otherwise.
+  gizmo?: boolean;
 };
 
 export type TourState = { node: number; progress: number; paused: boolean };
@@ -287,7 +290,7 @@ export function createRenderer(
       const radius = ringRadius() * 1.45;
       points.push(...islandRing(current.islands.length, radius).map(([x, z]): Vec3 => [x, 0, z]));
     }
-    // Centre in the space between the toolbar, the bottom bar and the height scale.
+    // Centre in the space between the toolbar, the bottom bar and the gizmo.
     const insets = { top: 50, bottom: 28, ...settings?.insets, side: Math.min(38, canvas.clientWidth * 0.07) };
     if (current.directed) return fitOnScreen(points, canvas.clientWidth, canvas.clientHeight, insets, angle) ?? angle;
     return fitStage(points, angle) ?? angle;
@@ -835,6 +838,8 @@ export function createRenderer(
       islandLabels: shown.group > 0.55 ? islandLabels(scene, at) : [],
       labelAlpha: Math.min(1, (shown.group - 0.55) * 4),
     });
+
+    if (view.gizmo !== false) drawGizmo(ctx!, cam, view.height, canvas.clientWidth, canvas.clientHeight);
 
     if (busy || drag) invalidate();
   }
