@@ -3,6 +3,7 @@ import Link from '@/components/Link.tsx';
 import { seeded, type Point } from '@/drawing.ts';
 import { runsHref } from '@/route.ts';
 import { vars } from '@/style.ts';
+import { usePageTitle } from '@/title.ts';
 
 import './page-not-found.css';
 
@@ -49,6 +50,7 @@ function IslandCode() {
 }
 
 export default function PageNotFound() {
+  usePageTitle('Page Not Found');
   return (
     <div className="page">
       <div className="not-found">

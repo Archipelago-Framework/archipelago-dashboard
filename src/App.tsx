@@ -25,6 +25,8 @@ export default function App() {
   }, [pathname, search]);
   return (
     <>
+      {/* Search engines should list the dashboard, not every run or wrong address. */}
+      {(route.name === 'run' || route.name === 'not-found') && <meta name="robots" content="noindex" />}
       <div className="app">
         <Sidebar route={route} />
         <main ref={main} className="main">

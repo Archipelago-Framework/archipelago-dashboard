@@ -16,6 +16,8 @@ describe('App', () => {
 
     expect(window.location.pathname).toBe('/runs');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Runs');
+    expect(document.title).toBe('Runs · Archipelago');
+    expect(document.head.querySelector('meta[name=robots]')).toBeNull();
   });
 
   it("opens the new run page from the sidebar's New Run button", async () => {
@@ -27,6 +29,13 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/runs/new');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New Run');
     expect(screen.getByText('Start Run')).toBeTruthy();
+  });
+
+  it('names the open run in the page title and keeps it out of search engines', async () => {
+    await openApp('/runs/run-1/lineage', { 'GET /runs/run-1': () => ({ body: makeRun('run-1') }) });
+
+    expect(document.title).toBe('name-run-1 · Archipelago');
+    expect(document.head.querySelector('meta[name=robots]')?.getAttribute('content')).toBe('noindex');
   });
 
   it('shares one All runs request between the sidebar and page on load and on each visible poll', async () => {
