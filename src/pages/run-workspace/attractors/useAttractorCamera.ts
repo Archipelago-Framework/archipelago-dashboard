@@ -15,7 +15,7 @@ import { reducedMotion } from '@/style.ts';
 
 const HOME = { scale: 1, x: 0, y: 0 };
 export const MIN_ZOOM = 0.5;
-export const MAX_ZOOM = 64;
+export const MAX_ZOOM = 2048;
 export const ZOOM_STEP = 1.3;
 
 export type AttractorCamera = typeof HOME;

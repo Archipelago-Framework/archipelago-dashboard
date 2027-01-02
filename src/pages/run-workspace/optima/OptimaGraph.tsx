@@ -19,7 +19,7 @@ import type { LonEdge, Run } from '@/types.ts';
 
 import FloatingTip from '../FloatingTip.tsx';
 import { EmptyState } from '../shared.tsx';
-import { HeightScale, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
+import { hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
 import type { Camera } from '@/pages/run-workspace/viewer/graph/camera.ts';
 import type { ViewSettings } from '@/pages/run-workspace/viewer/graph/renderer.ts';
 import { DEFAULT_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
@@ -196,6 +196,7 @@ export default function OptimaGraph({
       // Clear of the corner label and reset button on the Overview, and of the toolbar and legend on the tab.
       insets: small ? { top: 58, bottom: 30 } : compact ? { top: 40, bottom: 30 } : { top: 72, bottom: 72 },
       minZoom: 0.5,
+      gizmo: !small && !compact,
     }),
     [dimensions, globals, picked, focus, hidden, layers, small, compact]
   );
@@ -365,7 +366,6 @@ export default function OptimaGraph({
           <canvas ref={overlay} className="network-overlay" />
           {supported ? (
             <>
-              {!small && !compact && <HeightScale height={dimensions} />}
               <NodeTip store={hover} pinned={pinned} describe={describe} />
               {!small && compact && <div className="optima-dims">{dimensionSwitch}</div>}
               {!small && compact && zoomControls && (

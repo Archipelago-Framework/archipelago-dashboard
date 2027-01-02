@@ -55,6 +55,19 @@ describe('ConvergenceTab', () => {
     expect(bands()).toBe(0);
   });
 
+  it('still shades the spread on a log axis when the deviation is larger than the mean', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(720);
+    const { history } = makeResult();
+    await renderWorkspace('convergence', {
+      result: makeResult({ history: { ...history, mean: history.mean.map(() => 4), std: history.std.map(() => 47) } }),
+    });
+    fireEvent.click(button('Mean fitness'));
+    expect(pressed('Log')).toBe('true');
+
+    fireEvent.click(button(/^Spread/));
+    expect(document.querySelectorAll('.chart path[fill-opacity]').length).toBeGreaterThan(0);
+  });
+
   it('says how many individuals diversity was measured on only when the runner sampled them', async () => {
     const result = makeResult();
     await renderWorkspace('convergence', { result });

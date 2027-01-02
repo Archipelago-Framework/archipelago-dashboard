@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Icon from '@/components/Icon.tsx';
 import { plural } from '@/format.ts';
-import { HeightScale, HoverTip, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
+import { HoverTip, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
 import { createRenderer, type Renderer } from '@/pages/run-workspace/viewer/graph/renderer.ts';
 import { buildScene } from '@/pages/run-workspace/viewer/graph/scene.ts';
 import { DEFAULT_SETTINGS } from '@/pages/run-workspace/viewer/graph/settings.ts';
@@ -52,7 +52,6 @@ function Orbit({ data }: { data: OverviewData }) {
       <canvas ref={overlay} className="network-overlay" />
       {supported ? (
         <>
-          <HeightScale height="fitness" />
           <HoverTip scene={scene} store={hover} />
           <button className="preview-reset" title="Reset view" onClick={() => renderer.current?.resetView()}>
             <Icon name="reset" size={15} />

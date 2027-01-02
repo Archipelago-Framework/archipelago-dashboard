@@ -89,7 +89,7 @@ function useEased(target: readonly [number, number] | null, replayKey: string) {
   return easing?.key === replayKey ? easing.range : target;
 }
 
-// A band's edges can reach zero or below even when the line can't, so on a log axis those points are left out.
+// A band's edges can reach zero or below even when the line can't, and a log axis has no place for those.
 const bandY = (value: number | null | undefined, log: boolean) => (value == null || (log && value <= 0) ? null : log ? Math.log10(value) : value);
 
 const compactTick = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 });
@@ -307,9 +307,12 @@ export default function LineChart({
         const close = () => {
           if (run.length > 1) {
             const edge = (values: (number | null)[], i: number) => {
-              const reach = bandY(values[i], log)!;
+              const reach = bandY(values[i], log);
               const line = bandY(s.ys[i], log);
-              return `${scales.sx(s.xs[i]!).toFixed(1)},${scales.sy(line === null ? reach : line + (reach - line) * grow).toFixed(1)}`;
+              // An edge below a log axis runs to the bottom of the plot.
+              const y = reach === null ? scales.plotBottom : scales.sy(reach);
+              const from = line === null ? y : scales.sy(line);
+              return `${scales.sx(s.xs[i]!).toFixed(1)},${(from + (y - from) * grow).toFixed(1)}`;
             };
             band += `M${run.map((i) => edge(high, i)).join('L')}L${[...run]
               .reverse()
@@ -318,7 +321,7 @@ export default function LineChart({
           }
           run = [];
         };
-        s.xs.forEach((_, i) => (bandY(low[i], log) === null || bandY(high[i], log) === null ? close() : run.push(i)));
+        s.xs.forEach((_, i) => (low[i] == null || bandY(high[i], log) === null ? close() : run.push(i)));
         close();
       }
       return {

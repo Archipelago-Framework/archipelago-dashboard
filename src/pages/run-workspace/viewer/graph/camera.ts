@@ -15,8 +15,8 @@ export function perspective(aspect: number, near: number, far: number): Float32A
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
 }
 
-type Vec3 = [number, number, number];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export type Vec3 = [number, number, number];
+export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const MIN_FRAME_DISTANCE = 0.25;
 
 export function viewMatrix(cam: Camera): Float32Array {

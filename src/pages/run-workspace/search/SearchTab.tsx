@@ -13,7 +13,7 @@ import '@/pages/run-workspace/viewer/viewer.css';
 import '@/pages/run-workspace/viewer/graph/graph.css';
 
 import type { Camera } from '@/pages/run-workspace/viewer/graph/camera.ts';
-import { HeightScale, HoverTip, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
+import { HoverTip, hoverStore } from '@/pages/run-workspace/viewer/graph/StageOverlays.tsx';
 import { saveSearchImage } from './image.ts';
 import Inspector from './Inspector.tsx';
 import Legend from './Legend.tsx';
@@ -204,7 +204,6 @@ function Search({
           <canvas ref={overlay} className="network-overlay" />
           {supported ? (
             <>
-              <HeightScale height={settings.height} />
               <HoverTip scene={scene} store={hover} />
               {stacked && zoom !== null && (
                 <div className="network-zoom network-glass" role="group" aria-label="Zoom">

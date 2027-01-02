@@ -8,6 +8,7 @@ import Unavailable from '@/components/Unavailable.tsx';
 import { CLUSTERING_STAGES, numberFormat, TOPOLOGIES } from '@/format.ts';
 import { useCompactLayout } from '@/responsive.ts';
 import { navigate, runHref, type RunTab } from '@/route.ts';
+import { usePageTitle } from '@/title.ts';
 import type { Preset, Presets, Run } from '@/types.ts';
 
 // The page's shared styles load before the sections' own, which build on them.
@@ -248,6 +249,7 @@ function RerunForm({ id, presets }: { id: string; presets: Presets }) {
 }
 
 export default function NewRunPage({ sourceId }: { sourceId?: string }) {
+  usePageTitle('New Run');
   const presets = usePresets();
 
   let body: ReactNode;

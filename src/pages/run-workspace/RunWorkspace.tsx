@@ -6,6 +6,7 @@ import { FAILED_IN } from '@/api/runs.ts';
 import Icon from '@/components/Icon.tsx';
 import Unavailable from '@/components/Unavailable.tsx';
 import type { RunTab } from '@/route.ts';
+import { usePageTitle } from '@/title.ts';
 
 import AttributionTab from './attribution/AttributionTab.tsx';
 import AttractorsTab from './attractors/AttractorsTab.tsx';
@@ -30,6 +31,7 @@ import './shared.css';
 
 export default function RunWorkspace({ id, tab, location }: { id: string; tab: RunTab; location: string | null }) {
   const run = useRun(id);
+  usePageTitle(run.data?.run_name ?? id);
   const result = useRunResult(id, run.data?.status === 'done');
   const [showStagnationMarkers, setShowStagnationMarkers] = useState(false);
   const [searchSettings, setSearchSettings] = useState(DEFAULT_SEARCH_SETTINGS);

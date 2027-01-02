@@ -10,6 +10,7 @@ import { useNow } from '@/clock.ts';
 import { CLUSTERING_STAGES, compactNumber, duration, presetParts } from '@/format.ts';
 import { useCompactLayout } from '@/responsive.ts';
 import { navigate, newRunHref, runHref } from '@/route.ts';
+import { usePageTitle } from '@/title.ts';
 import type { Run, RunStatusName } from '@/types.ts';
 
 import './runs.css';
@@ -119,6 +120,7 @@ function RunCard({ run }: { run: Run }) {
 }
 
 export default function RunsPage() {
+  usePageTitle('Runs');
   const compact = useCompactLayout();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [q, setQ] = useState('');
